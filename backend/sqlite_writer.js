@@ -9,10 +9,13 @@ function busyError() {
 }
 
 // One active writer per API process. Waiters hold neither SQLite connections nor worker threads.
+// The operation receives what is left of waitMs, so queueing and then waiting on
+// SQLite's own lock share one limit instead of adding up.
 function createWriterQueue(maxWaiters = MAX_WAITERS, waitMs = WAIT_MS) {
     const waiting = [];
     let active = false;
     return async function admit(operation) {
+        const deadline = Date.now() + waitMs;
         if (active) {
             if (waiting.length >= maxWaiters) throw busyError();
             await new Promise((resolve, reject) => {
@@ -29,7 +32,7 @@ function createWriterQueue(maxWaiters = MAX_WAITERS, waitMs = WAIT_MS) {
         }
         active = true;
         try {
-            return await operation();
+            return await operation(Math.max(1, deadline - Date.now()));
         } finally {
             if (waiting.length) waiting.shift()();
             else active = false;
@@ -52,12 +55,12 @@ function statements(db) {
     return { run, get: query('get'), all: query('all') };
 }
 
-async function configureConnection(connection) {
+async function configureConnection(connection, waitMs = WAIT_MS) {
     const { run, get } = statements(connection);
-    connection.configure('busyTimeout', WAIT_MS);
+    connection.configure('busyTimeout', waitMs);
     for (const [name, value] of Object.entries({
         journal_mode: 'wal', foreign_keys: 1, synchronous: 2,
-        busy_timeout: WAIT_MS, cache_size: -2048, temp_store: 1
+        busy_timeout: waitMs, cache_size: -2048, temp_store: 1
     })) {
         await run(`PRAGMA ${name} = ${value}`);
         const row = await get(`PRAGMA ${name}`);
@@ -66,14 +69,14 @@ async function configureConnection(connection) {
 }
 
 function withTransaction(dbPath, operation) {
-    return admitWriter(async () => {
+    return admitWriter(async waitMs => {
         const connection = await new Promise((resolve, reject) => {
             const opened = new sqlite3.Database(dbPath, sqlite3.OPEN_READWRITE, err => err ? reject(err) : resolve(opened));
         });
         const { run, get, all } = statements(connection);
         let began = false;
         try {
-            await configureConnection(connection);
+            await configureConnection(connection, waitMs);
             await run('BEGIN IMMEDIATE');
             began = true;
             const result = await operation(run, get, all);
