@@ -382,7 +382,7 @@ async function runTests() {
         console.log(`   Status: ${listingRes.status}, Total matches: ${listingRes.data.total}, Sample listings returned: ${listingRes.data.listings.length}`);
         if (listingRes.data.listings.length > 0) {
             const l = listingRes.data.listings[0];
-            console.log(`   Sample Listing: '${l.item_name}' - Price: ${l.price}g | Observed average: ${l.observed_avg_price}g | Value Index: ${l.value_index.toFixed(2)}x | Guild: ${l.guild_name}`);
+            console.log(`   Sample Listing: '${l.item_name}' - Price: ${l.price}g | Typical: ${l.typical_price ?? "not enough data"}x | Guild: ${l.guild_name}`);
         }
 
         console.log("\n4. Testing GET /api/items?limit=2...");

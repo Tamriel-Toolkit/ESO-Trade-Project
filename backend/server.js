@@ -1410,23 +1410,17 @@ app.get("/api/listings/personalized/:character_id", ownCharacterFromPath, async 
                 i.subcategory AS item_subcategory,
                 i.rarity AS item_rarity,
                 i.metadata AS item_metadata,
-                obs.observed_min_price,
-                obs.observed_max_price,
-                obs.observed_avg_price,
-                obs.observed_listing_count,
-                CASE WHEN gtl.price > 0 THEN CAST(obs.observed_avg_price AS REAL) / gtl.price ELSE 0 END AS value_index
+                tp.typical_price,
+                tp.low_price AS typical_low_price,
+                tp.high_price AS typical_high_price,
+                COALESCE(tp.sample_count, 0) AS price_sample_count,
+                tp.first_observed_at AS price_first_seen_at,
+                tp.last_observed_at AS price_last_seen_at,
+                tp.typical_price / NULLIF(gtl.price, 0) AS value_index
             FROM guild_trader_active_listings gtl
             JOIN items i ON gtl.game_item_id = i.game_item_id
-            LEFT JOIN (
-                SELECT game_item_id, server,
-                       MIN(price) AS observed_min_price,
-                       MAX(price) AS observed_max_price,
-                       ROUND(AVG(price)) AS observed_avg_price,
-                       COUNT(*) AS observed_listing_count
-                FROM guild_trader_active_listings
-                WHERE price > 0
-                GROUP BY game_item_id, server
-            ) obs ON gtl.game_item_id = obs.game_item_id AND gtl.server = obs.server
+            LEFT JOIN listing_typical_prices tp ON tp.server = gtl.server AND tp.game_item_id = gtl.game_item_id
+                AND tp.quality = gtl.quality AND tp.trait_id = gtl.trait_id AND tp.level = gtl.level
             WHERE gtl.server = ? AND gtl.game_item_id NOT IN (
                 SELECT game_item_id 
                 FROM knowledge 
@@ -1475,23 +1469,9 @@ app.get("/api/watchlist/:character_id", ownCharacterFromPath, async (req, res) =
                 i.category AS item_category,
                 i.subcategory AS item_subcategory,
                 i.rarity AS item_rarity,
-                i.metadata AS item_metadata,
-                obs.observed_min_price,
-                obs.observed_max_price,
-                obs.observed_avg_price,
-                obs.observed_listing_count
+                i.metadata AS item_metadata
             FROM watchlists w
             JOIN items i ON w.game_item_id = i.game_item_id
-            LEFT JOIN (
-                SELECT game_item_id,
-                       MIN(price) AS observed_min_price,
-                       MAX(price) AS observed_max_price,
-                       ROUND(AVG(price)) AS observed_avg_price,
-                       COUNT(*) AS observed_listing_count
-                FROM guild_trader_active_listings
-                WHERE price > 0
-                GROUP BY game_item_id
-            ) obs ON w.game_item_id = obs.game_item_id
             WHERE w.character_id = ?;
         `;
         const rows = await dbAll(query, [characterId]);
@@ -1812,7 +1792,7 @@ const TRAIT_NAME_TO_IDS = {
 /**
  * GET /api/market/listings
  * Query native guild trader observations joined with item metadata.
- * Calculates value_index from the average of observed listing prices.
+ * value_index is the typical asking price divided by this price. See docs/PRICE_HISTORY.md.
  * Supports filtering by search, category, subcategory, rarity, trait, location, server, price range.
  * Supports sorting by value_index, rarity, price, newest, trait.
  */
@@ -1878,7 +1858,7 @@ app.get("/api/market/listings", async (req, res) => {
         params.push(parseInt(max_price, 10));
     }
     if (min_value_index) {
-        conditions.push("(CASE WHEN gtl.price > 0 THEN CAST(obs.observed_avg_price AS REAL) / gtl.price ELSE 0 END) >= ?");
+        conditions.push("tp.typical_price / NULLIF(gtl.price, 0) >= ?");
         params.push(parseFloat(min_value_index));
     }
     if (max_age) {
@@ -1937,23 +1917,17 @@ app.get("/api/market/listings", async (req, res) => {
                 i.subcategory AS item_subcategory,
                 COALESCE(gtl.quality, i.rarity, 1) AS item_rarity,
                 i.metadata AS item_metadata,
-                obs.observed_min_price,
-                obs.observed_max_price,
-                obs.observed_avg_price,
-                obs.observed_listing_count,
-                CASE WHEN gtl.price > 0 AND obs.observed_avg_price > 0 THEN CAST(obs.observed_avg_price AS REAL) / gtl.price ELSE 0 END AS value_index
+                tp.typical_price,
+                tp.low_price AS typical_low_price,
+                tp.high_price AS typical_high_price,
+                COALESCE(tp.sample_count, 0) AS price_sample_count,
+                tp.first_observed_at AS price_first_seen_at,
+                tp.last_observed_at AS price_last_seen_at,
+                tp.typical_price / NULLIF(gtl.price, 0) AS value_index
             FROM guild_trader_active_listings gtl
             JOIN items i ON gtl.game_item_id = i.game_item_id
-            LEFT JOIN (
-                SELECT game_item_id, server,
-                       MIN(price) AS observed_min_price,
-                       MAX(price) AS observed_max_price,
-                       ROUND(AVG(price)) AS observed_avg_price,
-                       COUNT(*) AS observed_listing_count
-                FROM guild_trader_active_listings
-                WHERE price > 0
-                GROUP BY game_item_id, server
-            ) obs ON gtl.game_item_id = obs.game_item_id AND gtl.server = obs.server
+            LEFT JOIN listing_typical_prices tp ON tp.server = gtl.server AND tp.game_item_id = gtl.game_item_id
+                AND tp.quality = gtl.quality AND tp.trait_id = gtl.trait_id AND tp.level = gtl.level
             ${whereClause}
             ), page AS (
                 SELECT * FROM matched ORDER BY ${orderBy} LIMIT ? OFFSET ?
@@ -3449,14 +3423,11 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             const listingsQuery = `
                 SELECT 
                     g.*,
-                    obs.observed_avg_price
+                    tp.typical_price,
+                    COALESCE(tp.sample_count, 0) AS price_sample_count
                 FROM guild_trader_active_listings g
-                LEFT JOIN (
-                    SELECT game_item_id, server, ROUND(AVG(price)) AS observed_avg_price
-                    FROM guild_trader_active_listings
-                    WHERE price > 0
-                    GROUP BY game_item_id, server
-                ) obs ON g.game_item_id = obs.game_item_id AND g.server = obs.server
+                LEFT JOIN listing_typical_prices tp ON tp.server = g.server AND tp.game_item_id = g.game_item_id
+                AND tp.quality = g.quality AND tp.trait_id = g.trait_id AND tp.level = g.level
                 WHERE g.server = ? 
                   AND (g.item_name LIKE ? OR g.item_name LIKE ?)
                 ORDER BY g.price ASC
@@ -3466,12 +3437,8 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             const rawListings = await dbAll(listingsQuery, [server, `%${cleanSetName}%`, `%${item.item_name}%`]);
 
             const mappedListings = rawListings.map((l) => {
-                const observedAverage = l.observed_avg_price || l.price;
-                const discount = observedAverage > 0 ? Math.round(((observedAverage - l.price) / observedAverage) * 100) : 0;
-                let dealBadge = "fair";
-                if (discount >= 40) dealBadge = "steal";
-                else if (discount >= 15) dealBadge = "great";
-                else if (discount < 0) dealBadge = "above_market";
+                // Null until there are enough samples to say what is typical.
+                const discount = l.typical_price ? Math.round((1 - l.price / l.typical_price) * 100) : null;
 
                 const zone = l.location || "Unknown location";
                 if (!zoneListings[zone]) zoneListings[zone] = [];
@@ -3492,9 +3459,9 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                     location: l.location,
                     seller_name: l.seller_name,
                     quality: l.quality,
-                    observed_avg_price: observedAverage,
-                    discount_percent: discount,
-                    deal_badge: dealBadge
+                    typical_price: l.typical_price,
+                    price_sample_count: l.price_sample_count,
+                    discount_percent: discount
                 };
             });
 
@@ -4025,23 +3992,14 @@ async function readTradeRequests(req, res) {
     const order = sortColumns[q.sort || "newest"];
     const rows = await dbAll(`
         WITH matched AS (SELECT tr.* FROM trade_requests tr WHERE ${conditions.join(" AND ")}),
-        page AS (SELECT * FROM matched ORDER BY ${order}, id DESC LIMIT ? OFFSET ?),
-        estimates AS (
-            SELECT a.game_item_id, a.server, MIN(a.price) AS observed_min_price, MAX(a.price) AS observed_max_price,
-                ROUND(AVG(a.price)) AS observed_avg_price, COUNT(*) AS observed_listing_count
-            FROM guild_trader_active_listings a JOIN (SELECT DISTINCT game_item_id,server FROM page) p
-                ON p.game_item_id=a.game_item_id AND p.server=a.server
-            WHERE a.price > 0 GROUP BY a.game_item_id,a.server
-        )
+        page AS (SELECT * FROM matched ORDER BY ${order}, id DESC LIMIT ? OFFSET ?)
         SELECT n.total, p.id,p.request_type,p.server,p.game_item_id,p.item_name,p.category,p.subcategory,
             p.quantity,p.quality,p.trait_id,p.trait_name,p.style_id,p.style_name,p.set_name,p.level_req,p.cp_req,
             p.offered_gold_price,p.status,p.created_at,p.expires_at,p.fulfilled_at,
             p.user_id,p.claimed_by_user_id,p.buyer_character_id,p.delivery_notes,p.buyer_display_handle,
-            p.claimed_by_handle,p.claimed_at,p.claim_expires_at,i.icon_url,i.rarity AS item_rarity,
-            e.observed_min_price,e.observed_max_price,e.observed_avg_price,e.observed_listing_count
+            p.claimed_by_handle,p.claimed_at,p.claim_expires_at,i.icon_url,i.rarity AS item_rarity
         FROM (SELECT COUNT(*) AS total FROM matched) n LEFT JOIN page p ON 1
         LEFT JOIN items i ON i.game_item_id=p.game_item_id
-        LEFT JOIN estimates e ON e.game_item_id=p.game_item_id AND e.server=p.server
         ORDER BY p.${order},p.id DESC
     `, [...params, limit, offset]);
     const total = rows[0].total;

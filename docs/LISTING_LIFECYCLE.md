@@ -19,6 +19,8 @@ All live marketplace listings originate from native in-game observations capture
 
 If a native batch contains an item outside the server's verified catalog, `POST /api/market/upload-scans` returns HTTP 409 with `UNKNOWN_CATALOG_ITEM` and the affected item IDs. The transaction rolls back and the companion keeps the batch for retry. The outbox reports a separate reason for invalid source records (HTTP 400) and server synchronization failures (HTTP 500/503). To resume after a catalog gap, import the verified catalog containing the item on the server and let the companion retry. The old aggregate writer at `POST /api/listings/sync` responds with HTTP 410 to authenticated clients. Current contributors use the native endpoint.
 
+- **Price history (`listing_price_history`)**: Every distinct listing is also kept once, permanently, without seller or guild names, including scans that were already too old for the marketplace. See [PRICE_HISTORY.md](PRICE_HISTORY.md).
+
 ### Positive-Evidence Removal Rules
 A recorded listing observation is removed from `guild_trader_active_listings` **only** when one of three positive conditions is met:
 1. **Confirmed In-Game Purchase (`native_listing_tombstones`)**:

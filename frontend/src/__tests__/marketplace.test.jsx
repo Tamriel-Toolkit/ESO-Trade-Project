@@ -46,7 +46,7 @@ describe('bookmark and history synchronization', () => {
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(original);
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('7');
-    expect(screen.getByRole('checkbox', { name: 'Deals only (43% below average or better)' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Deals only (43% below typical or better)' })).toBeChecked();
     await user.click(screen.getByLabelText('Go to next page'));
     api.fetchMarketListings.mockClear();
     await user.click(screen.getByRole('button', { name: 'Bare search' }));
@@ -167,12 +167,12 @@ describe('marketplace preference behavior', () => {
     await user.click(screen.getByRole('button', { name: 'Use 100 results' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, offset: 0 })));
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
-    await user.click(screen.getByRole('checkbox', { name: 'Deals only (20% below average or better)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Deals only (20% below typical or better)' }));
     await user.click(screen.getByLabelText('Go to next page'));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 100, min_value_index: 1.25 })));
     await user.click(screen.getByRole('button', { name: 'Use 1.5 score' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, offset: 0, min_value_index: 1.5 })));
-    expect(screen.getByRole('checkbox', { name: 'Deals only (33% below average or better)' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Deals only (33% below typical or better)' })).toBeChecked();
     // The client must not truncate or re-filter results returned by the API.
     expect(screen.getByRole('button', { name: 'Details for Coup De Grâce Ring' })).toBeVisible();
   });
@@ -298,7 +298,7 @@ describe('marketplace presentation parity', () => {
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'Materials', offset: 0 })));
     expect(api.fetchMarketListings.mock.lastCall[0]).not.toHaveProperty('subcategory');
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
-    await user.click(screen.getByRole('checkbox', { name: 'Deals only (17% below average or better)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Deals only (17% below typical or better)' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ min_value_index: 1.2 })));
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', sort: 'newest' }));
@@ -399,10 +399,9 @@ describe('marketplace presentation parity', () => {
       guild_name: "Lost Ark",
       location: "Gonfalon Bay",
       discovered_at: "2026-09-03 01:30:58",
-      observed_min_price: 5000,
-      observed_max_price: 5000,
-      observed_avg_price: 5000,
-      value_index: 1.0,
+      typical_price: null,
+      price_sample_count: 1,
+      value_index: null,
       item_metadata: {}
     };
     api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [traitedItem] });
@@ -414,6 +413,27 @@ describe('marketplace presentation parity', () => {
     const detail = screen.getByRole('dialog');
     expect(within(detail).getByText('Divines')).toBeVisible();
     expect(within(detail).getByText(/Increases Mundus Stone effects/)).toBeVisible();
+  });
+
+  it('shows a typical price only when there is enough data', async () => {
+    const user = userEvent.setup();
+    const seen = Date.UTC(2026, 10, 2, 12) / 1000;
+    const offers = [
+      { ...ring, listing_id: 1, item_name: 'Common Ring', price: 80, total_price: 80, quantity: 1, typical_price: 100, typical_low_price: 60, typical_high_price: 150, price_sample_count: 12, price_first_seen_at: seen, price_last_seen_at: seen + 86400 * 20 },
+      { ...ring, listing_id: 2, item_name: 'Rare Ring', price: 80, total_price: 80, quantity: 1, typical_price: null, price_sample_count: 2 },
+    ];
+    api.fetchMarketListings.mockResolvedValue({ total: 2, listings: offers });
+    openMarket();
+    await user.click(await screen.findByRole('button', { name: 'Details for Common Ring' }));
+    const price = screen.getByRole('region', { name: 'Typical price' });
+    expect(price).toHaveTextContent('100g each (this is 20% lower)');
+    expect(price).toHaveTextContent('60g – 150g');
+    expect(price).toHaveTextContent('From 12 listings seen from');
+    expect(price).not.toHaveTextContent(/sold|sale/i);
+    await user.click(screen.getByRole('button', { name: 'Close listing' }));
+    await user.click(screen.getByRole('button', { name: 'Details for Rare Ring' }));
+    expect(screen.queryByRole('region', { name: 'Typical price' })).not.toBeInTheDocument();
+    expect(screen.getByText('Not enough data for a typical price yet. 2 listings seen.')).toBeVisible();
   });
 
   it('renders trait name from item_metadata fallback and above trait description', async () => {
@@ -434,10 +454,9 @@ describe('marketplace presentation parity', () => {
       guild_name: "Lost Ark",
       location: "Gonfalon Bay, High Isle",
       discovered_at: "2026-09-03 01:30:58",
-      observed_min_price: 9,
-      observed_max_price: 84,
-      observed_avg_price: 47,
-      value_index: 5.2,
+      typical_price: null,
+      price_sample_count: 1,
+      value_index: null,
       item_metadata: {
         trait_id: 20,
         trait_description: "Increases inspiration gained from deconstruction of this item by 280-300%, and gain additional refined material upon deconstruction of this item."

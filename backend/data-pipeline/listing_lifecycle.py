@@ -15,7 +15,25 @@ RETENTION_SECONDS = 2592000
 # ESO can report a new 30-day listing as a few seconds longer than 30 days.
 TIME_REMAINING_DRIFT_SECONDS = 300
 IMMUTABLE_FIELDS = ("guild_id", "game_item_id", "seller_name", "total_price", "quantity", "level", "quality", "trait_id")
-SCHEMA = Path(__file__).resolve().parent.parent / "listing_lifecycle.sql"
+BACKEND = Path(__file__).resolve().parent.parent
+
+
+def run_statements(connection, name):
+    for statement in (BACKEND / name).read_text(encoding="utf-8").split("-- @statement"):
+        connection.execute(statement)
+
+
+def refresh_prices(connection):
+    if connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'listing_price_stale'").fetchone():
+        run_statements(connection, "price_refresh.sql")
+
+
+def record_prices(connection, server, observations):
+    """Keep every distinct listing's price, including ones too old for the marketplace."""
+    for item in observations:
+        connection.execute("INSERT OR IGNORE INTO listing_price_history VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (
+            server, item["uid"], item["game_item_id"], item["quality"], item["trait_id"], item["level"],
+            item["total_price"] / item["quantity"], item["quantity"], item["observed_at"]))
 
 
 def ensure_schema(connection):
@@ -23,8 +41,8 @@ def ensure_schema(connection):
     columns = {row[1] for row in connection.execute("PRAGMA table_info(guild_trader_listings)")}
     if "total_price" not in columns:
         connection.execute("ALTER TABLE guild_trader_listings ADD COLUMN total_price INTEGER")
-    for statement in SCHEMA.read_text(encoding="utf-8").split("-- @statement"):
-        connection.execute(statement)
+    run_statements(connection, "listing_lifecycle.sql")
+    run_statements(connection, "price_history.sql")
     connection.execute("""CREATE TABLE IF NOT EXISTS native_listing_outbox (
         payload_hash TEXT PRIMARY KEY, payload TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
         next_attempt INTEGER NOT NULL DEFAULT 0, blocked_token_hash TEXT, last_error TEXT
@@ -228,6 +246,7 @@ def defer_catalog_records(connection, server, observations, purchases, valid_ids
     """Keep unknown items durably in the caller's ingestion transaction."""
     validate_identities(connection, server, observations, purchases)
     known, deferred = [], 0
+    record_prices(connection, server, [item for item in observations if item["game_item_id"] not in valid_ids])
     for item in observations:
         if item["game_item_id"] in valid_ids:
             row = connection.execute("SELECT payload FROM native_listing_catalog_pending WHERE server = ? AND uid = ?",
@@ -274,6 +293,7 @@ def recover_catalog_records(db_path):
 def apply_records(connection, server, observations, purchases):
     now = int(time.time())
     validate_identities(connection, server, observations, purchases)
+    record_prices(connection, server, observations)
     for item in observations:
         if item["observed_at"] < now - RETENTION_SECONDS:
             continue
@@ -352,10 +372,10 @@ def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
             ORDER BY rowid LIMIT 4""", (now, token_hash)).fetchall()
         for digest, payload, attempts in rows:
             sent = json.loads(payload)
-            # Nothing over the retention window can affect the marketplace.
-            # Drop expired delivery work locally rather than replaying it forever.
-            records = sent.get("observations", []) + sent.get("purchases", [])
-            if records and all(record.get("observed_at", record.get("purchased_at", 0)) < now - RETENTION_SECONDS for record in records):
+            # Old observations still add to price history. Old purchases change nothing,
+            # so drop them locally rather than replaying them forever.
+            purchases = sent.get("purchases", [])
+            if purchases and not sent.get("observations") and all(record["purchased_at"] < now - RETENTION_SECONDS for record in purchases):
                 connection.execute("DELETE FROM native_listing_outbox WHERE payload_hash = ?", (digest,))
                 connection.commit()
                 continue
@@ -432,6 +452,7 @@ def purge_records(connection):
             OR observed_at < CAST(strftime('%s', 'now') AS INTEGER) - 2592000""").rowcount
         connection.execute("DELETE FROM native_listing_tombstones WHERE purchased_at < CAST(strftime('%s', 'now') AS INTEGER) - 2592300")
     purge_catalog_pending(connection)
+    refresh_prices(connection)
     return count
 
 

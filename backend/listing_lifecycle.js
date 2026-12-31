@@ -4,8 +4,14 @@ const path = require('node:path');
 const RETENTION_SECONDS = 30 * 24 * 60 * 60;
 // ESO can report a new 30-day listing as a few seconds longer than 30 days.
 const TIME_REMAINING_DRIFT_SECONDS = 300;
-const schemaStatements = fs.readFileSync(path.join(__dirname, 'listing_lifecycle.sql'), 'utf8')
+const statementsFrom = file => fs.readFileSync(path.join(__dirname, file), 'utf8')
     .split('-- @statement').map(sql => sql.trim()).filter(Boolean);
+const priceRefreshStatements = statementsFrom('price_refresh.sql');
+const schemaStatements = [...statementsFrom('listing_lifecycle.sql'), ...statementsFrom('price_history.sql'), ...priceRefreshStatements];
+
+async function refreshPrices(run) {
+    for (const sql of priceRefreshStatements) await run(sql);
+}
 
 function invalid(message) {
     const error = new Error(message);
@@ -124,6 +130,10 @@ async function applyLifecycle(run, get, payload, now = Math.floor(Date.now() / 1
     }
     if (observations.length + purchases.length === 0) throw refused(rejected);
     for (const item of observations) {
+        // Listings too old for the marketplace still count toward typical prices.
+        await run(`INSERT OR IGNORE INTO listing_price_history VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [server, item.uid, item.game_item_id, item.quality, item.trait_id, item.level,
+                item.total_price / item.quantity, item.quantity, item.observed_at]);
         if (item.observed_at < now - RETENTION_SECONDS) continue;
         await run(`INSERT OR IGNORE INTO native_listing_groups VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [server, item.game_item_id, item.guild_name, item.seller_name, item.total_price, item.quantity, item.level, item.quality, item.trait_id]);
@@ -154,6 +164,7 @@ async function applyLifecycle(run, get, payload, now = Math.floor(Date.now() / 1
         [server, item.uid, item.guild_id, item.purchased_at]);
         await run('DELETE FROM native_listing_observations WHERE server = ? AND uid = ?', [server, item.uid]);
     }
+    await refreshPrices(run);
     return {success: true, lifecycle_version: 1, accepted: observations.length + purchases.length, rejected};
 }
 
@@ -165,6 +176,7 @@ async function purgeLifecycle(run) {
         WHERE (expires_at IS NOT NULL AND expires_at <= CAST(strftime('%s', 'now') AS INTEGER))
            OR observed_at < CAST(strftime('%s', 'now') AS INTEGER) - 2592000`);
     await run(`DELETE FROM native_listing_tombstones WHERE purchased_at < CAST(strftime('%s', 'now') AS INTEGER) - 2592300`);
+    await refreshPrices(run);
     return legacy.changes + native.changes;
 }
 

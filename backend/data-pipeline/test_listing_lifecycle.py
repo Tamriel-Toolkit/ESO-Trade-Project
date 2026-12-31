@@ -245,14 +245,40 @@ class LifecycleTests(unittest.TestCase):
                 self.assertEqual(0, self.deliver(answer, status))
                 self.assertEqual((1, []), (self.outbox_count(), self.rejected()))
 
-    def test_expired_outbox_work_is_not_sent_and_missing_auth_stays_quiet(self):
+    def test_only_expired_purchases_are_dropped_unsent_and_missing_auth_stays_quiet(self):
         self.import_file([self.scan(captured=self.now - 2592001, remaining=None)])
         network = mock.Mock()
         self.assertEqual(0, lifecycle.deliver_outbox(self.db, "https://example.invalid", "", network, self.now))
+        network.assert_not_called()
         self.assertEqual(1, self.outbox_count())
-        self.assertEqual(0, lifecycle.deliver_outbox(self.db, "https://example.invalid", "test-token", network, self.now))
+        sent = []
+
+        def acknowledge(request, timeout):
+            sent.append(json.loads(request.data))
+            return io.BytesIO(b'{"success": true, "lifecycle_version": 1, "accepted": 1}')
+        # Too old for the marketplace, but it still adds to the server's price history.
+        self.assertEqual(1, lifecycle.deliver_outbox(self.db, "https://example.invalid", "test-token", acknowledge, self.now))
+        self.assertEqual(self.now - 2592001, sent[0]["observations"][0]["observed_at"])
+        self.import_file(purchases=[self.purchase()])
+        self.assertEqual(0, lifecycle.deliver_outbox(self.db, "https://example.invalid", "test-token", network, self.now + 2592002))
         network.assert_not_called()
         self.assertEqual(0, self.outbox_count())
+
+    def test_price_history_keeps_expired_unknown_and_repeated_listings_once(self):
+        old = self.scan("201", captured=self.now - 2592001, remaining=None)
+        ended = self.scan("202", captured=self.now - 100, remaining=10)
+        unknown = self.scan("203").replace('["ItemId"] = 123', '["ItemId"] = 999')
+        self.import_file([old, ended, unknown, self.scan("204")])
+        self.import_file([self.scan("204"), self.scan("205")])
+        rows = self.connection.execute(
+            "SELECT uid, game_item_id, unit_price, quantity FROM listing_price_history ORDER BY uid").fetchall()
+        self.assertEqual([("201", 123, 3.72, 200), ("202", 123, 3.72, 200), ("203", 999, 3.72, 200),
+                          ("204", 123, 3.72, 200), ("205", 123, 3.72, 200)], rows)
+        self.assertEqual((None, 4), self.connection.execute(
+            "SELECT typical_price, sample_count FROM listing_typical_prices WHERE game_item_id = 123").fetchone())
+        self.import_file([self.scan("206")])
+        self.assertEqual((3.72, 5), self.connection.execute(
+            "SELECT typical_price, sample_count FROM listing_typical_prices WHERE game_item_id = 123").fetchone())
 
     def test_megaservers_keep_same_uid_separate_and_route_purchase_correctly(self):
         na = self.scan().replace('["GuildId"]', '["Server"] = "NA", ["GuildId"]')
