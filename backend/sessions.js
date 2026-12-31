@@ -30,14 +30,6 @@ function guardWrites(originAllowed) {
     };
 }
 
-const UPLOAD_KEYS_SQL = `CREATE TABLE IF NOT EXISTS upload_keys (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    key_hash TEXT NOT NULL UNIQUE,
-    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-    expires_at INTEGER NOT NULL,
-    last_used_at INTEGER
-)`;
 const KEY_LIFETIME = 90 * 86400;
 const MAX_KEYS = 5;
 const KEY_COLUMNS = "id, created_at, expires_at, last_used_at";
@@ -96,4 +88,4 @@ function createUploadKeys({ dbGet, dbAll, dbRun, dbWrite, browserUserId, isBcryp
     return { requireUploadKey, addRoutes };
 }
 
-module.exports = { UPLOAD_KEYS_SQL, allowedOrigins, createUploadKeys, guardWrites, hashSecret, newSecret };
+module.exports = { allowedOrigins, createUploadKeys, guardWrites, hashSecret, newSecret };

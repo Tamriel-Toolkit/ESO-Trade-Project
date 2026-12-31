@@ -280,7 +280,7 @@ test('a schema migration error prevents serving a partially initialized database
     await query(sandbox.dbPath, `CREATE TRIGGER fail_backfill BEFORE UPDATE OF total_price ON guild_trader_listings
         BEGIN SELECT RAISE(ABORT, 'migration fixture failure'); END`);
     await assert.rejects(sandbox.start(), /Startup aborted/);
-    assert.match(sandbox.logs, /guild-trader-listings\.backfill-total-price/);
+    assert.match(sandbox.logs, /Migration 1 \(baseline\) failed: .*migration fixture failure/);
     assert.deepEqual(await query(sandbox.dbPath, 'SELECT total_price FROM guild_trader_listings WHERE id = 1'),
         [{ total_price: null }]);
 });

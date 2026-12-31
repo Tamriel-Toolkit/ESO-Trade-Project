@@ -67,6 +67,17 @@ class LifecycleTests(unittest.TestCase):
     def outbox_count(self):
         return self.connection.execute("SELECT COUNT(*) FROM native_listing_outbox").fetchone()[0]
 
+    def test_importer_only_writes_to_a_schema_version_it_knows(self):
+        self.connection.execute("CREATE TABLE _schema_migrations (version INTEGER PRIMARY KEY)")
+        for version, message in ((0, "npm run migrate"), (999, "newer than this importer")):
+            self.connection.execute("DELETE FROM _schema_migrations")
+            self.connection.execute("INSERT INTO _schema_migrations VALUES (?)", (version,))
+            with self.assertRaisesRegex(RuntimeError, message):
+                lifecycle.ensure_schema(self.connection)
+        latest = max(int(file.name[:4]) for file in (lifecycle.BACKEND / "migrations").glob("[0-9]*.sql"))
+        self.connection.execute("UPDATE _schema_migrations SET version = ?", (latest,))
+        lifecycle.ensure_schema(self.connection)
+
     def test_partial_searches_and_reloads_preserve_individual_stacks(self):
         self.import_file([self.scan("101"), self.scan("102"), self.scan("103")])
         self.import_file([self.scan("101")])

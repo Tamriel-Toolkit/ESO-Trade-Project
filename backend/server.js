@@ -1,5 +1,4 @@
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
@@ -35,15 +34,16 @@ const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
-const { UPLOAD_KEYS_SQL, allowedOrigins, createUploadKeys, guardWrites, hashSecret, newSecret } = require("./sessions");
+const { allowedOrigins, createUploadKeys, guardWrites, hashSecret, newSecret } = require("./sessions");
 const crypto = require("crypto");
 const { createRateLimits } = require("./rate_limits");
 const sqlite3 = require("sqlite3").verbose();
 const { seedCuratedMetaBuilds } = require("./curated_builds");
-const { createSchemaMigrationRunner } = require("./database_helpers");
+const { resolveDatabasePath } = require("./database_path");
+const { migrate } = require("./migrations");
 const { configureConnection, statements, withTransaction } = require("./sqlite_writer");
 const { verifyCatalog, CATALOG_CATEGORIES } = require("./catalog_verification");
-const { schemaStatements: listingLifecycleSchema, validateLifecycle, applyLifecycle, purgeLifecycle } = require("./listing_lifecycle");
+const { validateLifecycle, applyLifecycle, purgeLifecycle, refreshPrices } = require("./listing_lifecycle");
 const { configureTrustProxy, parseTrustProxyConfig } = require("./proxy_config");
 const { hashPassword, isBcryptHash, verifyPassword } = require("./password_helpers");
 const app = express();
@@ -154,51 +154,8 @@ app.get("/api/icons/:filename", async (req, res) => {
     }
 });
 
-function resolveExistingParentRealPath(targetPath) {
-    const resolved = path.resolve(targetPath);
-    if (fs.existsSync(resolved)) {
-        return fs.realpathSync(resolved);
-    }
-    let current = resolved;
-    const suffix = [];
-    while (!fs.existsSync(current)) {
-        const parent = path.dirname(current);
-        if (parent === current) break;
-        suffix.unshift(path.basename(current));
-        current = parent;
-    }
-    const realCurrent = fs.existsSync(current) ? fs.realpathSync(current) : current;
-    return suffix.length > 0 ? path.join(realCurrent, ...suffix) : realCurrent;
-}
-
-function resolveDatabasePath() {
-    const candidatePath = process.env.DB_PATH || path.join(__dirname, "exports", "eso_catalog.db");
-    if (!isTestEnvironment) {
-        return candidatePath;
-    }
-    const sandboxRoot = process.env.ESO_TEST_SANDBOX_ROOT;
-    if (typeof sandboxRoot !== "string" || sandboxRoot.trim().length === 0 || !fs.existsSync(sandboxRoot)) {
-        throw new Error("Refusing to open database in test environment without an allocated ESO_TEST_SANDBOX_ROOT.");
-    }
-    const realSandboxRoot = fs.realpathSync(sandboxRoot);
-    const realTmp = fs.realpathSync(os.tmpdir());
-    if (path.dirname(realSandboxRoot) !== realTmp || !path.basename(realSandboxRoot).startsWith("eso-tests-")) {
-        throw new Error(`Unsafe test sandbox root "${sandboxRoot}": must be an eso-tests-* directory in os.tmpdir().`);
-    }
-    const trimmed = String(candidatePath || "").trim();
-    if (!trimmed || trimmed === ":memory:" || /^file:/i.test(trimmed) || trimmed.includes("\0")) {
-        throw new Error(`Unsafe test database path "${candidatePath}": must be a file inside "${realSandboxRoot}".`);
-    }
-    const realCandidate = resolveExistingParentRealPath(trimmed);
-    const relative = path.relative(realSandboxRoot, realCandidate);
-    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
-        throw new Error(`Unsafe test database path "${candidatePath}": outside allocated test sandbox "${realSandboxRoot}".`);
-    }
-    return realCandidate;
-}
-
 // Database connection
-const dbPath = resolveDatabasePath();
+const dbPath = resolveDatabasePath(isTestEnvironment);
 const db = new sqlite3.Database(dbPath, async (err) => {
     if (err) {
         console.error("Error connecting to the database:", err.message);
@@ -210,40 +167,14 @@ const db = new sqlite3.Database(dbPath, async (err) => {
             const { run, get, all } = statements(db);
             await verifyCatalog(run, get, all);
         }
+        await prepareDatabase();
     } catch (error) {
         console.error("[DATABASE] Startup aborted:", error.message);
         db.close(() => process.exit(1));
         return;
     }
-    initializeDatabaseSchema();
+    startServer();
 });
-
-const schemaMigrationFailures = [];
-const runSchemaMigration = createSchemaMigrationRunner(db, {
-    onUnexpectedError: (failure) => schemaMigrationFailures.push(failure)
-});
-
-function abortStartupForSchemaFailures() {
-    const failedNames = schemaMigrationFailures.map((failure) => failure.name).join(", ");
-    console.error(
-        `[DB SCHEMA] Startup aborted after ${schemaMigrationFailures.length} unexpected migration failure(s): ${failedNames}.`
-    );
-
-    const closeDatabaseAndExit = () => {
-        db.close((closeErr) => {
-            if (closeErr) {
-                console.error(`[DB SCHEMA] Failed to close SQLite after migration failure: ${closeErr.message}`);
-            }
-            process.exit(1);
-        });
-    };
-
-    if (server && server.listening) {
-        server.close(closeDatabaseAndExit);
-    } else {
-        closeDatabaseAndExit();
-    }
-}
 
 /**
  * Reports and disables accounts whose stored credential is not bcrypt.
@@ -280,437 +211,34 @@ async function remediateLegacyPasswords(run, all) {
     console.warn(`[AUTH MIGRATION] Disabled ${result.changes} non-bcrypt account(s), revoked their sessions and API tokens.`);
 }
 
-/**
- * Initialize characters and knowledge tables if they do not exist
- */
-function initializeDatabaseSchema() {
-    db.serialize(() => {
-        db.run(`
-            CREATE TABLE IF NOT EXISTS items (
-                game_item_id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                category TEXT,
-                subcategory TEXT,
-                rarity INTEGER DEFAULT 1,
-                type TEXT,
-                set_name TEXT,
-                icon TEXT,
-                metadata TEXT,
-                icon_url TEXT
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'items' table:", err.message);
-        });
-        runSchemaMigration("items.add-set-name", "ALTER TABLE items ADD COLUMN set_name TEXT;", { allowDuplicateColumn: true });
-        runSchemaMigration("items.add-type", "ALTER TABLE items ADD COLUMN type TEXT;", { allowDuplicateColumn: true });
-        runSchemaMigration("items.add-icon", "ALTER TABLE items ADD COLUMN icon TEXT;", { allowDuplicateColumn: true });
-        db.run("CREATE INDEX IF NOT EXISTS idx_items_name ON items(name);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_items_set_name ON items(set_name);");
+/** Example accounts with random passwords, for development only. */
+async function seedDevelopmentUsers(run) {
+    const randomPassword = () => hashPassword(crypto.randomBytes(32).toString("hex"));
+    await run(`
+        INSERT INTO users (id, username, email, password_hash, eso_handle, api_token, role)
+        VALUES
+            (1, 'Blake', 'blake@esotrade.local', ?, '@Blake', 'unused-1', 'admin'),
+            (2, 'Demo', 'demo@esotrade.local', ?, '@Demo', 'unused-2', 'user')
+        ON CONFLICT(id) DO UPDATE SET
+            username = excluded.username,
+            password_hash = excluded.password_hash;
+    `, [randomPassword(), randomPassword()]);
+}
 
-        db.run(`
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username TEXT UNIQUE NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                eso_handle TEXT,
-                api_token TEXT UNIQUE,
-                role TEXT DEFAULT 'user',
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'users' table:", err.message);
-        });
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS sessions (
-                token TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                expires_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'sessions' table:", err.message);
-        });
-
-        db.run("CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);");
-        runSchemaMigration("upload-keys.create", UPLOAD_KEYS_SQL);
-        // Sessions and account keys from before hashing were readable by the page, so they stop working.
-        // Nothing reads api_token any more, but older databases require a value in it.
-        runSchemaMigration("sessions.drop-unhashed", "DELETE FROM sessions WHERE length(token) != 64 OR token GLOB '*[^0-9a-f]*';");
-        runSchemaMigration("users.retire-api-tokens", "UPDATE users SET api_token = 'unused-' || id WHERE api_token NOT LIKE 'unused-%';");
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS saved_searches (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                name TEXT NOT NULL,
-                filter_params TEXT NOT NULL,
-                is_pinned INTEGER NOT NULL DEFAULT 0 CHECK(is_pinned IN (0, 1)),
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'saved_searches' table:", err.message);
-        });
-        db.run("CREATE INDEX IF NOT EXISTS idx_saved_searches_user ON saved_searches(user_id, is_pinned);");
-
-
-
-        if (isDevMode) {
-            const seedBlakePasswordHash = hashPassword(crypto.randomBytes(32).toString("hex"));
-            const seedDemoPasswordHash = hashPassword(crypto.randomBytes(32).toString("hex"));
-            db.run(`
-                INSERT INTO users (id, username, email, password_hash, eso_handle, api_token, role)
-                VALUES 
-                    (1, 'Blake', 'blake@esotrade.local', ?, '@Blake', 'unused-1', 'admin'),
-                    (2, 'Demo', 'demo@esotrade.local', ?, '@Demo', 'unused-2', 'user')
-                ON CONFLICT(id) DO UPDATE SET
-                    username = excluded.username,
-                    password_hash = excluded.password_hash;
-            `, [seedBlakePasswordHash, seedDemoPasswordHash]);
+/** Upgrade the schema and refresh stored data. Requests are only served once all of it has worked. */
+async function prepareDatabase() {
+    await migrate(dbPath);
+    await withTransaction(dbPath, async (run, get, all) => {
+        if (isDevMode) await seedDevelopmentUsers(run);
+        await remediateLegacyPasswords(run, all);
+        await seedCuratedMetaBuilds(run, get);
+        await refreshPrices(run);
+        for (const table of ["guild_trader_listings", "character_gear"]) {
+            const rows = await all(`SELECT DISTINCT item_name FROM ${table} WHERE item_name LIKE '%^%'`);
+            for (const { item_name } of rows) {
+                await run(`UPDATE ${table} SET item_name = ? WHERE item_name = ?`, [cleanEsoItemName(item_name), item_name]);
+            }
         }
-
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS characters (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER DEFAULT 1,
-                name TEXT UNIQUE NOT NULL,
-                class TEXT,
-                level INTEGER DEFAULT 50,
-                alliance INTEGER DEFAULT 1,
-                is_master_crafter INTEGER DEFAULT 0,
-                master_crafter_unlocked INTEGER DEFAULT 0,
-                last_sync_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'characters' table:", err.message);
-            else console.log("'characters' table initialized successfully.");
-        });
-
-        runSchemaMigration("characters.add-user-id", "ALTER TABLE characters ADD COLUMN user_id INTEGER DEFAULT 1;", { allowDuplicateColumn: true });
-        runSchemaMigration("characters.add-alliance", "ALTER TABLE characters ADD COLUMN alliance INTEGER DEFAULT 1;", { allowDuplicateColumn: true });
-        runSchemaMigration("characters.add-master-crafter-unlocked", "ALTER TABLE characters ADD COLUMN master_crafter_unlocked INTEGER DEFAULT 0;", { allowDuplicateColumn: true });
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS knowledge (
-                character_id INTEGER,
-                game_item_id INTEGER,
-                is_known INTEGER DEFAULT 1,
-                learned_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (character_id, game_item_id),
-                FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE,
-                FOREIGN KEY (game_item_id) REFERENCES items(game_item_id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) {
-                console.error("Error creating 'knowledge' table:", err.message);
-            } else {
-                console.log("'knowledge' table initialized successfully.");
-            }
-        });
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS character_gear (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                character_id INTEGER NOT NULL,
-                slot_id INTEGER NOT NULL,
-                game_item_id INTEGER NOT NULL,
-                item_name TEXT NOT NULL,
-                item_link TEXT NOT NULL,
-                quality INTEGER DEFAULT 1,
-                trait_id INTEGER DEFAULT 0,
-                set_name TEXT,
-                enchantment_description TEXT,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,
-                UNIQUE(character_id, slot_id)
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'character_gear' table:", err.message);
-            else console.log("'character_gear' table initialized successfully.");
-        });
-        runSchemaMigration("character-gear.add-item-icon", "ALTER TABLE character_gear ADD COLUMN item_icon TEXT", { allowDuplicateColumn: true });
-        runSchemaMigration("character-gear.add-trait-name", "ALTER TABLE character_gear ADD COLUMN trait_name TEXT", { allowDuplicateColumn: true });
-        runSchemaMigration("character-gear.add-trait-description", "ALTER TABLE character_gear ADD COLUMN trait_description TEXT", { allowDuplicateColumn: true });
-        runSchemaMigration("character-gear.add-armor-rating", "ALTER TABLE character_gear ADD COLUMN armor_rating INTEGER DEFAULT 0", { allowDuplicateColumn: true });
-        runSchemaMigration("character-gear.add-weapon-power", "ALTER TABLE character_gear ADD COLUMN weapon_power INTEGER DEFAULT 0", { allowDuplicateColumn: true });
-        runSchemaMigration("character-gear.normalize-icon-extension", "UPDATE character_gear SET item_icon = REPLACE(item_icon, '.dds', '.png') WHERE item_icon LIKE '%.dds'");
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS guild_trader_listings (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                game_item_id INTEGER,
-                item_name TEXT,
-                server TEXT,
-                seller_name TEXT DEFAULT '@Unknown',
-                price REAL,
-                total_price INTEGER,
-                quantity INTEGER,
-                active_stacks INTEGER DEFAULT 1,
-                guild_name TEXT,
-                location TEXT,
-                level INTEGER DEFAULT 1,
-                quality INTEGER DEFAULT 1,
-                trait_id INTEGER DEFAULT 0,
-                expires_at TEXT,
-                discovered_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (game_item_id) REFERENCES items(game_item_id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) {
-                console.error("Error creating 'guild_trader_listings' table:", err.message);
-            } else {
-                console.log("'guild_trader_listings' table initialized successfully.");
-            }
-        });
-
-        // Ensure item_name and total_price columns exist for dynamic naming and exact stack price preservation
-        runSchemaMigration("guild-trader-listings.add-item-name", "ALTER TABLE guild_trader_listings ADD COLUMN item_name TEXT", { allowDuplicateColumn: true });
-        runSchemaMigration("guild-trader-listings.add-total-price", "ALTER TABLE guild_trader_listings ADD COLUMN total_price INTEGER", { allowDuplicateColumn: true });
-        runSchemaMigration("guild-trader-listings.backfill-total-price", "UPDATE guild_trader_listings SET total_price = ROUND(price * quantity) WHERE total_price IS NULL");
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS user_inventory (
-                character_id INTEGER NOT NULL,
-                game_item_id INTEGER NOT NULL,
-                quantity INTEGER DEFAULT 1,
-                PRIMARY KEY (character_id, game_item_id),
-                FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE,
-                FOREIGN KEY (game_item_id) REFERENCES items(game_item_id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'user_inventory' table:", err.message);
-            else console.log("'user_inventory' table initialized successfully.");
-        });
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS watchlists (
-                character_id INTEGER NOT NULL,
-                game_item_id INTEGER NOT NULL,
-                target_price INTEGER NOT NULL,
-                is_notified INTEGER DEFAULT 0,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (character_id, game_item_id),
-                FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE,
-                FOREIGN KEY (game_item_id) REFERENCES items(game_item_id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'watchlists' table:", err.message);
-            else console.log("'watchlists' table initialized successfully.");
-        });
-
-        // Remove the retired aggregate-price store while preserving native scan listings.
-        db.run("DROP TABLE IF EXISTS item_prices;");
-
-        // Migration columns for existing databases
-        runSchemaMigration("guild-trader-listings.add-seller-name", "ALTER TABLE guild_trader_listings ADD COLUMN seller_name TEXT DEFAULT '@Unknown';", { allowDuplicateColumn: true });
-        runSchemaMigration("guild-trader-listings.add-active-stacks", "ALTER TABLE guild_trader_listings ADD COLUMN active_stacks INTEGER DEFAULT 1;", { allowDuplicateColumn: true });
-        runSchemaMigration("guild-trader-listings.add-level", "ALTER TABLE guild_trader_listings ADD COLUMN level INTEGER DEFAULT 1;", { allowDuplicateColumn: true });
-        runSchemaMigration("guild-trader-listings.add-quality", "ALTER TABLE guild_trader_listings ADD COLUMN quality INTEGER DEFAULT 1;", { allowDuplicateColumn: true });
-        runSchemaMigration("guild-trader-listings.add-trait-id", "ALTER TABLE guild_trader_listings ADD COLUMN trait_id INTEGER DEFAULT 0;", { allowDuplicateColumn: true });
-
-        // Builds, Build Items & User Saved Builds Schema
-        db.run(`
-            CREATE TABLE IF NOT EXISTS builds (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                title TEXT NOT NULL,
-                description TEXT,
-                class TEXT NOT NULL,
-                role TEXT NOT NULL,
-                author TEXT,
-                source_url TEXT,
-                is_curated INTEGER DEFAULT 0,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'builds' table:", err.message);
-            else {
-                console.log("'builds' table initialized successfully.");
-            }
-        });
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS build_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                build_id INTEGER NOT NULL,
-                slot_id INTEGER NOT NULL,
-                slot_name TEXT NOT NULL,
-                game_item_id INTEGER,
-                item_name TEXT NOT NULL,
-                set_name TEXT NOT NULL,
-                item_type TEXT,
-                item_icon TEXT,
-                trait_id INTEGER DEFAULT 0,
-                trait_name TEXT,
-                enchantment TEXT,
-                quality INTEGER DEFAULT 4,
-                is_tradeable INTEGER DEFAULT 1,
-                source_location TEXT,
-                FOREIGN KEY (build_id) REFERENCES builds(id) ON DELETE CASCADE,
-                UNIQUE (build_id, slot_id)
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'build_items' table:", err.message);
-            else console.log("'build_items' table initialized successfully.");
-        });
-        runSchemaMigration("build-items.add-item-icon", "ALTER TABLE build_items ADD COLUMN item_icon TEXT", { allowDuplicateColumn: true });
-        runSchemaMigration("build-items.add-armor-weight", "ALTER TABLE build_items ADD COLUMN armor_weight TEXT", { allowDuplicateColumn: true });
-        runSchemaMigration("build-items.add-weapon-type", "ALTER TABLE build_items ADD COLUMN weapon_type TEXT", { allowDuplicateColumn: true });
-
-        db.run(`
-            CREATE TABLE IF NOT EXISTS user_saved_builds (
-                user_id INTEGER NOT NULL,
-                build_id INTEGER NOT NULL,
-                saved_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (user_id, build_id),
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-                FOREIGN KEY (build_id) REFERENCES builds(id) ON DELETE CASCADE
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'user_saved_builds' table:", err.message);
-            else console.log("'user_saved_builds' table initialized successfully.");
-        });
-
-        // Character Trait Research Tracking Table
-        db.run(`
-            CREATE TABLE IF NOT EXISTS character_trait_research (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                character_id INTEGER NOT NULL,
-                crafting_type TEXT NOT NULL,
-                equipment_type TEXT NOT NULL,
-                trait_id INTEGER NOT NULL,
-                trait_name TEXT NOT NULL,
-                research_status TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK(research_status IN ('UNKNOWN', 'RESEARCHING', 'COMPLETED')),
-                started_at TEXT,
-                completes_at TEXT,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE,
-                UNIQUE (character_id, equipment_type, trait_id)
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'character_trait_research' table:", err.message);
-            else console.log("'character_trait_research' table initialized successfully.");
-        });
-
-        // Structured Public Crafting & WTB Request Board Table
-        db.run(`
-            CREATE TABLE IF NOT EXISTS trade_requests (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                request_type TEXT NOT NULL CHECK(request_type IN ('CRAFTING', 'WTB')),
-                server TEXT NOT NULL DEFAULT 'NA' CHECK(server IN ('NA', 'EU')),
-                buyer_character_id INTEGER,
-                buyer_display_handle TEXT NOT NULL,
-                game_item_id INTEGER NOT NULL,
-                item_name TEXT NOT NULL,
-                category TEXT,
-                subcategory TEXT,
-                quantity INTEGER DEFAULT 1,
-                quality INTEGER DEFAULT 1 CHECK(quality BETWEEN 1 AND 5),
-                trait_id INTEGER DEFAULT 0,
-                trait_name TEXT,
-                style_id INTEGER DEFAULT 0,
-                style_name TEXT,
-                set_name TEXT,
-                level_req INTEGER DEFAULT 50,
-                cp_req INTEGER DEFAULT 160,
-                offered_gold_price INTEGER NOT NULL CHECK(offered_gold_price > 0),
-                delivery_notes TEXT,
-                status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN', 'IN_PROGRESS', 'COMPLETED', 'FULFILLED', 'CANCELLED', 'EXPIRED')),
-                claimed_by_user_id INTEGER,
-                claimed_by_handle TEXT,
-                claimed_at TEXT,
-                claim_expires_at TEXT,
-                fulfilled_at TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                expires_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
-                FOREIGN KEY (claimed_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
-                FOREIGN KEY (game_item_id) REFERENCES items(game_item_id)
-            );
-        `, (err) => {
-            if (err) console.error("Error creating 'trade_requests' table:", err.message);
-            else {
-                console.log("'trade_requests' table initialized successfully.");
-            }
-        });
-
-        // Drop old indexes and create robust seller compound unique index
-        db.run("DROP INDEX IF EXISTS idx_unique_listing;");
-        db.run(`
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_seller_listing 
-            ON guild_trader_listings (game_item_id, server, guild_name, seller_name, price, quantity, level, quality, trait_id);
-        `);
-        db.run("CREATE INDEX IF NOT EXISTS idx_listings_game_item_id ON guild_trader_listings(game_item_id);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_listings_expires_at ON guild_trader_listings(expires_at);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_listings_server_item ON guild_trader_listings(server, game_item_id);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_listings_server ON guild_trader_listings(server);");
-        listingLifecycleSchema.forEach((sql, index) => {
-            runSchemaMigration(`listing-lifecycle.${index}`, sql);
-        });
-        db.run("CREATE INDEX IF NOT EXISTS idx_build_items_build_id ON build_items(build_id);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_builds_class_role ON builds(class, role);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_trait_research_lookup ON character_trait_research(character_id, research_status, equipment_type, trait_id);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_trade_requests_status ON trade_requests(status, server, request_type);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_trade_requests_user ON trade_requests(user_id);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_trade_requests_claimed ON trade_requests(claimed_by_user_id);");
-        db.run("CREATE INDEX IF NOT EXISTS idx_trade_requests_item ON trade_requests(game_item_id);");
-
-        // SQLite triggers for automated expired listing TTL purging on insert & update
-        db.run(`
-            CREATE TRIGGER IF NOT EXISTS trg_purge_expired_listings_insert
-            AFTER INSERT ON guild_trader_listings
-            WHEN NEW.expires_at IS NOT NULL AND datetime(NEW.expires_at) < datetime('now')
-            BEGIN
-                DELETE FROM guild_trader_listings WHERE id = NEW.id;
-            END;
-        `);
-        db.run(`
-            CREATE TRIGGER IF NOT EXISTS trg_purge_expired_listings_update
-            AFTER UPDATE OF expires_at ON guild_trader_listings
-            WHEN NEW.expires_at IS NOT NULL AND datetime(NEW.expires_at) < datetime('now')
-            BEGIN
-                DELETE FROM guild_trader_listings WHERE id = NEW.id;
-            END;
-        `);
-
-        // This sentinel runs after every queued schema statement. Unexpected
-        // migration failures are fatal so the API never serves a partial schema.
-        db.run("SELECT 1;", async (finalizeErr) => {
-            if (finalizeErr) {
-                console.error(`[DB SCHEMA] Finalization check failed: ${finalizeErr.message}`);
-                schemaMigrationFailures.push({ name: "schema.finalization", error: finalizeErr });
-            }
-            if (schemaMigrationFailures.length > 0) {
-                abortStartupForSchemaFailures();
-            } else {
-                console.log("[DB SCHEMA] Schema initialization completed successfully.");
-                try {
-                    await withTransaction(dbPath, async (run, get, all) => {
-                        await remediateLegacyPasswords(run, all);
-                        await seedCuratedMetaBuilds(run, get);
-                        for (const table of ["guild_trader_listings", "character_gear"]) {
-                            const rows = await all(`SELECT DISTINCT item_name FROM ${table} WHERE item_name LIKE '%^%'`);
-                            for (const { item_name } of rows) {
-                                await run(`UPDATE ${table} SET item_name = ? WHERE item_name = ?`, [cleanEsoItemName(item_name), item_name]);
-                            }
-                        }
-                    });
-                    startServer();
-                } catch (err) {
-                    schemaMigrationFailures.push({ name: "startup-data-initialization", error: err });
-                    abortStartupForSchemaFailures();
-                }
-            }
-        });
     });
 }
 

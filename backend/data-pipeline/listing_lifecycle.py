@@ -36,14 +36,27 @@ def record_prices(connection, server, observations):
             item["total_price"] / item["quantity"], item["quantity"], item["observed_at"]))
 
 
-def ensure_schema(connection):
-    # Schema setup precedes the data/outbox transaction; no mid-import commits.
+def ensure_market_tables(connection):
+    """The API owns the schema once it has recorded a version; never write to one this code does not know."""
+    if connection.execute("SELECT 1 FROM sqlite_master WHERE name = '_schema_migrations'").fetchone():
+        latest = max(int(file.name[:4]) for file in (BACKEND / "migrations").glob("[0-9]*.sql"))
+        version = connection.execute("SELECT MAX(version) FROM _schema_migrations").fetchone()[0] or 0
+        if version < latest:
+            raise RuntimeError(f"The database is at schema version {version} but this needs {latest}. Run npm run migrate in backend, then import again.")
+        if version > latest:
+            raise RuntimeError(f"The database is at schema version {version}, which is newer than this importer. Update the project, then import again.")
+        return
     columns = {row[1] for row in connection.execute("PRAGMA table_info(guild_trader_listings)")}
     if "total_price" not in columns:
         connection.execute("ALTER TABLE guild_trader_listings ADD COLUMN total_price INTEGER")
     run_statements(connection, "listing_lifecycle.sql")
     run_statements(connection, "market_offers.sql")
     run_statements(connection, "price_history.sql")
+
+
+def ensure_schema(connection):
+    # Schema setup precedes the data/outbox transaction; no mid-import commits.
+    ensure_market_tables(connection)
     connection.execute("""CREATE TABLE IF NOT EXISTS native_listing_outbox (
         payload_hash TEXT PRIMARY KEY, payload TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
         next_attempt INTEGER NOT NULL DEFAULT 0, blocked_token_hash TEXT, last_error TEXT

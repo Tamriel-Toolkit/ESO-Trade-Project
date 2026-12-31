@@ -12,6 +12,10 @@ const SANDBOX_FILES = [
     'password_helpers.js',
     'marketplace_filters.js',
     'database_helpers.js',
+    'database_path.js',
+    'migrations.js',
+    'migrations',
+    'package.json',
     'sqlite_writer.js',
     'listing_lifecycle.js',
     'listing_lifecycle.sql',
@@ -122,7 +126,7 @@ function createSandbox() {
     fs.mkdirSync(path.join(backend, 'exports'), { recursive: true });
     const source = path.resolve(__dirname, '..');
     for (const name of SANDBOX_FILES) {
-        fs.copyFileSync(path.join(source, name), path.join(backend, name));
+        fs.cpSync(path.join(source, name), path.join(backend, name), { recursive: true });
     }
     fs.cpSync(path.join(source, 'assets'), path.join(backend, 'assets'), { recursive: true });
     const dbPath = path.join(backend, 'exports', 'eso_catalog.db');
