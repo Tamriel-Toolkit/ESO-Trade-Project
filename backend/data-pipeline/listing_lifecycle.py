@@ -361,6 +361,7 @@ def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
                 continue
             request = urllib.request.Request(server_url.rstrip('/') + "/api/market/upload-scans", data=payload.encode(),
                                              headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+            answer = None
             try:
                 try:
                     with opener(request, timeout=10) as response:
@@ -370,10 +371,12 @@ def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
                     refused = refused_by_server(ack, sent)
                 except urllib.error.HTTPError as error:
                     refused = None
-                    if error.code == 400:
-                        # Retrying cannot help once the server has named every record.
+                    if error.code in (400, 409, 500, 503):
                         try:
-                            refused = refused_by_server(json.loads(error.read().decode()), sent)
+                            answer = json.loads(error.read(1024 * 1024))
+                            if error.code == 400:
+                                # Retrying cannot help once the server has named every record.
+                                refused = refused_by_server(answer, sent)
                         except Exception:
                             pass
                     if not refused:
@@ -388,7 +391,18 @@ def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
             except Exception as error:
                 code = error.code if isinstance(error, urllib.error.HTTPError) else None
                 delay = min(3600, 30 * (2 ** min(attempts, 7)))
-                if code == 429:
+                reason = f"HTTP {code}" if code else "Network/acknowledgement failure"
+                if code in (400, 409, 500, 503):
+                    # Record only recognized machine codes, never echo response bodies or credentials.
+                    reasons = {
+                        (409, "UNKNOWN_CATALOG_ITEM"): "Catalog item pending verification",
+                        (400, "INVALID_SOURCE_RECORD"): "Invalid source record",
+                        (500, "SCAN_SYNC_FAILED"): "Server synchronization failed",
+                        (503, "SCAN_SYNC_FAILED"): "Server busy",
+                    }
+                    if isinstance(answer, dict) and isinstance(answer.get("code"), str):
+                        reason = reasons.get((code, answer["code"]), reason)
+                if code in (429, 503):
                     retry_after = error.headers.get("Retry-After", "") if error.headers else ""
                     if retry_after.isdigit():
                         delay = max(delay, min(int(retry_after), RETENTION_SECONDS))
@@ -401,9 +415,9 @@ def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
                 blocked = token_hash if code in (401, 403) else None
                 connection.execute("""UPDATE native_listing_outbox SET attempts = attempts + 1, next_attempt = ?,
                     blocked_token_hash = ?, last_error = ? WHERE payload_hash = ?""",
-                    (now + delay, blocked, f"HTTP {code}" if code else "Network/acknowledgement failure", digest))
+                    (now + delay, blocked, reason, digest))
                 connection.commit()
-                print(f"[Market delivery] Batch retained for retry ({'HTTP ' + str(code) if code else 'network/acknowledgement failure'}).")
+                print(f"[Market delivery] Batch retained for retry ({reason}).")
                 break
     return delivered
 
