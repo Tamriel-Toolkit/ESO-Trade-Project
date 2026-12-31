@@ -1060,19 +1060,10 @@ app.post("/api/characters/sync", async (req, res) => {
  * GET /api/characters/:id/profile
  * Returns character details, stats, equipped gear list by slot ID, and aggregated set/trait summaries.
  */
-app.get("/api/characters/:id/profile", async (req, res) => {
-    const { id } = req.params;
+app.get("/api/characters/:id/profile", ownCharacterFromPath, async (req, res) => {
+    const { id, user_id, name, class: className, level, master_crafter_unlocked, alliance, last_sync_at } = req.character;
+    const character = { id, user_id, name, class: className, level, master_crafter_unlocked, alliance, last_sync_at };
     try {
-        const character = await dbGet(`
-            SELECT id, user_id, name, class, level, master_crafter_unlocked, alliance, last_sync_at
-            FROM characters
-            WHERE id = ?;
-        `, [id]);
-
-        if (!character) {
-            return res.status(404).json({ error: "Character profile not found." });
-        }
-
         const gearRows = await dbAll(`
             SELECT cg.slot_id, cg.game_item_id, cg.item_name, cg.item_link, cg.quality, cg.trait_id, 
                    cg.trait_name, cg.trait_description, cg.armor_rating, cg.weapon_power,
@@ -1279,19 +1270,10 @@ app.post("/api/characters/upload-traits", rateLimits.batchUpload, async (req, re
  * GET /api/character/:character_id
  * Returns all items associated with a specific character ID (SQL JOIN)
  */
-app.get("/api/character/:character_id", async (req, res) => {
-    const characterId = parseInt(req.params.character_id, 10);
-    if (isNaN(characterId)) {
-        return res.status(400).json({ error: "Invalid character_id" });
-    }
+app.get("/api/character/:character_id", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
 
     try {
-        // 1. Verify character existence
-        const character = await dbGet("SELECT id FROM characters WHERE id = ?", [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-
         // 2. Retrieve joined item metadata
         const query = `
             SELECT i.*, k.is_known, k.learned_at
@@ -1339,33 +1321,15 @@ app.post("/api/listings/sync", async (req, res) => {
  * POST /api/inventory/sync
  * Syncs a character's duplicates list from their in-game bags.
  */
-app.post("/api/inventory/sync", async (req, res) => {
-    const userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to sync inventory." });
-    }
-
+app.post("/api/inventory/sync", ownCharacterFromBody, async (req, res) => {
     const { character_id, inventory } = req.body;
 
-    if (!character_id) {
-        return res.status(400).json({ error: "character_id is required." });
-    }
     if (!Array.isArray(inventory)) {
         return res.status(400).json({ error: "Expected 'inventory' to be an array." });
     }
 
     try {
         await withTransaction(dbPath, async (run, get) => {
-            // Verify character existence and ownership
-            const character = await get("SELECT id, user_id FROM characters WHERE id = ?", [character_id]);
-            if (!character) {
-                throw Object.assign(new Error("Character not found"), { status: 404 });
-            }
-            if (character.user_id && character.user_id !== userId) {
-                throw Object.assign(new Error("Forbidden: You do not have permission to sync inventory for this character."), { status: 403 });
-            }
-
-
             // 1. Clear existing inventory for this character
             await run("DELETE FROM user_inventory WHERE character_id = ?", [character_id]);
 
@@ -1406,11 +1370,8 @@ app.post("/api/inventory/sync", async (req, res) => {
  * Returns active listings for items the specified character does NOT know.
  * Paginated via limit and offset. Sorted by highest value_index or lowest price.
  */
-app.get("/api/listings/personalized/:character_id", async (req, res) => {
-    const characterId = parseInt(req.params.character_id, 10);
-    if (isNaN(characterId)) {
-        return res.status(400).json({ error: "Invalid character_id" });
-    }
+app.get("/api/listings/personalized/:character_id", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
 
     let { limit, offset, server } = req.query;
     limit = Math.min(parseInt(limit, 10) || 20, 100);
@@ -1418,12 +1379,6 @@ app.get("/api/listings/personalized/:character_id", async (req, res) => {
     const targetServer = server || "NA";
 
     try {
-        // Verify character existence first
-        const character = await dbGet("SELECT id FROM characters WHERE id = ?", [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-
         // Count total matches for pagination
         const countQuery = `
             SELECT COUNT(*) AS total
@@ -1506,18 +1461,10 @@ app.get("/api/listings/personalized/:character_id", async (req, res) => {
  * GET /api/watchlist/:character_id
  * Get watchlisted items with current native listing observations.
  */
-app.get("/api/watchlist/:character_id", async (req, res) => {
-    const characterId = parseInt(req.params.character_id, 10);
-    if (isNaN(characterId)) {
-        return res.status(400).json({ error: "Invalid character_id" });
-    }
+app.get("/api/watchlist/:character_id", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
 
     try {
-        const character = await dbGet("SELECT id FROM characters WHERE id = ?", [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-
         const query = `
             SELECT 
                 w.game_item_id,
@@ -1569,12 +1516,7 @@ app.get("/api/watchlist/:character_id", async (req, res) => {
  * POST /api/watchlist
  * Add an item to the character's watchlist with a target_price.
  */
-app.post("/api/watchlist", async (req, res) => {
-    const userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to modify watchlist." });
-    }
-
+app.post("/api/watchlist", ownCharacterFromBody, async (req, res) => {
     const { character_id, game_item_id, target_price } = req.body;
 
     if (!character_id || !game_item_id || target_price === undefined) {
@@ -1587,15 +1529,6 @@ app.post("/api/watchlist", async (req, res) => {
     }
 
     try {
-        // Verify character exists and ownership
-        const character = await dbGet("SELECT id, user_id FROM characters WHERE id = ?", [character_id]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-        if (character.user_id && character.user_id !== userId) {
-            return res.status(403).json({ error: "Forbidden: You do not have permission to modify this character's watchlist." });
-        }
-
         // Verify item exists
         const item = await dbGet("SELECT game_item_id FROM items WHERE game_item_id = ?", [game_item_id]);
         if (!item) {
@@ -1620,29 +1553,15 @@ app.post("/api/watchlist", async (req, res) => {
  * DELETE /api/watchlist/:character_id/:game_item_id
  * Remove an item from a character's watchlist.
  */
-app.delete("/api/watchlist/:character_id/:game_item_id", async (req, res) => {
-    const userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to delete watchlist items." });
-    }
-
-    const characterId = parseInt(req.params.character_id, 10);
+app.delete("/api/watchlist/:character_id/:game_item_id", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
     const gameItemId = parseInt(req.params.game_item_id, 10);
 
-    if (isNaN(characterId) || isNaN(gameItemId)) {
-        return res.status(400).json({ error: "Invalid character_id or game_item_id" });
+    if (isNaN(gameItemId)) {
+        return res.status(400).json({ error: "Invalid game_item_id" });
     }
 
     try {
-        // Verify character exists and ownership
-        const character = await dbGet("SELECT id, user_id FROM characters WHERE id = ?", [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-        if (character.user_id && character.user_id !== userId) {
-            return res.status(403).json({ error: "Forbidden: You do not have permission to modify this character's watchlist." });
-        }
-
         await dbRun("DELETE FROM watchlists WHERE character_id = ? AND game_item_id = ?", [characterId, gameItemId]);
         res.json({ success: true, message: "Item removed from watchlist" });
     } catch (err) {
@@ -1654,18 +1573,10 @@ app.delete("/api/watchlist/:character_id/:game_item_id", async (req, res) => {
  * GET /api/watchlist/:character_id/alerts
  * Compares the character's watchlist target prices with active listings and returns matches.
  */
-app.get("/api/watchlist/:character_id/alerts", async (req, res) => {
-    const characterId = parseInt(req.params.character_id, 10);
-    if (isNaN(characterId)) {
-        return res.status(400).json({ error: "Invalid character_id" });
-    }
+app.get("/api/watchlist/:character_id/alerts", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
 
     try {
-        const character = await dbGet("SELECT id FROM characters WHERE id = ?", [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-
         const query = `
             SELECT 
                 w.game_item_id,
@@ -1700,18 +1611,10 @@ app.get("/api/watchlist/:character_id/alerts", async (req, res) => {
  * Cross-references this character's missing items (is_known = 0)
  * with duplicate items in user_inventory for other characters.
  */
-app.get("/api/trades/matches/:character_id", async (req, res) => {
-    const characterId = parseInt(req.params.character_id, 10);
-    if (isNaN(characterId)) {
-        return res.status(400).json({ error: "Invalid character_id" });
-    }
+app.get("/api/trades/matches/:character_id", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
 
     try {
-        const character = await dbGet("SELECT id FROM characters WHERE id = ?", [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found" });
-        }
-
         const query = `
             SELECT 
                 ui.character_id AS matching_character_id,
@@ -1731,9 +1634,10 @@ app.get("/api/trades/matches/:character_id", async (req, res) => {
             WHERE k.character_id = ? 
               AND k.is_known = 0
               AND ui.character_id != ?
+              AND c.user_id = ?
             ORDER BY matching_character_name, i.name;
         `;
-        const rows = await dbAll(query, [characterId, characterId]);
+        const rows = await dbAll(query, [characterId, characterId, req.character.user_id]);
 
         const matches = rows.map(row => {
             try {
@@ -2305,6 +2209,33 @@ async function getAuthUserId(req) {
 }
 
 /**
+ * Every route that takes a character ID goes through this check. A character
+ * that is missing, has no owner or belongs to someone else gets the same 404,
+ * so IDs cannot be probed. The character is left in req.character.
+ */
+async function ownCharacter(rawId, req, res, next) {
+    res.set("Cache-Control", "private, no-store");
+    try {
+        const viewer = await getAuthUserId(req);
+        if (!viewer) return res.status(401).json({ error: "Sign in to use your characters." });
+        const id = Number(rawId);
+        const character = Number.isSafeInteger(id) && id > 0
+            ? await dbGet("SELECT * FROM characters WHERE id = ? AND user_id = ?;", [id, viewer]) : null;
+        if (!character) return res.status(404).json({ error: "Character not found." });
+        req.character = character;
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+    next();
+}
+function ownCharacterFromPath(req, res, next) {
+    return ownCharacter(req.params.character_id ?? req.params.id, req, res, next);
+}
+function ownCharacterFromBody(req, res, next) {
+    return ownCharacter(req.body?.character_id, req, res, next);
+}
+
+/**
  * POST /api/auth/register
  */
 app.post("/api/auth/register", async (req, res) => {
@@ -2814,21 +2745,9 @@ app.post("/api/characters", async (req, res) => {
 /**
  * DELETE /api/characters/:id
  */
-app.delete("/api/characters/:id", async (req, res) => {
-    const userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to delete characters." });
-    }
-    const charId = req.params.id;
+app.delete("/api/characters/:id", ownCharacterFromPath, async (req, res) => {
     try {
-        const char = await dbGet(`SELECT id, user_id FROM characters WHERE id = ?;`, [charId]);
-        if (!char) {
-            return res.status(404).json({ error: "Character not found." });
-        }
-        if (char.user_id !== userId) {
-            return res.status(403).json({ error: "Forbidden: You do not have permission to delete this character." });
-        }
-        await dbRun(`DELETE FROM characters WHERE id = ? AND user_id = ?;`, [charId, userId]);
+        await dbRun(`DELETE FROM characters WHERE id = ? AND user_id = ?;`, [req.character.id, req.character.user_id]);
         res.json({ success: true, message: "Character removed." });
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
@@ -3393,21 +3312,15 @@ app.delete("/api/builds/:id", async (req, res) => {
  * GET /api/builds/:id/diff/:character_id
  * Diffs target build requirements against character's BAG_WORN loadout.
  */
-app.get("/api/builds/:id/diff/:character_id", async (req, res) => {
-    const { id: buildId, character_id: charId } = req.params;
+app.get("/api/builds/:id/diff/:character_id", ownCharacterFromPath, async (req, res) => {
+    const buildId = req.params.id;
+    const character = req.character;
+    const charId = character.id;
 
     try {
         const build = await dbGet(`SELECT * FROM builds WHERE id = ?;`, [buildId]);
         if (!build) {
             return res.status(404).json({ error: "Build not found." });
-        }
-
-        res.set("Cache-Control", "private, no-store");
-        const viewer = await getAuthUserId(req);
-        if (!viewer) return res.status(401).json({ error: "Sign in to compare your character." });
-        const character = await dbGet(`SELECT * FROM characters WHERE id = ? AND user_id = ?;`, [charId, viewer]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found." });
         }
 
         const buildItems = await dbAll(`SELECT * FROM build_items WHERE build_id = ? ORDER BY slot_id ASC;`, [buildId]);
@@ -3744,14 +3657,10 @@ async function ensureCharacterTraitsInitialized(characterId, run, get) {
  * GET /api/characters/:id/traits
  * Returns the complete 9-trait research matrix for a character.
  */
-app.get("/api/characters/:id/traits", async (req, res) => {
-    const characterId = req.params.id;
+app.get("/api/characters/:id/traits", ownCharacterFromPath, async (req, res) => {
+    const character = req.character;
+    const characterId = character.id;
     try {
-        const character = await dbGet(`SELECT * FROM characters WHERE id = ?;`, [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found." });
-        }
-
         await withTransaction(dbPath, (run, get) => ensureCharacterTraitsInitialized(characterId, run, get));
 
         const rows = await dbAll(`
@@ -3815,27 +3724,10 @@ app.get("/api/characters/:id/traits", async (req, res) => {
  * POST /api/characters/:id/traits
  * Updates or syncs research statuses for a character's traits.
  */
-app.post("/api/characters/:id/traits", async (req, res) => {
-    let userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to update trait research." });
-    }
-
-    const characterId = req.params.id;
+app.post("/api/characters/:id/traits", ownCharacterFromPath, async (req, res) => {
+    const characterId = req.character.id;
     try {
         const updatedCount = await withTransaction(dbPath, async (run, get) => {
-            const character = await get(`SELECT * FROM characters WHERE id = ?;`, [characterId]);
-            if (!character) {
-                throw Object.assign(new Error("Character not found."), { status: 404 });
-            }
-
-            const user = await get(`SELECT role FROM users WHERE id = ?;`, [userId]);
-            const isAdmin = user && user.role === "admin";
-
-            if (character.user_id !== userId && !isAdmin) {
-                throw Object.assign(new Error("Forbidden: You do not have permission to update this character's traits."), { status: 403 });
-            }
-
             await ensureCharacterTraitsInitialized(characterId, run, get);
 
             const { updates = [], equipment_type, trait_id, research_status, started_at, completes_at } = req.body;
@@ -3876,17 +3768,13 @@ app.post("/api/characters/:id/traits", async (req, res) => {
  * GET /api/characters/:id/trait-matches
  * High-performance market matching engine finding cheapest research fodder listings for missing traits.
  */
-app.get("/api/characters/:id/trait-matches", async (req, res) => {
-    const characterId = req.params.id;
+app.get("/api/characters/:id/trait-matches", ownCharacterFromPath, async (req, res) => {
+    const character = req.character;
+    const characterId = character.id;
     const server = req.query.server === "EU" ? "EU" : "NA";
     const limitPerTrait = req.query.limit_per_trait ? parseInt(req.query.limit_per_trait, 10) : 3;
 
     try {
-        const character = await dbGet(`SELECT * FROM characters WHERE id = ?;`, [characterId]);
-        if (!character) {
-            return res.status(404).json({ error: "Character not found." });
-        }
-
         await withTransaction(dbPath, (run, get) => ensureCharacterTraitsInitialized(characterId, run, get));
 
         // Get missing unknown traits
