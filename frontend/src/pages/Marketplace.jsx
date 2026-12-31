@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
+import { MarketSelect } from "@/components/MarketSelect";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -21,14 +22,6 @@ const LABELS = { search: "Item name", category: "Category", subcategory: "Subcat
 const MARKET_NAMES = { PC: "PC/Mac", PlayStation: "PlayStation", Xbox: "Xbox" };
 const displayMarket = (platform, server) => MARKET_NAMES[platform] + " " + (server === "EU" ? "Europe" : "North America");
 const sameOrder = (a, b) => a.length === b.length && a.every((item, index) => item.listing_id === b[index].listing_id);
-
-function MarketSelect({ label, value, options, empty, onChange, disabled }) {
-  const entries = Array.isArray(options) ? options.map(value => [value, value]) : Object.entries(options);
-  if (value && !entries.some(([key]) => key === value)) entries.push([value, value]);
-  return <label className="market-field"><span>{label}</span><select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
-    {empty && <option value="">{empty}</option>}{entries.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-  </select></label>;
-}
 
 function useMarketResults(query, page, size, refreshSeconds, updateFilters) {
   const [state, setState] = useState({});

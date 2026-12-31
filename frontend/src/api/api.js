@@ -349,13 +349,14 @@ export async function fetchSets({ search, category, is_tradeable, limit = 1000, 
     }
 }
 
-export async function fetchBuilds({ class: buildClass, role, is_curated, search, limit = 50, offset = 0 } = {}) {
+export async function fetchBuilds({ class: buildClass, role, is_curated, search, sort, limit = 50, offset = 0 } = {}) {
     try {
         const params = new URLSearchParams();
         if (buildClass && buildClass !== "All") params.append("class", buildClass);
         if (role && role !== "All") params.append("role", role);
         if (is_curated !== undefined && is_curated !== "") params.append("is_curated", is_curated);
         if (search) params.append("search", search);
+        if (sort) params.append("sort", sort);
         if (limit) params.append("limit", limit);
         if (offset) params.append("offset", offset);
 

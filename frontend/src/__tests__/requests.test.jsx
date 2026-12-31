@@ -93,22 +93,49 @@ describe('request-card role and value parity', () => {
 });
 
 describe('request workflow parity', () => {
-  it('retains server, all refinements, sort, and 12-row pagination query contracts', async () => {
-    mocks.fetchTradeRequests.mockResolvedValue({ requests: [request], total: 25 });
+  it('starts with open requests and sends every filter, sort and page to the server', async () => {
+    mocks.fetchTradeRequests.mockResolvedValue({ requests: [request], total: 60 });
     render(<MemoryRouter><RequestBoard /></MemoryRouter>);
-    await screen.findByRole('article');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Request type' }), { target: { value: 'CRAFTING' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Request category' }), { target: { value: 'Apparel' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Request status' }), { target: { value: 'IN_PROGRESS' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort requests' }), { target: { value: 'gold_desc' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search requests by item or set' }), { target: { value: '  Jade  ' } });
-    await waitFor(() => expect(mocks.fetchTradeRequests).toHaveBeenLastCalledWith({ server: 'NA', limit: 12, offset: 0, request_type: 'CRAFTING', category: 'Apparel', status: 'IN_PROGRESS', sort: 'gold_desc', search: 'Jade' }));
-    await screen.findByRole('article');
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].offset).toBe(12));
-    fireEvent.click(screen.getByRole('button', { name: 'EU', exact: true }));
+    const row = (await screen.findByRole('link', { name: request.item_name })).closest('tr');
+    expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ status: 'OPEN', server: 'NA', limit: 25, offset: 0 });
+    expect(row).toHaveTextContent('Legendary, Set: Green Pact, Trait: Divines, Style: Any Style, CP 160');
+    expect(within(row).getAllByText('70,000g')).toHaveLength(2);
+    expect(within(row).queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    for (const [label, value] of [['Type', 'CRAFTING'], ['Category', 'Apparel'], ['Status', 'IN_PROGRESS'], ['Sort', 'gold_desc']]) {
+      fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value } });
+    }
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Item or set' }), { target: { value: '  Jade  ' } });
+    await waitFor(() => expect(mocks.fetchTradeRequests).toHaveBeenLastCalledWith({ server: 'NA', limit: 25, offset: 0, request_type: 'CRAFTING', category: 'Apparel', status: 'IN_PROGRESS', sort: 'gold_desc', search: 'Jade' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].offset).toBe(25));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'EU' } });
     await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ server: 'EU', offset: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove status filter' }));
+    await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].status).toBe('OPEN'));
     expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/my-orders');
+  });
+
+  it('tells an empty server apart from filters that match nothing', async () => {
+    render(<MemoryRouter><RequestBoard /></MemoryRouter>);
+    expect(await screen.findByText('No open requests in North America')).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Type' }), { target: { value: 'WTB' } });
+    expect(await screen.findByText('No matching requests')).toBeVisible();
+  });
+
+  it('returns to the same row after viewing a request', async () => {
+    mocks.fetchTradeRequests.mockResolvedValue({ requests: [request, { ...request, id: 2, item_name: 'Second item' }], total: 2 });
+    mocks.fetchTradeRequest.mockResolvedValue(request);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<MemoryRouter initialEntries={['/requests?type=CRAFTING']}><Routes>
+      <Route path="/requests" element={<RequestBoard />} /><Route path="/requests/:id" element={<RequestDetails />} />
+    </Routes></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('link', { name: 'Second item' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to requests' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Second item' })).toHaveFocus());
+    expect(scrollTo).toHaveBeenCalled();
+    expect(mocks.fetchTradeRequests.mock.lastCall[0].request_type).toBe('CRAFTING');
+    scrollTo.mockRestore();
   });
 
   it('keeps My Orders ownership/status tabs and signed-out routes', async () => {
@@ -144,7 +171,7 @@ describe('request workflow parity', () => {
       <Route path="/requests/:id" element={<RequestDetails />} />
     </Routes></MemoryRouter>);
     await screen.findByRole('alert');
-    expect(screen.queryByText('No requests')).toBeNull();
+    expect(screen.queryByText(/^No /)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     fireEvent.click(await screen.findByRole('link', { name: request.item_name }));
     await screen.findByRole('heading', { name: 'Request details' });
