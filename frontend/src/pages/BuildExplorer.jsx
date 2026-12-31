@@ -246,7 +246,7 @@ export function BuildExplorer() {
                                         <div className="flex items-center gap-1.5">
                                             {build.is_curated ? (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold bg-secondary text-primary border border-primary/40">
-                                                    Featured
+                                                    Example
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40">
@@ -280,9 +280,11 @@ export function BuildExplorer() {
                                     <h3 className="font-bold text-lg text-foreground group-hover:text-primary-hover transition-colors mb-1">
                                         <Link to={{ pathname: `/builds/${build.id}`, search: browse.toString() }} state={{ fromBuildList: true }}>{build.title}</Link>
                                     </h3>
-                                    <p className="text-sm text-muted-foreground mb-3">
-                                        By <span className="text-foreground font-medium">{build.author}</span>
-                                    </p>
+                                    {build.author && (
+                                        <p className="text-sm text-muted-foreground mb-3">
+                                            By <span className="text-foreground font-medium">{build.author}</span>
+                                        </p>
+                                    )}
 
                                     {/* Description */}
                                     {build.description && (

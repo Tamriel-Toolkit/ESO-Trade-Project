@@ -4,6 +4,44 @@ const SLOT_IDS = { head: [1], neck: [2], chest: [3], shoulders: [4], 'one-hand':
 const WEIGHT_IDS = { light: 1, medium: 2, heavy: 3 };
 const WEAPON_IDS = { axe: 1, mace: 2, sword: 3, greatsword: 4, battleaxe: 5, maul: 6, bow: 8, 'restoration-staff': 9, dagger: 11, 'inferno-staff': 12, 'ice-staff': 13, shield: 14, 'lightning-staff': 15 };
 
+const TRAIT_NAME_TO_IDS = {
+    "powered": [1],
+    "charged": [2],
+    "precise": [3],
+    "infused": [4, 16, 33],
+    "defending": [5],
+    "training": [6, 15],
+    "sharpened": [7],
+    "decisive": [8],
+    "intricate": [9, 20, 27],
+    "ornate": [10, 19, 24],
+    "sturdy": [11],
+    "impenetrable": [12],
+    "reinforced": [13],
+    "well-fitted": [14],
+    "well fitted": [14],
+    "invigorating": [17],
+    "divines": [18],
+    "nirnhoned": [25, 26],
+    "healthy": [21],
+    "arcane": [22],
+    "robust": [23],
+    "swift": [28],
+    "harmony": [29],
+    "triune": [30],
+    "bloodthirsty": [31],
+    "protective": [32],
+    "quickened": [34, 43, 52],
+    "prolific": [35, 44, 53],
+    "focused": [36, 45, 54],
+    "shattering": [37, 46, 55],
+    "aggressive": [38, 47, 56],
+    "soothing": [39, 48, 57],
+    "augmented": [40, 49, 58],
+    "bolstered": [41, 50, 59],
+    "vigorous": [42, 51, 60]
+};
+
 function appendEquipmentFilters(query, conditions, params) {
     const metadata = "CASE WHEN json_valid(i.metadata) THEN i.metadata ELSE '{}' END";
     if (query.set !== undefined && query.set !== '') {
@@ -38,6 +76,7 @@ function nameMatch(column, words) {
 // view, so it is placed inside both halves here. The first half is answered from
 // idx_native_listing_offers alone; keep its columns and that index in step.
 function offersSql(server, itemFilter = '') {
+    if (!['NA', 'EU'].includes(server)) throw new Error('Unknown server.');
     const only = alias => itemFilter && `AND ${alias}.game_item_id IN (${itemFilter})`;
     return `
         SELECT -MIN(n.id) AS id, n.server, n.game_item_id, MAX(n.location) AS location,
@@ -70,4 +109,4 @@ function offersSql(server, itemFilter = '') {
           )`;
 }
 
-module.exports = { offersSql, searchWords, nameMatch, appendEquipmentFilters, SLOT_IDS, WEIGHT_IDS, WEAPON_IDS };
+module.exports = { TRAIT_NAME_TO_IDS, offersSql, searchWords, nameMatch, appendEquipmentFilters, SLOT_IDS, WEIGHT_IDS, WEAPON_IDS };

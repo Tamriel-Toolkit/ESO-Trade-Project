@@ -149,7 +149,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                         <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
                             {build?.is_curated ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold bg-secondary text-primary border border-primary/40">
-                                    Featured
+                                    Example
                                 </span>
                             ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40">
@@ -462,6 +462,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                 </div>
                                                 <p className="text-sm text-muted-foreground mt-0.5">
                                                     Based on guild trader listings on {server}.
+                                                    {dealsData.different_trait_count > 0 && ` Includes ${dealsData.different_trait_count} with a different trait.`}
                                                 </p>
                                             </div>
 
@@ -568,7 +569,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                                 )}
                                                                 {status === "missing" && (
                                                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-semibold bg-red-950/30 text-red-400 border border-red-500/30">
-                                                                        <X className="size-3.5" /> Missing
+                                                                        <X className="size-3.5" /> {diff.equipped_item ? "Different item" : "Missing"}
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -580,6 +581,11 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                                         {slotDeal?.cheapest_price ? (
                                                                             <span className="text-xs font-bold text-primary bg-recess px-2 py-1 border border-primary/30">
                                                                                 {slotDeal.cheapest_price.toLocaleString()}g
+                                                                                {slotDeal.trait_matches === false && (
+                                                                                    <span className="block font-normal text-amber-400">
+                                                                                        {slotDeal.cheapest_trait || "Unknown trait"}
+                                                                                    </span>
+                                                                                )}
                                                                             </span>
                                                                         ) : null}
                                                                         <EsoTooltip content={`Search marketplace for ${diff.target_item.item_name}`} side="left">

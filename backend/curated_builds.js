@@ -1,16 +1,14 @@
 /**
- * Curated Meta Builds for ESO Trade Project
- * Provides top-tier PvE/PvP meta setups across all 7 classes and roles with authentic in-game item icons.
+ * Example builds. They have no author or guide link: none could be confirmed to
+ * match a published build, so nobody is credited for them.
  */
 
 const CURATED_BUILDS = [
     {
         "title": "Arcanist Fatecarver Beam DPS",
-        "description": "Premier endgame PvE Fatecarver beam melting setup. Pairs Deadly Strike crafted/Cyrodiil jewelry & weapons with Ansuul's Torment, Velothi Ur-Mage's Amulet mythic, and Stormfist.",
+        "description": "Beam damage. Deadly Strike weapons and jewelry, Ansuul's Torment body, Velothi Ur-Mage's Amulet and Stormfist.",
         "class": "Arcanist",
         "role": "Stamina DPS",
-        "author": "Skinny Cheeks",
-        "source_url": "https://skinnycheeks.gg/arcanist",
         "is_curated": 1,
         "items": [
             {
@@ -199,11 +197,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Dragonknight Searing Pyromancer DPS",
-        "description": "High-burn single target & cleave damage configuration combining Order's Wrath crafted body with Pillar of Nirn front bar and Kjalnar's Nightmare.",
+        "description": "Single target and area damage. Order's Wrath body, Pillar of Nirn weapons and jewelry, and Kjalnar's Nightmare.",
         "class": "Dragonknight",
         "role": "Magicka DPS",
-        "author": "AlcastHQ",
-        "source_url": "https://alcasthq.com/eso-magicka-dragonknight-build-pve",
         "is_curated": 1,
         "items": [
             {
@@ -392,11 +388,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Dragonknight Immortal Main Tank",
-        "description": "The gold standard trial main tank configuration. Provides Major Vulnerability via Turning Tide, group damage scaling via Pearlescent Ward, and Major Cowardice debuffs via Nazaray.",
+        "description": "Trial tank. Pearlescent Ward body, Turning Tide weapons and jewelry, and Nazaray.",
         "class": "Dragonknight",
         "role": "Tank",
-        "author": "The Tank Club",
-        "source_url": "https://thetankclub.com/eso-dragonknight-tank-build",
         "is_curated": 1,
         "items": [
             {
@@ -585,11 +579,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Templar Radiant Trial Healer",
-        "description": "Essential endgame restoration build granting group-wide Major Courage (Spell Power Cure), ultimate regeneration (Pillager's Profit), and sustained resource return.",
+        "description": "Trial healer. Spell Power Cure body, Pillager's Profit jewelry and Symphony of Blades.",
         "class": "Templar",
         "role": "Healer",
-        "author": "Healers Haven",
-        "source_url": "https://alcasthq.com/eso-magicka-templar-healer-build-pve",
         "is_curated": 1,
         "items": [
             {
@@ -764,11 +756,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Warden Glacial Frost Shaman",
-        "description": "Specialized winter burst frost damage build pairing tradeable Blackwood Frostbite gear with Whorl of the Depths and Iceheart monster set.",
+        "description": "Frost damage. Whorl of the Depths body, Frostbite jewelry and staff, and Iceheart.",
         "class": "Warden",
         "role": "Magicka DPS",
-        "author": "Nirn Build Forge",
-        "source_url": "https://eso-hub.com/en/builds/warden-frost",
         "is_curated": 1,
         "items": [
             {
@@ -943,11 +933,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Solo Arena Heavy Brawler",
-        "description": "Nearly unkillable solo survival build pairing Briarheart critical self-healing with Hexos' Ward shields and the Ring of the Pale Order mythic.",
+        "description": "Solo play with self-healing. Briarheart, Hexos' Ward and Ring of the Pale Order.",
         "class": "All",
         "role": "Solo / Arena",
-        "author": "Hack The Minotaur",
-        "source_url": "https://hacktheminotaur.com/builds/eso-solo-brawler",
         "is_curated": 1,
         "items": [
             {
@@ -1136,11 +1124,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Nightblade Shadow Assassin (PvP)",
-        "description": "Lethal stealth burst executioner pairing tradeable Rallying Cry with Shattered Fate for overwhelming armor penetration and Balorgh ultimate burst.",
+        "description": "PvP burst damage. Rallying Cry, Shattered Fate and Balorgh.",
         "class": "Nightblade",
         "role": "PvP",
-        "author": "Tamriel Foundry",
-        "source_url": "https://eso-pvp-builds.com/nightblade",
         "is_curated": 1,
         "items": [
             {
@@ -1315,11 +1301,9 @@ const CURATED_BUILDS = [
     },
     {
         "title": "Necromancer Catalyst Raid Support",
-        "description": "Vital 12-person raid composition build buffing entire trial teams with +15% Critical Damage (Elemental Catalyst) and Major Slayer (Master Architect).",
+        "description": "Group damage support for trials. Elemental Catalyst, Master Architect and Spaulder of Ruin.",
         "class": "Necromancer",
         "role": "Magicka DPS",
-        "author": "The Tank Club",
-        "source_url": "https://eso-hub.com/en/builds/necromancer-catalyst",
         "is_curated": 1,
         "items": [
             {
@@ -1501,6 +1485,8 @@ async function seedCuratedMetaBuilds(run, get) {
     const { count } = await get("SELECT COUNT(*) as count FROM builds WHERE is_curated = 1;");
     if (count >= 8) {
         for (const build of CURATED_BUILDS) {
+            await run("UPDATE builds SET author = NULL, source_url = NULL, description = ? WHERE is_curated = 1 AND title = ?;",
+                [build.description, build.title]);
             for (const item of build.items) {
                 await run(`UPDATE build_items SET item_icon = ? WHERE set_name = ? AND slot_id = ?
                      AND build_id IN (SELECT id FROM builds WHERE is_curated = 1);`,
@@ -1512,9 +1498,9 @@ async function seedCuratedMetaBuilds(run, get) {
 
     for (const build of CURATED_BUILDS) {
         const { lastID } = await run(
-            `INSERT INTO builds (title, description, class, role, author, source_url, is_curated)
-             VALUES (?, ?, ?, ?, ?, ?, 1);`,
-            [build.title, build.description, build.class, build.role, build.author, build.source_url]
+            `INSERT INTO builds (title, description, class, role, is_curated)
+             VALUES (?, ?, ?, ?, 1);`,
+            [build.title, build.description, build.class, build.role]
         );
         for (const item of build.items) {
             await run(

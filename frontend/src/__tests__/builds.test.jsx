@@ -19,7 +19,7 @@ vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main
 
 // Existing authored build/item identities; isolated API contract responses only.
 const item = { slot_id: 9, slot_name: 'Ring 1', item_name: 'Deadly Ring', set_name: 'Deadly Strike', item_type: 'Ring', trait_name: 'Bloodthirsty', quality: 4, item_icon: 'gear_breton_ring_a.png', is_tradeable: 1 };
-const build = { id: 1, user_id: 1, title: 'Arcanist Fatecarver Beam DPS', author: 'Skinny Cheeks', class: 'Arcanist', role: 'Stamina DPS', is_curated: 1, items: [item], sets: [{ name: 'Deadly Strike', count: 1 }] };
+const build = { id: 1, user_id: 1, title: 'Arcanist Fatecarver Beam DPS', author: null, class: 'Arcanist', role: 'Stamina DPS', is_curated: 1, items: [item], sets: [{ name: 'Deadly Strike', count: 1 }] };
 
 beforeEach(() => {
   mocks.auth.user = { id: 1, role: 'user' };
@@ -98,6 +98,16 @@ describe('build presentation and workflow parity', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back Bar', exact: true }));
     expect(screen.getByRole('button', { name: 'Back Bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Set bonuses · back bar')).toBeVisible();
+  });
+
+  it('credits nobody for an example build and says when the cheapest listing has another trait', async () => {
+    mocks.fetchBuildDeals.mockResolvedValue({ success: true, total_estimated_gold: 900, different_trait_count: 1, zone_itinerary: [],
+      deals_by_slot: [{ slot_id: 9, cheapest_price: 900, cheapest_trait: 'Arcane', trait_matches: false, listings: [] }] });
+    render(<MemoryRouter><BuildDetailModal buildId={1} initialTab="diff" onClose={vi.fn()} /></MemoryRouter>);
+    expect(await screen.findByText('Arcane')).toBeVisible();
+    expect(screen.getByText(/Includes 1 with a different trait/)).toBeVisible();
+    expect(screen.getByText('Example')).toBeVisible();
+    expect(screen.queryByText(/^By/)).not.toBeInTheDocument();
   });
 
   it('preserves comparison requests, server switching and structured marketplace destination', async () => {
