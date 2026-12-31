@@ -33,13 +33,13 @@ class AddonLifecycleTests(unittest.TestCase):
             function GetItemLink() return "" end
             function GetNumSmithingResearchLines() return 0 end
             function GetTradingHouseSearchResultsInfo() return #rows, 0, false end
-            function GetTradingHouseSearchResultItemLink() return "|H1:item:123:1:50:4|hItem|h" end
+            function GetTradingHouseSearchResultItemLink() return "|H1:item:123:370:50:26580:370:50|hItem|h" end
             function GetTradingHouseSearchResultItemInfo(index)
                 local row = rows[index]
                 if not row then return end
                 return "icon", "Item", 4, 100, "@Seller", 86400, 210000, 1, row
             end
-            function ZO_LinkHandler_ParseLink() return 1, "item", "Item", 123, 1, 50, 4 end
+            function ZO_LinkHandler_ParseLink() return 1, "item", "Item", 123, 370, 50, 26580 end
             function GetItemLinkTraitInfo() return 3, "Critical" end
             function GetString() return "Precise" end
             function d() end
@@ -57,6 +57,12 @@ class AddonLifecycleTests(unittest.TestCase):
         self.assertEqual("9007199254740993", self.lua.eval('ESOTradeVars.Scans[1].UID'))
         self.assertEqual("88", self.lua.eval('ESOTradeVars.Scans[1].GuildId'))
         self.assertEqual(86400, self.lua.eval('ESOTradeVars.Scans[1].TimeRemaining'))
+
+    def test_enchanted_items_store_the_game_quality_not_the_enchantment_id(self):
+        self.scan()
+        self.assertEqual(4, self.lua.eval('ESOTradeVars.Scans[1].Quality'))
+        self.assertEqual(50, self.lua.eval('ESOTradeVars.Scans[1].Level'))
+        self.assertEqual(3, self.lua.eval('ESOTradeVars.Scans[1].Trait'))
 
     def test_keyboard_and_gamepad_index_purchase_requires_success(self):
         self.scan()

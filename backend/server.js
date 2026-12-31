@@ -2325,7 +2325,10 @@ app.post("/api/market/upload-scans", batchUploadLimiter, async (req, res) => {
         });
         return res.json(result);
     } catch (error) {
-        return res.status(error.status || 500).json({error: error.status ? error.message : 'Listing lifecycle synchronization failed.'});
+        return res.status(error.status || 500).json({
+            error: error.status ? error.message : 'Listing lifecycle synchronization failed.',
+            ...(error.rejected && {rejected: error.rejected}),
+        });
     }
 });
 

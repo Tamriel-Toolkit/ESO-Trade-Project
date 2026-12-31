@@ -1,4 +1,5 @@
 """Disposable SQLite/SavedVariables fixtures and simulated HTTP; no live data."""
+import gzip
 import io
 import json
 import os
@@ -143,24 +144,93 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual([], self.active())
         self.assertEqual(0, self.outbox_count())
 
-    def test_changed_source_and_invalid_purchase_are_not_cleared(self):
+    def test_changed_source_is_not_cleared(self):
         self.saved.write_text('ESOTradeVars = { ["Scans"] = {' + self.scan() + '} }', encoding="utf-8")
         self.assertFalse(parser.reset_esotrade_scans_on_disk(str(self.saved), expected_content="old snapshot"))
-        content = 'ESOTradeVars = { ["Purchases"] = { { ["UID"] = "0", ["Time"] = 1000 } } }'
-        self.saved.write_text(content, encoding="utf-8")
-        with self.assertRaisesRegex(RuntimeError, "Scans were retained"):
-            parser.parse_and_sync_esotrade(str(self.saved))
-        self.assertEqual(content, self.saved.read_text(encoding="utf-8"))
 
-    def test_inconsistent_uid_attributes_and_negative_remaining_time_fail_closed(self):
-        self.import_file([self.scan()])
-        for scan in (self.scan().replace('["Qty"] = 200', '["Qty"] = 1'), self.scan(remaining=-1)):
-            content = 'ESOTradeVars = { ["Scans"] = {' + scan + '} }'
-            self.saved.write_text(content, encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "Scans were retained"):
-                parser.parse_and_sync_esotrade(str(self.saved))
-            self.assertEqual(content, self.saved.read_text(encoding="utf-8"))
+    def rejected(self):
+        return self.connection.execute(
+            "SELECT source, kind, reason, record FROM native_listing_rejected ORDER BY rowid").fetchall()
+
+    def test_bad_records_are_set_aside_and_the_rest_import(self):
+        # The shapes that blocked a real file: an enchantment ID saved as the
+        # quality, and a new listing reported slightly over 30 days.
+        enchanted = self.scan("102").replace('["Trait"] = 3', '["Quality"] = 26580, ["Trait"] = 3')
+        self.import_file([self.scan("101"), enchanted, self.scan("103", remaining=2592026),
+                          self.scan("104", remaining=2592301), self.scan("105", remaining=-1)],
+                         ['{ ["UID"] = "0", ["Time"] = 1000 }'])
+        self.assertEqual([(2, 3.72, 744)], self.active())
+        self.assertEqual(self.now + 2592000, self.connection.execute(
+            "SELECT expires_at FROM native_listing_observations WHERE uid = '103'").fetchone()[0])
+        rejected = self.rejected()
+        self.assertEqual(["Invalid lifecycle Quality", "Invalid lifecycle TimeRemaining", "Invalid lifecycle TimeRemaining",
+                          "Missing/invalid UID or GuildId; install the current ESOTrade addon"], [row[2] for row in rejected])
+        self.assertIn('["Quality"] = 26580', rejected[0][3])
+        self.assertEqual("purchase", rejected[3][1])
+        self.assertIn('["Scans"] = {}', self.saved.read_text(encoding="utf-8"))
+        payload = json.loads(self.connection.execute("SELECT payload FROM native_listing_outbox").fetchone()[0])
+        self.assertEqual(["101", "103"], [item["uid"] for item in payload["observations"]])
+
+    def test_original_file_is_backed_up_before_it_is_cleared(self):
+        content = self.import_file([self.scan()])
+        backups = list((Path(self.temp.name) / "scan-backups").iterdir())
+        self.assertEqual(1, len(backups))
+        self.assertEqual(content, gzip.decompress(backups[0].read_bytes()).decode())
+        self.import_file([])  # Nothing to clear, so nothing to copy.
+        self.assertEqual(backups, list((Path(self.temp.name) / "scan-backups").iterdir()))
+
+    def test_scans_stay_in_the_file_when_the_backup_fails(self):
+        with mock.patch.object(parser, "backup_savedvariables", side_effect=OSError("disk full")):
+            content = self.import_file([self.scan()])
+        self.assertEqual(content, self.saved.read_text(encoding="utf-8"))
         self.assertEqual([(1, 3.72, 744)], self.active())
+
+    def test_conflicting_records_are_set_aside_without_changing_stored_data(self):
+        self.import_file([self.scan()])
+        self.import_file([self.scan().replace('["Qty"] = 200', '["Qty"] = 1'),
+                          self.scan("102"),
+                          self.scan("103"), self.scan("103").replace('["Price"] = 744', '["Price"] = 1'),
+                          self.scan("104")],
+                         [self.purchase("104").replace('"88"', '"99"')])
+        self.assertEqual([(2, 3.72, 744)], self.active())
+        self.assertEqual(
+            ["Conflicting listing UID attributes"] * 3 + ["Conflicting listing UID guild scope"] * 2,
+            sorted(row[2] for row in self.rejected()))
+
+    def deliver(self, answer, status=200):
+        def respond(request, **kwargs):
+            body = io.BytesIO(json.dumps(answer).encode())
+            if status != 200:
+                raise urllib.error.HTTPError(request.full_url, status, "Error", {}, body)
+            return body
+        return lifecycle.deliver_outbox(self.db, "https://example.invalid", "test-token", respond, self.now)
+
+    def test_records_the_server_refuses_are_set_aside_instead_of_blocking_delivery(self):
+        self.import_file([self.scan("101"), self.scan("102")])
+        self.assertEqual(1, self.deliver({"success": True, "lifecycle_version": 1, "accepted": 1,
+                                          "rejected": [{"kind": "observation", "index": 1, "error": "Conflict"}]}))
+        self.assertEqual(0, self.outbox_count())
+        source, kind, reason, record = self.rejected()[0]
+        self.assertEqual(("server", "observation", "Conflict"), (source, kind, reason))
+        self.assertEqual("102", json.loads(record)["uid"])
+        self.import_file([self.scan("103")])
+        self.assertEqual(1, self.deliver({"error": "Conflict", "rejected": [
+            {"kind": "observation", "index": 0, "error": "Conflict"}]}, status=400))
+        self.assertEqual((0, 2), (self.outbox_count(), len(self.rejected())))
+
+    def test_unclear_refusals_keep_the_batch_for_retry(self):
+        for answer, status in (
+                ({"success": True, "lifecycle_version": 1, "accepted": 1}, 200),
+                ({"success": True, "lifecycle_version": 1, "accepted": 1, "rejected": [{"kind": "observation", "index": 9}]}, 200),
+                ({"success": True, "lifecycle_version": 1, "accepted": 0, "rejected": [{"kind": "observation", "index": 0}] * 2}, 200),
+                ({"error": "Invalid scanner character metadata."}, 400),
+                ({"error": "Conflict", "rejected": [{"kind": "observation", "index": 0}]}, 400)):
+            with self.subTest(answer=answer):
+                self.connection.execute("DELETE FROM native_listing_outbox")
+                self.connection.commit()
+                self.import_file([self.scan("101"), self.scan("102")])
+                self.assertEqual(0, self.deliver(answer, status))
+                self.assertEqual((1, []), (self.outbox_count(), self.rejected()))
 
     def test_expired_outbox_work_is_not_sent_and_missing_auth_stays_quiet(self):
         self.import_file([self.scan(captured=self.now - 2592001, remaining=None)])
@@ -257,13 +327,10 @@ class LifecycleTests(unittest.TestCase):
         for scan in (self.unknown_scan().replace('["Qty"] = 200', '["Qty"] = 1'),
                      self.unknown_scan().replace('["GuildId"] = "88"', '["GuildId"] = "89"'),
                      self.unknown_scan("202", remaining=-1)):
-            content = 'ESOTradeVars = { ["Scans"] = {' + self.scan() + ',' + scan + '} }'
-            self.saved.write_text(content, encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "Scans were retained"):
-                parser.parse_and_sync_esotrade(str(self.saved))
-            self.assertEqual(content, self.saved.read_text(encoding="utf-8"))
+            self.import_file([self.scan(), scan])
         self.assertEqual(1, self.pending_count())
-        self.assertEqual([], self.active())
+        self.assertEqual(3, len(self.rejected()))
+        self.assertEqual([(1, 3.72, 744)], self.active())
 
     def test_purchased_expired_and_stale_pending_scans_cannot_reappear(self):
         self.import_file([self.unknown_scan(), self.unknown_scan("202", captured=self.now - 31 * 86400),

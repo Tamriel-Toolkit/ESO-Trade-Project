@@ -2,12 +2,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const RETENTION_SECONDS = 30 * 24 * 60 * 60;
+// ESO can report a new 30-day listing as a few seconds longer than 30 days.
+const TIME_REMAINING_DRIFT_SECONDS = 300;
 const schemaStatements = fs.readFileSync(path.join(__dirname, 'listing_lifecycle.sql'), 'utf8')
     .split('-- @statement').map(sql => sql.trim()).filter(Boolean);
 
 function invalid(message) {
     const error = new Error(message);
     error.status = 400;
+    return error;
+}
+function refused(rejected) {
+    const error = invalid(rejected[0].error);
+    error.rejected = rejected;
     return error;
 }
 function integer(value, name, min, max) {
@@ -35,13 +42,24 @@ function validateLifecycle(body, now = Math.floor(Date.now() / 1000)) {
     const base = item => ({
         uid: identity(item?.uid, 'uid'), guild_id: identity(item?.guild_id, 'guild_id'),
     });
-    return {
+    // One bad record must not hold back the rest of the batch.
+    const rejected = [];
+    const collect = (kind, items, parse) => items.flatMap((item, index) => {
+        try {
+            return [{...parse(item), index}];
+        } catch (error) {
+            if (error.status !== 400) throw error;
+            rejected.push({kind, index, error: error.message});
+            return [];
+        }
+    });
+    const payload = {
         server: body.server,
-        observations: observations.map(item => {
+        observations: collect('observation', observations, item => {
             if (!item || typeof item !== 'object' || Array.isArray(item)) throw invalid('Invalid observation record.');
             const observed_at = integer(item.observed_at, 'observed_at', 1, now + 300);
             const remaining = item.time_remaining == null ? null
-                : integer(item.time_remaining, 'time_remaining', 0, RETENTION_SECONDS);
+                : integer(item.time_remaining, 'time_remaining', 0, RETENTION_SECONDS + TIME_REMAINING_DRIFT_SECONDS);
             return {
                 ...base(item),
                 game_item_id: integer(item.game_item_id, 'game_item_id', 1, 2147483647),
@@ -54,32 +72,57 @@ function validateLifecycle(body, now = Math.floor(Date.now() / 1000)) {
                 level: integer(item.level, 'level', 1, 1000),
                 quality: integer(item.quality, 'quality', 0, 5),
                 trait_id: integer(item.trait_id, 'trait_id', 0, 60),
-                observed_at, expires_at: remaining == null ? null : observed_at + remaining,
+                observed_at, expires_at: remaining == null ? null : observed_at + Math.min(remaining, RETENTION_SECONDS),
             };
         }),
-        purchases: purchases.map(item => ({...base(item), purchased_at: integer(item.purchased_at, 'purchased_at', 1, now + 300)})),
+        purchases: collect('purchase', purchases, item => ({...base(item), purchased_at: integer(item.purchased_at, 'purchased_at', 1, now + 300)})),
+        rejected,
     };
+    if (rejected.length === observations.length + purchases.length) throw refused(rejected);
+    return payload;
 }
 
 async function applyLifecycle(run, get, payload, now = Math.floor(Date.now() / 1000)) {
-    const { server, observations, purchases } = payload;
+    const { server, rejected } = payload;
     // Validate all existing scopes before making any changes, including purchases
-    // arriving before their scan. Any mismatch rolls back the entire batch.
-    const scopes = new Map();
-    for (const item of [...observations, ...purchases]) {
-        if (scopes.has(item.uid) && scopes.get(item.uid) !== item.guild_id) throw invalid('Conflicting listing UID guild scope.');
-        scopes.set(item.uid, item.guild_id);
+    // arriving before their scan. Conflicting records are refused, not applied.
+    const immutable = ['guild_id', 'game_item_id', 'seller_name', 'total_price', 'quantity', 'level', 'quality', 'trait_id'];
+    const candidates = [];
+    const refuse = ({kind, item}, message) => rejected.push({kind, index: item.index, error: message});
+    for (const entry of [...payload.observations.map(item => ({kind: 'observation', item})),
+        ...payload.purchases.map(item => ({kind: 'purchase', item}))]) {
+        const {kind, item} = entry;
         const existing = await get(`SELECT guild_id FROM native_listing_observations WHERE server = ? AND uid = ?
             UNION SELECT guild_id FROM native_listing_tombstones WHERE server = ? AND uid = ?`, [server, item.uid, server, item.uid]);
-        if (existing && existing.guild_id !== item.guild_id) throw invalid('Listing UID belongs to a different guild.');
+        if (existing && existing.guild_id !== item.guild_id) {
+            refuse(entry, 'Listing UID belongs to a different guild.');
+            continue;
+        }
+        const stored = kind === 'observation'
+            && await get('SELECT * FROM native_listing_observations WHERE server = ? AND uid = ?', [server, item.uid]);
+        if (stored && immutable.some(key => stored[key] !== item[key])) {
+            refuse(entry, 'Conflicting listing UID attributes.');
+            continue;
+        }
+        candidates.push(entry);
     }
-    const identities = new Map();
-    const immutable = ['guild_id', 'game_item_id', 'seller_name', 'total_price', 'quantity', 'level', 'quality', 'trait_id'];
-    for (const item of observations) {
-        const existing = identities.get(item.uid) || await get('SELECT * FROM native_listing_observations WHERE server = ? AND uid = ?', [server, item.uid]);
-        if (existing && immutable.some(key => existing[key] !== item[key])) throw invalid('Conflicting listing UID attributes.');
-        identities.set(item.uid, item);
+    // When records in one batch contradict each other, none of them can be trusted.
+    const guilds = new Map();
+    const attributes = new Map();
+    const note = (map, uid, value) => map.set(uid, (map.get(uid) || new Set()).add(value));
+    for (const {kind, item} of candidates) {
+        note(guilds, item.uid, item.guild_id);
+        if (kind === 'observation') note(attributes, item.uid, JSON.stringify(immutable.map(key => item[key])));
     }
+    const observations = [];
+    const purchases = [];
+    for (const entry of candidates) {
+        const {kind, item} = entry;
+        if (guilds.get(item.uid).size > 1) refuse(entry, 'Conflicting listing UID guild scope.');
+        else if (kind === 'observation' && attributes.get(item.uid).size > 1) refuse(entry, 'Conflicting listing UID attributes.');
+        else (kind === 'observation' ? observations : purchases).push(item);
+    }
+    if (observations.length + purchases.length === 0) throw refused(rejected);
     for (const item of observations) {
         if (item.observed_at < now - RETENTION_SECONDS) continue;
         await run(`INSERT OR IGNORE INTO native_listing_groups VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -111,7 +154,7 @@ async function applyLifecycle(run, get, payload, now = Math.floor(Date.now() / 1
         [server, item.uid, item.guild_id, item.purchased_at]);
         await run('DELETE FROM native_listing_observations WHERE server = ? AND uid = ?', [server, item.uid]);
     }
-    return {success: true, lifecycle_version: 1, accepted: observations.length + purchases.length};
+    return {success: true, lifecycle_version: 1, accepted: observations.length + purchases.length, rejected};
 }
 
 async function purgeLifecycle(run) {
