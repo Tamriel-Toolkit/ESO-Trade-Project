@@ -90,7 +90,9 @@ backup once 2>/dev/null && fail 'claims to have used storage that is not set up'
 compose run --rm --no-deps -T backup restic init
 backup once
 backup status && pass 'a backup is saved while the site runs'
-grep -rqa 'deploy_test' "$work/storage" && fail 'the backup is readable without its password' || pass 'the backup is encrypted'
+sudo find "$work/storage/data" -type f | grep -q . || fail 'the storage holds no backup data'
+sudo grep -rqaE 'SQLite format 3|deploy_test' "$work/storage" && fail 'the backup is readable without its password' || pass 'the stored files show nothing readable'
+compose run --rm --no-deps -T -e RESTIC_PASSWORD=wrong backup restic snapshots >/dev/null 2>&1 && fail 'a wrong password works' || pass 'a wrong password is refused'
 backup restore 2>/dev/null && fail 'restored over a running site' || pass 'restoring is refused while the API runs'
 
 # Lose the whole server, then bring everything back from the storage alone.
@@ -107,7 +109,7 @@ expect 'a later account' "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-
 compose stop api
 backup restore
 compose up --detach --wait --wait-timeout 180
-expect 'the later account is gone after restoring' "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-ESO-CSRF: 1' -d '{"username":"after_backup","password":"correct horse battery 7"}' $base/api/auth/login)" 401
+expect 'the later account is gone after restoring' "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-ESO-CSRF: 1' -d '{"usernameOrEmail":"after_backup","password":"correct horse battery 7"}' $base/api/auth/login)" 401
 expect 'the replaced database is kept' "$(compose exec -T api sh -c 'ls -d /data/replaced-*/eso_catalog.db | wc -l')" 1
 
 codes=$(for n in $(seq 1 110); do status -H "X-Forwarded-For: 203.0.113.$n" $base/api/builds; echo; done | sort | uniq -c)
