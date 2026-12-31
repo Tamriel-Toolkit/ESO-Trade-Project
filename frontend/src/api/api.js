@@ -180,6 +180,21 @@ export async function logoutUser() {
     }
 }
 
+async function accountRequest(path, body) {
+    try {
+        const response = await apiFetch(`/api/auth/${path}`, { method: 'POST', body: JSON.stringify(body) });
+        const data = await response.json();
+        return response.ok ? data : { success: false, error: data.error };
+    } catch {
+        return { success: false, error: 'Couldn’t reach the server. Try again.' };
+    }
+}
+export const requestPasswordReset = email => accountRequest('forgot-password', { email });
+export const resetPassword = (token, new_password) => accountRequest('reset-password', { token, new_password });
+export const changePassword = (password, new_password) => accountRequest('password', { password, new_password });
+export const sendEmailLink = (password, email) => accountRequest('email', { password, email });
+export const confirmEmail = token => accountRequest('confirm-email', { token });
+
 export async function fetchCurrentUser() {
     try {
         const response = await apiFetch('/api/auth/me');

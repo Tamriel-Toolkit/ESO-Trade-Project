@@ -11,6 +11,7 @@ const { withTransaction } = require('../sqlite_writer');
 const backend = path.resolve(__dirname, '..');
 const quiet = { log() {} };
 const SCHEMA = "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name";
+const VERSIONS = MIGRATIONS.map(migration => migration.version);
 const LEDGER = 'SELECT version, name, checksum, app_revision, duration_ms FROM _schema_migrations';
 
 function setup(t) {
@@ -79,7 +80,7 @@ test('an older database keeps its rows, gains what it lacked and is backed up fi
     // Going back means putting that copy in place; it can then be upgraded again.
     for (const suffix of ['', '-wal', '-shm']) fs.rmSync(dbPath + suffix, { force: true });
     fs.copyFileSync(backup, dbPath);
-    assert.deepEqual((await migrate(dbPath, { logger: quiet })).applied, [1]);
+    assert.deepEqual((await migrate(dbPath, { logger: quiet })).applied, VERSIONS);
 });
 
 test('an old database that cannot be brought up to date is left alone', async t => {
@@ -95,19 +96,20 @@ test('a failing migration undoes everything in that upgrade', async t => {
     const { sandbox, dbPath, all, seed, backups } = setup(t);
     await migrate(dbPath, { logger: quiet });
     const before = await all(SCHEMA);
-    fs.writeFileSync(path.join(sandbox.backend, 'migrations/0002_good.sql'), 'CREATE TABLE extra (id INTEGER);');
-    fs.writeFileSync(path.join(sandbox.backend, 'migrations/0003_bad.sql'), 'INSERT INTO extra VALUES (1); ALTER TABLE nowhere ADD COLUMN x;');
-    const next = [...MIGRATIONS, { version: 2, name: 'good', files: ['migrations/0002_good.sql'] }];
+    fs.writeFileSync(path.join(sandbox.backend, 'migrations/good.sql'), 'CREATE TABLE extra (id INTEGER);');
+    fs.writeFileSync(path.join(sandbox.backend, 'migrations/bad.sql'), 'INSERT INTO extra VALUES (1); ALTER TABLE nowhere ADD COLUMN x;');
+    const latest = MIGRATIONS.length;
+    const next = [...MIGRATIONS, { version: latest + 1, name: 'good', files: ['migrations/good.sql'] }];
     const options = { directory: sandbox.backend, logger: quiet };
-    await assert.rejects(migrate(dbPath, { ...options, migrations: [...next, { version: 3, name: 'bad', files: ['migrations/0003_bad.sql'] }] }),
-        /Migration 3 \(bad\) failed: .*nowhere/);
+    await assert.rejects(migrate(dbPath, { ...options, migrations: [...next, { version: latest + 2, name: 'bad', files: ['migrations/bad.sql'] }] }),
+        new RegExp(`Migration ${latest + 2} \\(bad\\) failed: .*nowhere`));
     assert.deepEqual(await all(SCHEMA), before);
-    assert.equal((await all(LEDGER)).length, 1);
+    assert.equal((await all(LEDGER)).length, latest);
     assert.deepEqual(backups(), []);
 
     // Without the broken file the same upgrade works, and older code then refuses the database.
-    assert.deepEqual((await migrate(dbPath, { ...options, migrations: next })).applied, [2]);
-    await assert.rejects(migrate(dbPath, { logger: quiet }), /at schema version 2, but this app only knows up to 1/);
+    assert.deepEqual((await migrate(dbPath, { ...options, migrations: next })).applied, [latest + 1]);
+    await assert.rejects(migrate(dbPath, { logger: quiet }), new RegExp(`at schema version ${latest + 1}, but this app only knows up to ${latest}`));
     await seed('DROP TABLE extra');
     await assert.rejects(migrate(dbPath, { ...options, migrations: next }), /missing table extra/);
 });
@@ -150,8 +152,8 @@ test('several upgrades at once apply each migration once', async t => {
     const running = [1, 2, 3].map(() => child(path.join(backend, 'scripts/migrate.js'), sandbox));
     const codes = await Promise.all(running.map(async process => (await once(process, 'close'))[0]));
     assert.deepEqual(codes, [0, 0, 0], running.map(process => process.output).join('\n'));
-    assert.equal(running.filter(process => process.output.includes('(applied 1)')).length, 1);
-    assert.equal((await all(LEDGER)).length, 1);
+    assert.equal(running.filter(process => process.output.includes(`(applied ${VERSIONS.join(', ')})`)).length, 1);
+    assert.equal((await all(LEDGER)).length, VERSIONS.length);
     assert.equal(backups().length, 1);
 });
 
@@ -173,5 +175,5 @@ test('an upgrade killed halfway leaves the old database, which then upgrades nor
     await once(process, 'close');
     assert.deepEqual(await all(SCHEMA), before);
     assert.equal((await all('SELECT 1 FROM users')).length, 1);
-    assert.deepEqual((await migrate(dbPath, { logger: quiet })).applied, [1]);
+    assert.deepEqual((await migrate(dbPath, { logger: quiet })).applied, VERSIONS);
 });

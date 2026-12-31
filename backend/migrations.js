@@ -12,6 +12,7 @@ const MIGRATIONS = [
         name: 'baseline',
         files: ['migrations/0001_core.sql', 'listing_lifecycle.sql', 'market_offers.sql', 'price_history.sql'],
     },
+    { version: 2, name: 'account_links', files: ['migrations/0002_account_links.sql'] },
 ];
 
 const LEDGER = `CREATE TABLE IF NOT EXISTS _schema_migrations (

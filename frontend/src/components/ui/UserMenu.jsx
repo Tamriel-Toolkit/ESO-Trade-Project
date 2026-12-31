@@ -84,6 +84,18 @@ export default function UserMenu() {
                 </Link>
 
                 <Link
+                  to="/account"
+                  aria-current={location.pathname === '/account' ? 'page' : undefined}
+                  className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <User className="size-3.5 text-primary" />
+                    <span>Account</span>
+                  </span>
+                  <ChevronRight className="size-3 text-muted-foreground" />
+                </Link>
+
+                <Link
                   to="/my-orders"
                   aria-current={['/my-orders', '/requests/my-orders'].includes(location.pathname) ? 'page' : undefined}
                   className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"

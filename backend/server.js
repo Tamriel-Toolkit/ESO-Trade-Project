@@ -51,6 +51,8 @@ const { configureTrustProxy, parseTrustProxyConfig } = require("./proxy_config")
 const { hashPassword, isBcryptHash, verifyPassword } = require("./password_helpers");
 const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
+const { createAccounts } = require("./accounts");
+const { createMailer } = require("./mailer");
 const app = express();
 const PORT = process.env.PORT || 5001;
 let server = null;
@@ -1616,13 +1618,15 @@ if (isDevMode) {
 // ============================================================================
 // AUTHENTICATION & DEVELOPER BYPASS ENDPOINTS
 // ============================================================================
-async function createSession(userId, run = dbRun) {
+async function createSession(userId, run = dbRun, passwordHash = null) {
     const token = newSecret("web_");
     const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000).toISOString();
-    await run(
-        `INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?);`,
-        [hashSecret(token), userId, expiresAt]
+    // With passwordHash, nothing is added if the password changed while it was being checked.
+    const { changes } = await run(
+        `INSERT INTO sessions (token, user_id, expires_at) SELECT ?, id, ? FROM users WHERE id = ? AND password_hash = COALESCE(?, password_hash);`,
+        [hashSecret(token), expiresAt, userId, passwordHash]
     );
+    if (!changes) throw Object.assign(new Error("Invalid username/email or password."), { status: 401 });
     return { token, expires_at: expiresAt };
 }
 
@@ -1686,6 +1690,14 @@ function ownCharacterFromBody(req, res, next) {
     return ownCharacter(req.body?.character_id, req, res, next);
 }
 
+const mailer = createMailer({ url: process.env.SMTP_URL, from: process.env.MAIL_FROM });
+const accounts = createAccounts({
+    dbPath, dbGet, passwords, mailer, browserUserId, createSession,
+    siteUrl: process.env.FRONTEND_URL || "http://localhost:5173",
+    setSessionCookie: (res, session) => res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions()),
+});
+accounts.addRoutes(app);
+
 /**
  * POST /api/auth/register
  */
@@ -1742,6 +1754,7 @@ app.post("/api/auth/register", async (req, res) => {
 
         res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions());
         res.json({ success: true, expires_at: session.expires_at, user });
+        if (mailer.ready) accounts.sendEmailLink(user, user.email).catch(error => console.error("Confirmation email not sent:", error.message));
     } catch (err) {
         res.status(err.status || (err.code === "SQLITE_CONSTRAINT" ? 400 : 500)).json({ error: err.message.includes("UNIQUE") ? "Username or email already taken." : err.message });
     }
@@ -1790,7 +1803,7 @@ app.post("/api/auth/login", async (req, res) => {
         };
 
         await deleteSession(req);
-        const session = await createSession(userPayload.id);
+        const session = await createSession(userPayload.id, dbRun, user.password_hash);
 
         res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions());
         res.json({ success: true, expires_at: session.expires_at, user: userPayload });
@@ -1823,7 +1836,7 @@ app.get("/api/auth/me", async (req, res) => {
     }
 
     try {
-        const user = await dbGet(`SELECT id, username, email, eso_handle, role, created_at FROM users WHERE id = ?;`, [userId]);
+        const user = await dbGet(`SELECT id, username, email, email_verified_at IS NOT NULL AS email_verified, eso_handle, role, created_at FROM users WHERE id = ?;`, [userId]);
         if (!user) return res.status(404).json({ error: "User not found." });
         res.json({ success: true, user });
     } catch (err) {

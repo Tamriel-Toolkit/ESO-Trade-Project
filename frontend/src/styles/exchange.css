@@ -37,6 +37,13 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .auth-password input { padding-right: 48px; }
 .auth-password button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted-foreground); }
 .auth-error { color: var(--destructive); margin-bottom: 14px; }
+.auth-link { display: inline-flex; align-items: center; min-height: 44px; margin-left: 18px; color: var(--primary); }
+.auth-link:hover { text-decoration: underline; }
+.exchange-auth section + section { margin-top: 40px; }
+.exchange-auth h2 { font-size: 25px; margin-bottom: 10px; }
+.exchange-auth main > p, .exchange-auth section > p { margin-bottom: 14px; }
+.exchange-auth .auth-note { color: var(--muted-foreground); font-size: 16px; }
+.exchange-auth p.auth-note { margin-bottom: 16px; }
 .auth-dev { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 32px; font-size: 15px; color: var(--muted-foreground); }
 .auth-dev button { text-decoration: underline; }
 .nav-icon-button { width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted-foreground); }

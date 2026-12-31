@@ -13,6 +13,8 @@ const SANDBOX_FILES = [
     'password_queue.js',
     'password_worker.js',
     'icon_cache.js',
+    'accounts.js',
+    'mailer.js',
     'marketplace_filters.js',
     'database_helpers.js',
     'database_path.js',
@@ -138,7 +140,7 @@ function createSandbox() {
     let logs = '';
     const downloads = new Map();
 
-    async function start({ mode = 'test', trustProxy = 'false', dbPath: customDbPath } = {}) {
+    async function start({ mode = 'test', trustProxy = 'false', dbPath: customDbPath, env: extraEnv = {} } = {}) {
         const targetDbPath = customDbPath !== undefined ? customDbPath : dbPath;
         assertIsolatedDatabasePath(targetDbPath, root);
         assertNoDotenvFiles(root);
@@ -153,6 +155,7 @@ function createSandbox() {
             NODE_PATH: path.join(source, 'node_modules'),
             ESO_TEST_SERVER: path.join(backend, 'server.js'),
             ESO_TEST_SANDBOX_ROOT: root,
+            ...extraEnv,
         });
         child = fork(path.join(__dirname, 'server-child.js'), [], {
             cwd: backend, env, execArgv: [], silent: true,

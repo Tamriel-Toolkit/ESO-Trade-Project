@@ -17,6 +17,11 @@ const TraitTracker = lazy(() => import('./pages/TraitTracker.jsx'));
 const RequestBoard = lazy(() => import('./pages/RequestBoard.jsx'));
 const RequestDetails = lazy(() => import('./pages/RequestBoard.jsx').then(module => ({ default: module.RequestDetails })));
 const MyOrders = lazy(() => import('./pages/MyOrders.jsx'));
+const accountPage = name => lazy(() => import('./pages/Account.jsx').then(module => ({ default: module[name] })));
+const Account = accountPage('Account');
+const ForgotPassword = accountPage('ForgotPassword');
+const ResetPassword = accountPage('ResetPassword');
+const ConfirmEmail = accountPage('ConfirmEmail');
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
 function AppRoutes() {
@@ -27,6 +32,10 @@ function AppRoutes() {
         <Route path="/" element={<Home />} />
         <Route path="/contribute" element={<Contribute />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/account" element={<Account />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/confirm-email" element={<ConfirmEmail />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/requests" element={<RequestBoard />} />
         <Route path="/requests/:id" element={<RequestDetails />} />
