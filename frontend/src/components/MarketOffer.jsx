@@ -82,6 +82,22 @@ export function MarketTable({ items, sort, onSort, compact, label, ...rowProps }
   </table>;
 }
 
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+function TypicalPrice({ item, unit }) {
+  const count = item.price_sample_count || 0;
+  if (!item.typical_price) return <p className="market-detail-note">Not enough data for a typical price yet. {count === 1 ? "1 listing" : `${count} listings`} seen.</p>;
+  const difference = unit > 0 ? Math.round((1 - unit / item.typical_price) * 100) : 0;
+  const [first, last] = [item.price_first_seen_at, item.price_last_seen_at].map(seconds => day.format(new Date(seconds * 1000)));
+  return <section aria-label="Typical price">
+    <dl className="market-facts">
+      <div><dt>Typical asking price</dt><dd>{formatGold(item.typical_price)} each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
+      <div><dt>Usual range</dt><dd>{formatGold(item.typical_low_price)} – {formatGold(item.typical_high_price)}</dd></div>
+    </dl>
+    <p className="market-detail-note">From {count.toLocaleString()} listings seen {first === last ? `on ${first}` : `from ${first} to ${last}`}. Same quality, trait and level.</p>
+  </section>;
+}
+
 export function MarketOfferDetails({ item, changed, onClose }) {
   const ref = useDialogFocus(true, onClose);
   const [copyState, setCopyState] = useState("");
@@ -116,14 +132,7 @@ export function MarketOfferDetails({ item, changed, onClose }) {
       {Array.isArray(meta.set?.bonuses) && meta.set.bonuses.length > 0 && <details className="market-extra">
         <summary>Set bonuses</summary><ul>{meta.set.bonuses.slice(0, 5).map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>
       </details>}
-      {item.observed_listing_count > 1 && item.observed_avg_price > 0 && <details className="market-extra">
-        <summary>Compare prices</summary>
-        <p>Based on {item.observed_listing_count.toLocaleString()} listings on PC/Mac North America in the past 30 days.</p>
-        <dl className="market-facts">
-          <div><dt>Average each</dt><dd>{formatGold(item.observed_avg_price)}</dd></div>
-          <div><dt>Lowest to highest</dt><dd>{formatGold(item.observed_min_price)} – {formatGold(item.observed_max_price)}</dd></div>
-        </dl>
-      </details>}
+      <TypicalPrice item={item} unit={unit} />
       <p className="market-detail-note">It may have sold since it was last seen.</p>
       <button type="button" className="market-secondary" onClick={copyName}>Copy item name</button>
       <p role="status">{copyState}</p>

@@ -189,12 +189,9 @@ test('all market consumers exclude purchased/expired/stale rows while retaining 
     const check = async available => {
         assert.equal((await get('/api/status')).active_listings, available ? 1 : 0);
         assert.equal((await get(`/api/listings/personalized/${character.id}`)).total, available ? 1 : 0);
-        const watchlist = await get(`/api/watchlist/${character.id}`);
-        assert.equal(watchlist[0].observed_listing_count, available ? 1 : null);
         assert.equal((await get(`/api/watchlist/${character.id}/alerts`)).length, available ? 1 : 0);
         assert.equal((await get(`/api/builds/${build.id}/deals`)).deals_by_slot[0].listings.length, available ? 1 : 0);
         assert.equal((await get(`/api/characters/${character.id}/trait-matches`)).available_matches_count, available ? 1 : 0);
-        assert.equal((await get('/api/requests')).requests[0].observed_listing_count, available ? 1 : null);
     };
     await send([observation('101')]);
     await check(true);

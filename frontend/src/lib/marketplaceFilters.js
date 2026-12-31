@@ -94,8 +94,8 @@ export function researchMarketplaceUrl(craftingType, equipmentType, trait, serve
   }))}`;
 }
 
-// The threshold is average price divided by listing price; people read it as a discount.
+// The threshold is the typical asking price divided by listing price; people read it as a discount.
 export function dealLabel(threshold) {
   const percent = Math.round((1 - 1 / Number(threshold)) * 100);
-  return percent > 0 ? `${percent}% below average or better` : 'Average price or better';
+  return percent > 0 ? `${percent}% below typical or better` : 'Typical price or better';
 }

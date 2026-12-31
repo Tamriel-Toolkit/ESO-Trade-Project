@@ -40,8 +40,8 @@ Markers are retained across listing deletion for compatibility with old clients.
 They carry no available stock, timestamps, or invented listing identifiers.
 
 `guild_trader_active_listings` is the common read model for marketplace results,
-counts, observed prices, watchlists, personalized matches, build deals, research
-matches and request-board price references. It groups distinct active UIDs by
+counts, watchlists, personalized matches, build deals and research
+matches. Typical prices are described in [PRICE_HISTORY.md](PRICE_HISTORY.md). It groups distinct active UIDs by
 exact stack total, quantity, seller, guild and item attributes. Each UID expires
 independently. Legacy rows are included only until replaced by UID observations.
 Its negative aggregate row IDs distinguish native groups from positive legacy
