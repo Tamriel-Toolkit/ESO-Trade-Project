@@ -22,6 +22,7 @@ const SANDBOX_FILES = [
     'rate_limits.js',
     'curated_builds.js',
     'build_gear.js',
+    'trait_research.js',
     'eso_sets.json',
     'set_weights.json',
 ];
