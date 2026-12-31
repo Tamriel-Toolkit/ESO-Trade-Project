@@ -18,7 +18,7 @@ USER node
 EXPOSE 5001
 # Starting checks the whole item catalog and may upgrade the database, so allow it a few minutes.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5m --start-interval=2s \
-    CMD ["node", "-e", "fetch('http://127.0.0.1:5001/api/status').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    CMD ["node", "-e", "fetch('http://127.0.0.1:5001/health/ready').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.js"]
 
 # Adds restic, which encrypts backups and sends them off the server.

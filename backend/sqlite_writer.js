@@ -1,10 +1,12 @@
 const sqlite3 = require('sqlite3');
 const { rollbackTransaction } = require('./database_helpers');
+const metrics = require('./observability/metrics');
 
 const WAIT_MS = 5000;
 const MAX_WAITERS = 32;
 
 function busyError() {
+    metrics.count('database_busy_total');
     return Object.assign(new Error('Database writer is busy. Retry later.'), { status: 503 });
 }
 
@@ -15,7 +17,8 @@ function createWriterQueue(maxWaiters = MAX_WAITERS, waitMs = WAIT_MS) {
     const waiting = [];
     let active = false;
     return async function admit(operation) {
-        const deadline = Date.now() + waitMs;
+        const asked = Date.now();
+        const deadline = asked + waitMs;
         if (active) {
             if (waiting.length >= maxWaiters) throw busyError();
             await new Promise((resolve, reject) => {
@@ -31,9 +34,12 @@ function createWriterQueue(maxWaiters = MAX_WAITERS, waitMs = WAIT_MS) {
             });
         }
         active = true;
+        const started = Date.now();
+        metrics.time('database_write_wait_seconds', started - asked);
         try {
             return await operation(Math.max(1, deadline - Date.now()));
         } finally {
+            metrics.time('database_write_seconds', Date.now() - started);
             if (waiting.length) waiting.shift()();
             else active = false;
         }

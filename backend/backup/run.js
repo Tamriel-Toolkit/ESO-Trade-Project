@@ -6,6 +6,7 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { heartbeat } = require('../observability/heartbeat');
 const { installSnapshot, takeSnapshot } = require('./snapshot');
 
 const HOUR = 3600 * 1000;
@@ -23,17 +24,6 @@ function restic(...args) {
         child.once('error', reject);
         child.once('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`restic ${args[0]} failed (${signal || code}).`)));
     });
-}
-
-// A service such as healthchecks.io expects this every hour and alerts when it stops, even if the whole server is down.
-async function ping(suffix = '') {
-    const url = process.env.BACKUP_PING_URL;
-    if (!url) return;
-    try {
-        await fetch(url.replace(/\/$/, '') + suffix, { method: 'POST', signal: AbortSignal.timeout(10000) });
-    } catch {
-        log('The alert service could not be reached.');
-    }
 }
 
 async function backUp() {
@@ -58,10 +48,10 @@ let lastTidy = 0;
 async function attempt() {
     try {
         await backUp();
-        await ping();
+        await heartbeat(process.env.BACKUP_PING_URL, true);
     } catch (error) {
         log(`Failed: ${error.message}`);
-        await ping('/fail');
+        await heartbeat(process.env.BACKUP_PING_URL, false);
         return false;
     }
     if (Date.now() - lastTidy > 24 * HOUR) {
@@ -70,7 +60,7 @@ async function attempt() {
             lastTidy = Date.now();
         } catch (error) {
             log(`The new backup is saved, but removing old ones or checking the storage failed: ${error.message}`);
-            await ping('/fail');
+            await heartbeat(process.env.BACKUP_PING_URL, false);
         }
     }
     return true;

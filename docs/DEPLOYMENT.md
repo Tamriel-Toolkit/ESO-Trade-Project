@@ -110,6 +110,28 @@ docker compose -f docker-compose.prod.yml up --detach --wait
 
 This takes the newest backup. Add an ID from the list to choose another. The copy is checked before it replaces anything, and the old database is kept in a `replaced-…` folder in the volume. Practice this on a spare server before launch and every few months.
 
+## When something is wrong
+
+Set `HEALTH_PING_URL` in `.env` to a second check at your alert service, expected every minute. The API reports there after checking that it can write to the database, that at least 200 MB of disk is free and that icons can be saved. The service alerts you when a check fails or the messages stop.
+
+Start with `docker compose -f docker-compose.prod.yml ps`, then the log of the part that isn't healthy: `docker compose -f docker-compose.prod.yml logs --since 1h api`.
+
+| What the log or alert says | What to do |
+|---|---|
+| `Only … MB of disk space left` | Delete old `*.before-v*.db` copies and `replaced-*` folders in the data volume once you no longer need them, and old images with `docker image prune -a`. Never delete `eso_catalog.db`, `-wal` or `-shm`. |
+| `database` check failed | Check the disk and the owner of the data volume (user 1000). If it says malformed or damaged, stop the API and [restore a backup](#restoring). |
+| `icons` check failed | Check the owner and space of `/data/icons`. The site still works, with placeholder icons. |
+| `Database writer is busy` (many) | Look for a catalog import or restore still running. Uploads retry by themselves. |
+| `This database is at schema version…` | An older release is running on a newer database. See [Going back](#going-back). |
+| Certificate errors in the web log | Check that the domain points here and port 80 is open. |
+| `[BACKUP] Failed` | The message names the cause. Earlier backups are safe. |
+
+**Finding one request:** an unexpected error shows the visitor a general message, and the response holds a `request_id`. Search both logs for it. The API's log has the real error. Neither log holds passwords, cookies, keys, search text or full visitor addresses.
+
+**Numbers:** `docker compose -f docker-compose.prod.yml exec api node -e "fetch('http://127.0.0.1:5001/metrics').then(r=>r.text()).then(console.log)"` prints request counts and times, waiting and writing time for the database, icon results, memory and `-wal` size in the Prometheus format. Visitors can't reach `/metrics` or `/health`.
+
+Docker restarts the API if it stops, but not if it is only unhealthy, so a full disk doesn't cause endless restarts.
+
 ## Another web server in front
 
 The API needs `FRONTEND_URL` set to the exact https address, and `/api` must be on that same address. `TRUST_PROXY` tells it which proxies may report a visitor's address. If it is wrong, all visitors share one request limit, or visitors can avoid it. The setup above uses `1`. If Cloudflare or a load balancer goes in front, use `2` and configure Caddy's `trusted_proxies` too.
