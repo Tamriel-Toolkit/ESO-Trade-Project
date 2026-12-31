@@ -1,0 +1,2 @@
+# Runs the addon Lua in tests. The desktop watcher does not need it.
+lupa

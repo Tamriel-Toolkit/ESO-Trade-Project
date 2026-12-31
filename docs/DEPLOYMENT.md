@@ -139,5 +139,6 @@ Before opening the API to production traffic, verify:
 - [ ] `FRONTEND_URL` is the website's exact https address (e.g. `https://esomarketplace.example.com`), and `/api` is served from it too.
 - [ ] `TRUST_PROXY` is set to `1` (or matching hop count / subnet).
 - [ ] `ENABLE_DEV_ENDPOINTS` is absent or set to `false`.
-- [ ] `npm test` passes all 56 test suites (including proxy trust validation).
+- [ ] The server runs Node.js 24, the version CI tests. Install with `npm ci`, never `npm install`.
+- [ ] CI passed on the commit being deployed, and the latest **Dependency check** run has no failures.
 - [ ] A test request through the proxy sends `X-Forwarded-For` and logs the correct client IP.
