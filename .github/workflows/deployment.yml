@@ -9,6 +9,7 @@ on:
       - '**/.dockerignore'
       - 'backend/*'
       - 'backend/migrations/**'
+      - 'backend/backup/**'
       - 'backend/scripts/**'
       - 'frontend/*'
       - '.github/workflows/deployment.yml'

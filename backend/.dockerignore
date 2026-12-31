@@ -4,6 +4,7 @@
 !*.json
 !*.sql
 !assets
+!backup
 !migrations
 !scripts
 test_*.js

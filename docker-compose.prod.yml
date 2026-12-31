@@ -32,7 +32,7 @@ services:
   api:
     <<: *limits
     image: eso-marketplace-api:${RELEASE}
-    build: { context: backend, args: { APP_REVISION: '${RELEASE}' } }
+    build: { context: backend, target: api, args: { APP_REVISION: '${RELEASE}' } }
     environment:
       FRONTEND_URL: https://${SITE_DOMAIN}
       TRUST_PROXY: '1'
@@ -42,6 +42,18 @@ services:
     stop_grace_period: 15s
     mem_limit: 1g
     cpus: 2
+    pids_limit: 100
+
+  # Hourly encrypted backups. Turn on with COMPOSE_PROFILES=backup once backup.env is filled in.
+  backup:
+    <<: *limits
+    profiles: [backup]
+    image: eso-marketplace-backup:${RELEASE}
+    build: { context: backend, target: backup, args: { APP_REVISION: '${RELEASE}' } }
+    env_file: [{ path: backup.env, required: false }]
+    volumes: ['data:/data']
+    mem_limit: 768m
+    cpus: 0.5
     pids_limit: 100
 
   # Used by hand to load the item catalog, never started with the site.

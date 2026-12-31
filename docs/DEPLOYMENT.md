@@ -67,7 +67,48 @@ docker compose -f docker-compose.prod.yml up --detach --wait
 - Visitor addresses are shortened in the web log, and request headers are left out.
 - `docker compose down --volumes` deletes the database. Never use it on the real server.
 
-Off-server backups are not set up yet (#171). Don't open the site to the public without them.
+- Backups are off until you set them up. Don't open the site to the public without them.
+
+## Backups
+
+The `backup` service copies the live database every hour while the site runs, checks the copy, then encrypts it and sends it to storage on another machine with [restic](https://restic.readthedocs.io). It keeps 24 hourly, 7 daily and 4 weekly copies and never removes the newest. Item icons are not included, since the API downloads them again.
+
+1. Get storage that restic supports, such as Backblaze B2, any S3-compatible bucket or an SFTP server. Use a key that only reaches this bucket.
+2. Create `backup.env` next to the compose file and run `chmod 600 backup.env`:
+
+   ```ini
+   RESTIC_REPOSITORY=s3:https://s3.example.com/eso-marketplace
+   RESTIC_PASSWORD=a long random password
+   AWS_ACCESS_KEY_ID=...
+   AWS_SECRET_ACCESS_KEY=...
+   BACKUP_PING_URL=https://hc-ping.com/...
+   ```
+
+3. **Save the password and storage keys somewhere other than this server.** Without the password, nobody can read the backups.
+4. Set `BACKUP_PING_URL` to an hourly check at a service such as healthchecks.io. It alerts you when backups fail or stop, even if the whole server is gone. The address gets a request after each backup, and `/fail` is added after a failure.
+5. Prepare the storage once, make a first backup, then keep the service on:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml run --rm backup restic init
+   docker compose -f docker-compose.prod.yml run --rm backup node backup/run.js once
+   echo 'COMPOSE_PROFILES=backup' >> .env
+   docker compose -f docker-compose.prod.yml up --detach --wait
+   ```
+
+The service shows as unhealthy when the last good backup is over two hours old. Up to an hour of changes can be lost.
+
+### Restoring
+
+On a new server, do the steps under [First start](#first-start) up to the build, put `backup.env` back, and skip the catalog. Use the release the backup came from, or a newer one. Then:
+
+```sh
+docker compose -f docker-compose.prod.yml stop api backup
+docker compose -f docker-compose.prod.yml run --rm --no-deps backup restic snapshots
+docker compose -f docker-compose.prod.yml run --rm --no-deps backup node backup/run.js restore
+docker compose -f docker-compose.prod.yml up --detach --wait
+```
+
+This takes the newest backup. Add an ID from the list to choose another. The copy is checked before it replaces anything, and the old database is kept in a `replaced-…` folder in the volume. Practice this on a spare server before launch and every few months.
 
 ## Another web server in front
 

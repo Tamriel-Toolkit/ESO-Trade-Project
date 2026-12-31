@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 
 export SITE_DOMAIN=localhost RELEASE=test-a
 work=$(mktemp -d)
-compose() { docker compose -f docker-compose.prod.yml "$@"; }
+compose() { docker compose -f docker-compose.prod.yml -f "$work/test.yml" "$@"; }
 finish() {
     status=$?
     [ $status -eq 0 ] || compose logs --tail 60
-    compose --profile tools down --volumes --timeout 20
+    compose --profile tools --profile backup down --volumes --timeout 20
     exit $status
 }
 trap finish EXIT
@@ -22,8 +22,18 @@ status() { site -o /dev/null -w '%{http_code}' "$@"; }
 expect() { [ "$2" = "$3" ] && pass "$1" || fail "$1: expected '$3', got '$2'"; }
 contains() { grep -qiE -- "$3" <<<"$2" && pass "$1" || fail "$1: no '$3' in: $2"; }
 
-compose --profile tools build
-for part in api web catalog; do docker tag "eso-marketplace-$part:test-a" "eso-marketplace-$part:test-b"; done
+# Stands in for storage on another machine.
+mkdir -m 777 "$work/storage"
+cat > "$work/test.yml" <<YML
+services:
+  backup:
+    environment: { RESTIC_REPOSITORY: /storage, RESTIC_PASSWORD: only-for-this-test }
+    volumes: ['$work/storage:/storage']
+YML
+backup() { compose run --rm --no-deps -T backup node backup/run.js "$@"; }
+
+compose --profile tools --profile backup build
+for part in api web catalog backup; do docker tag "eso-marketplace-$part:test-a" "eso-marketplace-$part:test-b"; done
 
 contents=$(docker run --rm --entrypoint sh eso-marketplace-api:test-a -c 'find /app -path /app/node_modules -prune -o -type f -print')
 if grep -E '\.(db|env|log)|test|data-pipeline|exports' <<<"$contents"; then fail 'the API image holds files it should not'; fi
@@ -74,6 +84,31 @@ for release in test-b test-a; do
     RELEASE=$release compose up --detach --wait --wait-timeout 180
     expect "still signed in after switching to $release" "$(status $base/api/saved-searches)" 200
 done
+
+backup status 2>/dev/null && fail 'reports a backup that was never made' || pass 'a missing backup is reported'
+backup once 2>/dev/null && fail 'claims to have used storage that is not set up' || pass 'storage that is not set up is an error'
+compose run --rm --no-deps -T backup restic init
+backup once
+backup status && pass 'a backup is saved while the site runs'
+grep -rqa 'deploy_test' "$work/storage" && fail 'the backup is readable without its password' || pass 'the backup is encrypted'
+backup restore 2>/dev/null && fail 'restored over a running site' || pass 'restoring is refused while the API runs'
+
+# Lose the whole server, then bring everything back from the storage alone.
+compose --profile tools --profile backup down --volumes
+started=$SECONDS
+backup restore
+compose up --detach --wait --wait-timeout 180
+expect 'after losing the server, the account and session are back' "$(status $base/api/saved-searches)" 200
+echo "Restoring took $((SECONDS - started)) seconds."
+
+# Again over a newer database: what came after the backup goes, and the old files are kept aside.
+later='{"username":"after_backup","email":"after@example.test","password":"correct horse battery 7"}'
+expect 'a later account' "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-ESO-CSRF: 1' -d "$later" $base/api/auth/register)" 200
+compose stop api
+backup restore
+compose up --detach --wait --wait-timeout 180
+expect 'the later account is gone after restoring' "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-ESO-CSRF: 1' -d '{"username":"after_backup","password":"correct horse battery 7"}' $base/api/auth/login)" 401
+expect 'the replaced database is kept' "$(compose exec -T api sh -c 'ls -d /data/replaced-*/eso_catalog.db | wc -l')" 1
 
 codes=$(for n in $(seq 1 110); do status -H "X-Forwarded-For: 203.0.113.$n" $base/api/builds; echo; done | sort | uniq -c)
 contains 'inventing addresses does not avoid the request limit' "$codes" ' 429'
