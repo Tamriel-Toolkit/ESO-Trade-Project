@@ -1,33 +1,16 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
-import { 
-  ShoppingCart, 
-  Search, 
-  Plus, 
-  Clock, 
-  RefreshCw, 
-  Package,
-  X, 
-  ChevronLeft, 
-  ChevronRight
-} from "lucide-react";
-import { 
-  fetchTradeRequests, 
-  fetchTradeRequestStats, 
-  claimTradeRequest, 
-  unclaimTradeRequest, 
-  completeTradeRequest,
-  fulfillTradeRequest, 
-  cancelTradeRequest 
-} from "../api/api";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { Search, Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { RequestCard } from "../components/requests/RequestCard";
 import { RequestModal } from "../components/requests/RequestModal";
+import { useOrderFilters } from "../hooks/useOrderFilters";
+import { useRequestFeed } from "../hooks/useRequestFeed";
 import Navbar from "@/components/ui/navbar";
 import "@/styles/requests-builds.css";
 
 const CATEGORIES = [
-  "All Categories",
+  "All categories",
   "Weapons",
   "Apparel",
   "Jewelry",
@@ -41,207 +24,30 @@ const CATEGORIES = [
 export function RequestBoard() {
   const { user } = useAuth();
 
-  const [server, setServer] = useState("NA");
-  // Streamlined 2-tab view: PUBLIC (all WTB & crafting bounties) and MY_ORDERS
-  const [activeTab, setActiveTab] = useState("PUBLIC"); // PUBLIC, MY_ORDERS
-  
-  // Data state
-  const [requests, setRequests] = useState([]);
-  const [stats, setStats] = useState({ total_open: 0, total_in_progress: 0, total_fulfilled: 0, total_gold_offered: 0 });
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [statsLoading, setStatsLoading] = useState(true);
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedType, setSelectedType] = useState("ALL"); // ALL, CRAFTING, WTB
-  const [selectedCategory, setSelectedCategory] = useState("All Categories");
-  const [selectedStatus, setSelectedStatus] = useState("ACTIVE"); // ACTIVE (Open/In-Progress), OPEN, IN_PROGRESS, FULFILLED, ALL
-  const [sortOption, setSortOption] = useState("newest"); // newest, gold_desc, gold_asc, expiring_soon
-  const [currentPage, setCurrentPage] = useState(1);
+  const [{ server, type: selectedType, category: selectedCategory, status: selectedStatus,
+    sort: sortOption, page: currentPage, search: searchQuery }, update] = useOrderFilters({
+      server: ["NA", "EU"], type: ["ALL", "CRAFTING", "WTB"], category: CATEGORIES,
+      status: ["ACTIVE", "OPEN", "IN_PROGRESS", "COMPLETED", "FULFILLED", "ALL"],
+      sort: ["newest", "gold_desc", "gold_asc", "expiring_soon", "quality_desc"],
+    });
   const pageSize = 12;
 
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [actionLoadingId, setActionLoadingId] = useState(null);
-
-  // Load request stats
-  const loadStats = useCallback(async () => {
-    setStatsLoading(true);
-    try {
-      const res = await fetchTradeRequestStats(server);
-      if (res && res.total_open !== undefined) {
-        setStats(res);
-      }
-    } catch (e) {
-      console.error("Failed to load request stats:", e);
-    } finally {
-      setStatsLoading(false);
-    }
-  }, [server]);
-
-  // Load trade requests
-  const loadRequests = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = {
-        server,
-        limit: pageSize,
-        offset: (currentPage - 1) * pageSize
-      };
-
-      // Type filter (All, Crafting, WTB)
-      if (selectedType && selectedType !== "ALL") {
-        params.request_type = selectedType;
-      }
-
-      // Tab filter
-      if (activeTab === "MY_ORDERS" && user) {
-        params.status = "ALL";
-      } else {
-        // Status filter
-        if (selectedStatus === "ACTIVE") params.status = "OPEN,IN_PROGRESS";
-        else if (selectedStatus !== "ALL") params.status = selectedStatus;
-        else params.status = "ALL";
-      }
-
-      // Category filter
-      if (selectedCategory && selectedCategory !== "All Categories") {
-        params.category = selectedCategory;
-      }
-
-      // Search filter
-      if (searchQuery.trim()) {
-        params.search = searchQuery.trim();
-      }
-
-      // Sort
-      if (sortOption !== "newest") {
-        params.sort = sortOption;
-      }
-
-      const res = await fetchTradeRequests(params);
-      if (res && Array.isArray(res.requests)) {
-        setRequests(res.requests);
-        setTotalCount(res.total || 0);
-      } else {
-        setRequests([]);
-        setTotalCount(0);
-      }
-    } catch (e) {
-      console.error("Failed to load requests:", e);
-      setRequests([]);
-      setTotalCount(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [server, selectedType, selectedStatus, selectedCategory, searchQuery, sortOption, currentPage]);
-
+  const location = useLocation();
+  const { requests, totalCount, loading, error, notice, refresh, busyId, actions } = useRequestFeed({
+    server, limit: pageSize, offset: (currentPage - 1) * pageSize,
+    status: selectedStatus === "ACTIVE" ? "OPEN,IN_PROGRESS,COMPLETED" : selectedStatus,
+    request_type: selectedType === "ALL" ? undefined : selectedType,
+    category: selectedCategory === "All categories" ? undefined : selectedCategory,
+    search: searchQuery.trim() || undefined, sort: sortOption,
+  }, user?.id);
+  const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
   useEffect(() => {
-    loadStats();
-  }, [loadStats]);
+    if (totalCount !== undefined && currentPage > totalPages) update({ page: totalPages });
+  }, [currentPage, totalCount, totalPages]);
 
-  useEffect(() => {
-    loadRequests();
-  }, [loadRequests]);
-
-  // Handlers for claim / unclaim / fulfill / cancel
-  const handleClaim = async (id) => {
-    setActionLoadingId(id);
-    try {
-      const res = await claimTradeRequest(id);
-      if (res && res.success) {
-        loadRequests();
-        loadStats();
-      } else {
-        alert(res?.error || "Failed to claim request.");
-      }
-    } catch (e) {
-      alert("Error claiming request: " + e.message);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleUnclaim = async (id) => {
-    setActionLoadingId(id);
-    try {
-      const res = await unclaimTradeRequest(id);
-      if (res && res.success) {
-        loadRequests();
-        loadStats();
-      } else {
-        alert(res?.error || "Failed to release claim.");
-      }
-    } catch (e) {
-      alert("Error releasing claim: " + e.message);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleComplete = async (id) => {
-    setActionLoadingId(id);
-    try {
-      const res = await completeTradeRequest(id);
-      if (res && res.success) {
-        loadRequests();
-        loadStats();
-      } else {
-        alert(res?.error || "Failed to mark order as completed.");
-      }
-    } catch (e) {
-      alert("Error completing order: " + e.message);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleFulfill = async (id) => {
-    setActionLoadingId(id);
-    try {
-      const res = await fulfillTradeRequest(id);
-      if (res && res.success) {
-        loadRequests();
-        loadStats();
-      } else {
-        alert(res?.error || "Failed to fulfill request.");
-      }
-    } catch (e) {
-      alert("Error fulfilling request: " + e.message);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleCancel = async (id) => {
-    if (!window.confirm("Are you sure you want to cancel this trade request?")) return;
-    setActionLoadingId(id);
-    try {
-      const res = await cancelTradeRequest(id);
-      if (res && res.success) {
-        loadRequests();
-        loadStats();
-      } else {
-        alert(res?.error || "Failed to cancel request.");
-      }
-    } catch (e) {
-      alert("Error canceling request: " + e.message);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const totalPages = Math.ceil(totalCount / pageSize) || 1;
-
-  const handleResetFilters = () => {
-    setSearchQuery("");
-    setSelectedType("ALL");
-    setSelectedCategory("All Categories");
-    setSelectedStatus("ACTIVE");
-    setSortOption("newest");
-    setCurrentPage(1);
-  };
+  const handleResetFilters = () => update({ type: "ALL", category: "All categories", status: "ACTIVE", sort: "newest", search: "" });
 
   return (
     <div className="exchange-page exchange-requests">
@@ -251,34 +57,30 @@ export function RequestBoard() {
       <header className="exchange-container">
         <div className="exchange-page-heading">
           <div>
-            <p className="exchange-eyebrow"><ShoppingCart className="size-4" /> Player requests</p>
             <h1>Requests</h1>
-            <p className="text-muted-foreground text-sm md:text-sm mt-1">
-              Find a crafter or buy the items you need.
-            </p>
           </div>
 
           {/* Controls: Megaserver & Post Request CTA */}
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
             {/* Server Selector */}
-            <div className="rb-server-toggle" aria-label="Megaserver">
+            <div className="rb-server-toggle" aria-label="Server">
               <button
-                onClick={() => { setServer("NA"); setCurrentPage(1); }}
+                onClick={() => { update({ server: "NA" }); }}
                 aria-pressed={server === "NA"}
-                className={`px-3 py-1.5 text-sm font-sans font-bold tracking-normal transition-all cursor-pointer ${
+                className={`px-3 py-1.5 text-sm font-bold transition-all cursor-pointer ${
                   server === "NA"
-                    ? "bg-primary text-black shadow font-semibold"
+                    ? "bg-primary text-black font-semibold"
                     : "text-muted-foreground hover:text-white"
                 }`}
               >
                 NA
               </button>
               <button
-                onClick={() => { setServer("EU"); setCurrentPage(1); }}
+                onClick={() => { update({ server: "EU" }); }}
                 aria-pressed={server === "EU"}
-                className={`px-3 py-1.5 text-sm font-sans font-bold tracking-normal transition-all cursor-pointer ${
+                className={`px-3 py-1.5 text-sm font-bold transition-all cursor-pointer ${
                   server === "EU"
-                    ? "bg-primary text-black shadow font-semibold"
+                    ? "bg-primary text-black font-semibold"
                     : "text-muted-foreground hover:text-white"
                 }`}
               >
@@ -287,59 +89,24 @@ export function RequestBoard() {
             </div>
 
             {/* Post Request CTA */}
-            <button
+            {user ? <button
               onClick={() => setIsModalOpen(true)}
               className="exchange-primary"
             >
               <Plus className="size-4" />
               <span>Post request</span>
-            </button>
+            </button> : <Link to="/login" state={{ from: location }} className="exchange-primary">Sign in to post</Link>}
           </div>
         </div>
       </header>
 
       {/* Main Container */}
       <main className="exchange-container rb-page-content">
-        {/* Stats Dashboard */}
-        <div className="rb-stats">
-          <div className="rb-stat">
-            <div className="rb-stat-icon text-emerald-400">
-              <span className="size-2 rounded-full bg-emerald-400" />
-            </div>
-            <div>
-              <span className="text-xs font-sans text-emerald-400 block font-bold">
-                Open requests
-              </span>
-              <span className="tabular-nums text-xl font-bold text-white">
-                {statsLoading ? "..." : (stats?.total_open || 0)}
-              </span>
-            </div>
-          </div>
-
-          <div className="rb-stat">
-            <div className="rb-stat-icon text-amber-400">
-              <Clock className="size-5 text-amber-400" />
-            </div>
-            <div>
-              <span className="text-xs font-sans text-amber-400 block font-bold">
-                Claimed
-              </span>
-              <span className="tabular-nums text-xl font-bold text-white">
-                {statsLoading ? "..." : (stats?.total_in_progress || 0)}
-              </span>
-            </div>
-          </div>
-        </div>
-
         {/* Feed Header Bar & Link to My Orders */}
         <div className="rb-section-heading">
           <div className="flex items-center gap-2">
-            <ShoppingCart className="size-4 text-primary" />
-            <span className="text-sm font-sans font-bold tracking-normal text-foreground">
-              Public requests
-            </span>
-            <span className="text-sm tabular-nums text-muted-foreground ml-2">
-              <strong className="text-white">{requests.length}</strong> of {totalCount}
+            <span className="text-sm tabular-nums text-muted-foreground ">
+              {totalCount !== undefined && `${totalCount} ${totalCount === 1 ? "request" : "requests"}`}
             </span>
           </div>
 
@@ -347,8 +114,7 @@ export function RequestBoard() {
             to="/my-orders"
             className="exchange-secondary"
           >
-            <Package className="size-3.5 text-primary" />
-            <span>My orders & claims →</span>
+            <span>My orders</span>
           </Link>
         </div>
 
@@ -359,15 +125,15 @@ export function RequestBoard() {
             <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              aria-label="Search requests by item, set, or handle"
+              aria-label="Search requests by item or set"
               value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-              placeholder="Item, set, or @handle"
-              className="w-full pl-9 pr-8 py-2 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground font-sans focus:outline-none focus:border-primary"
+              onChange={(e) => { update({ search: e.target.value }); }}
+              placeholder="Item or set"
+              className="w-full pl-9 pr-8 py-2 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
             />
             {searchQuery && (
               <button
-                onClick={() => { setSearchQuery(""); setCurrentPage(1); }}
+                onClick={() => { update({ search: "" }); }}
                 aria-label="Clear request search"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white cursor-pointer"
               >
@@ -381,12 +147,12 @@ export function RequestBoard() {
             <select
               value={selectedType}
               aria-label="Request type"
-              onChange={(e) => { setSelectedType(e.target.value); setCurrentPage(1); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+              onChange={(e) => { update({ type: e.target.value }); }}
+              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
             >
-              <option value="ALL">All Request Types</option>
-              <option value="CRAFTING">Crafted Gear Only</option>
-              <option value="WTB">Materials & Items Only</option>
+              <option value="ALL">All types</option>
+              <option value="CRAFTING">Crafted gear</option>
+              <option value="WTB">Items and materials</option>
             </select>
           </div>
 
@@ -395,8 +161,8 @@ export function RequestBoard() {
             <select
               value={selectedCategory}
               aria-label="Request category"
-              onChange={(e) => { setSelectedCategory(e.target.value); setCurrentPage(1); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+              onChange={(e) => { update({ category: e.target.value }); }}
+              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -409,14 +175,15 @@ export function RequestBoard() {
             <select
               value={selectedStatus}
               aria-label="Request status"
-              onChange={(e) => { setSelectedStatus(e.target.value); setCurrentPage(1); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+              onChange={(e) => { update({ status: e.target.value }); }}
+              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
             >
-              <option value="ACTIVE">Active (Open & Claimed)</option>
-              <option value="OPEN">Open Only</option>
-              <option value="IN_PROGRESS">In Progress Only</option>
-              <option value="FULFILLED">Fulfilled (History)</option>
-              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">Open and claimed</option>
+              <option value="OPEN">Open</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="COMPLETED">Sent</option>
+              <option value="FULFILLED">Done</option>
+              <option value="ALL">All</option>
             </select>
           </div>
 
@@ -425,49 +192,28 @@ export function RequestBoard() {
             <select
               value={sortOption}
               aria-label="Sort requests"
-              onChange={(e) => { setSortOption(e.target.value); setCurrentPage(1); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+              onChange={(e) => { update({ sort: e.target.value }); }}
+              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
             >
-              <option value="newest">Newest First</option>
-              <option value="gold_desc">Highest Gold Bounty</option>
-              <option value="gold_asc">Lowest Gold Bounty</option>
-              <option value="expiring_soon">Expiring Soon</option>
-              <option value="quality_desc">Highest Quality</option>
+              <option value="newest">Newest</option>
+              <option value="gold_desc">Highest offer</option>
+              <option value="gold_asc">Lowest offer</option>
+              <option value="expiring_soon">Expiring soon</option>
+              <option value="quality_desc">Highest quality</option>
             </select>
           </div>
         </div>
 
-        {/* Request Cards Grid */}
+        {notice && <p role="alert">{notice}</p>}
         {loading ? (
-          <div className="py-24 text-center space-y-3">
-            <RefreshCw className="size-8 animate-spin mx-auto text-primary" />
-            <p className="text-sm font-sans text-muted-foreground tracking-normal">
-              Loading requests…
-            </p>
-          </div>
+          <p className="page-message">Loading requests…</p>
+        ) : error ? (
+          <p role="alert">{error} <button className="exchange-secondary" onClick={refresh}>Try again</button></p>
         ) : requests.length === 0 ? (
-          <div className="py-20 text-center bg-card border border-border p-8 max-w-xl mx-auto space-y-4 shadow-sm">
-            <ShoppingCart className="size-12 text-primary mx-auto opacity-70" />
-            <h3 className="font-sans font-bold text-lg text-foreground">
-              No matching requests
-            </h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              No requests match this server and these filters.
-            </p>
-            <div className="pt-2 flex items-center justify-center gap-3">
-              <button
-                onClick={handleResetFilters}
-                className="px-4 py-2 bg-secondary hover:bg-surface-elevated border border-border text-sm font-sans text-muted-foreground hover:text-white transition-colors cursor-pointer"
-              >
-                Reset Filters
-              </button>
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="px-5 py-2 bg-primary hover:bg-primary-hover text-black font-sans font-bold text-sm tracking-normal transition-colors shadow"
-              >
-                + Post request
-              </button>
-            </div>
+          <div className="page-message">
+            <h2>No requests</h2>
+            <p>Try another name or remove a filter.</p>
+            <button className="exchange-secondary" onClick={handleResetFilters}>Clear filters</button>
           </div>
         ) : (
           <div className="rb-request-grid">
@@ -476,13 +222,8 @@ export function RequestBoard() {
                 key={req.id}
                 request={req}
                 currentUser={user}
-                onClaim={handleClaim}
-                onUnclaim={handleUnclaim}
-                onComplete={handleComplete}
-                onFulfill={handleFulfill}
-                onCancel={handleCancel}
-                isClaiming={actionLoadingId === req.id}
-                isCanceling={actionLoadingId === req.id}
+                {...actions} detailsFrom={location}
+                isClaiming={busyId === req.id} isCanceling={busyId === req.id}
               />
             ))}
           </div>
@@ -491,24 +232,24 @@ export function RequestBoard() {
         {/* Pagination Bar */}
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-border pt-4 px-2">
-            <span className="text-sm text-muted-foreground font-sans">
+            <span className="text-sm text-muted-foreground">
               Page <strong className="text-white tabular-nums">{currentPage}</strong> of {totalPages}
             </span>
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                onClick={() => update({ page: currentPage - 1 })}
                 aria-label="Previous page"
                 disabled={currentPage === 1}
-                className="p-1.5 bg-card border border-border hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-sm font-sans cursor-pointer transition-colors"
+                className="p-1.5 bg-card border border-border hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-sm cursor-pointer transition-colors"
               >
                 <ChevronLeft className="size-4" />
               </button>
               <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                onClick={() => update({ page: currentPage + 1 })}
                 aria-label="Next page"
                 disabled={currentPage === totalPages}
-                className="p-1.5 bg-card border border-border hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-sm font-sans cursor-pointer transition-colors"
+                className="p-1.5 bg-card border border-border hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-sm cursor-pointer transition-colors"
               >
                 <ChevronRight className="size-4" />
               </button>
@@ -522,13 +263,28 @@ export function RequestBoard() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         defaultServer={server}
-        onRequestCreated={() => {
-          loadRequests();
-          loadStats();
-        }}
+        onRequestCreated={refresh}
       />
     </div>
   );
+}
+
+export function RequestDetails() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const location = useLocation();
+  const from = location.state?.from;
+  const back = ["/my-orders", "/requests/my-orders", "/requests"].includes(from?.pathname) ? from : "/requests";
+  const { requests, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
+  return <div className="exchange-page"><Navbar /><main className="exchange-container rb-page-content">
+    <Link to={back} className="exchange-secondary">Back to requests</Link>
+    <h1>Request details</h1>
+    {notice && <p role="alert">{notice}</p>}
+    {loading ? <p role="status">Loading request…</p> : error ?
+      <p role="alert">{error} <button onClick={refresh} className="exchange-secondary">Try again</button></p> :
+      <RequestCard request={requests[0]} currentUser={user} {...actions} loginFrom={location}
+        isClaiming={busyId !== null} isCanceling={busyId !== null} />}
+  </main></div>;
 }
 
 export default RequestBoard;

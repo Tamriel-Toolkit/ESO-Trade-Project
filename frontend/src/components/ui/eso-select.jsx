@@ -66,7 +66,7 @@ export function EsoSelect({
         aria-controls={listboxId}
         aria-label={ariaLabel || placeholder}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full min-w-0 min-h-10 flex items-center justify-between gap-3 px-3 py-2 bg-recess border border-input hover:border-primary text-foreground font-sans text-sm cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-3"
+        className="w-full min-w-0 min-h-10 flex items-center justify-between gap-3 px-3 py-2 bg-recess border border-input hover:border-primary text-foreground text-sm cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-3"
       >
         <div className="flex items-center gap-2 truncate">
           {selectedOption?.icon && (
@@ -83,7 +83,7 @@ export function EsoSelect({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel || placeholder}
-          className="absolute left-0 top-full mt-1 z-50 w-full min-w-0 bg-popover border border-input shadow-2xl py-1 max-h-60 overflow-y-auto"
+          className="absolute left-0 top-full mt-1 z-50 w-full min-w-0 bg-popover border border-input py-1 max-h-60 overflow-y-auto"
         >
           {options.map((opt, idx) => {
             const isSelected = String(opt.value) === String(value);
@@ -99,9 +99,9 @@ export function EsoSelect({
                   setIsOpen(false);
                 }}
                 onMouseEnter={() => setHighlightedIndex(idx)}
-                className={`w-full min-h-10 flex items-center justify-between gap-3 px-3 py-2 text-sm font-sans transition-colors cursor-pointer text-left ${
+                className={`w-full min-h-10 flex items-center justify-between gap-3 px-3 py-2 text-sm transition-colors cursor-pointer text-left ${
                   isSelected
-                    ? "bg-primary/20 text-primary border-l-2 border-primary"
+                    ? "bg-secondary text-primary border-l-2 border-primary"
                     : isHighlighted
                       ? "bg-secondary text-foreground"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground"

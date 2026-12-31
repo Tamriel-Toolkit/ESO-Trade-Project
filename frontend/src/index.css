@@ -11,7 +11,6 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 #root { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, h4 { line-height: 1.25; }
-.font-cinzel { font-family: var(--heading); }
 @layer base { button, input, select, textarea { font: inherit; } }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), [role=button] { cursor: pointer; }

@@ -30,7 +30,7 @@ const QUALITY_COLORS = {
   2: { label: "Fine", border: "border-green-500", text: "text-green-400", bg: "bg-green-950/60" },
   3: { label: "Superior", border: "border-blue-500", text: "text-blue-400", bg: "bg-blue-950/60" },
   4: { label: "Epic", border: "border-purple-500", text: "text-purple-400", bg: "bg-purple-950/60" },
-  5: { label: "Legendary", border: "border-[#e6c15a]", text: "text-[#e6c15a]", bg: "bg-amber-950/60" },
+  5: { label: "Legendary", border: "border-primary", text: "text-primary", bg: "bg-amber-950/60" },
 };
 
 const getQualityTheme = (qualityVal, item = null) => {
@@ -205,12 +205,12 @@ function SlotItemIcon({ icon, itemName, iconType = "armor", className = "size-fu
   }
 
   if (iconType === "weapon") {
-    return <Sword className="size-4 text-[#e6c15a]" />;
+    return <Sword className="size-4 text-primary" />;
   }
   if (iconType === "jewelry") {
-    return <Sparkles className="size-4 text-[#e6c15a]" />;
+    return <Sparkles className="size-4 text-primary" />;
   }
-  return <Shield className="size-4 text-[#afa797]" />;
+  return <Shield className="size-4 text-muted-foreground" />;
 }
 
 export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front" }) {
@@ -231,10 +231,10 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
   const activeHoveredItem = activeHoveredSlotDef ? getGearItemForSlot(gearBySlot, activeHoveredSlotDef) : null;
 
   return (
-    <div className="equipment-loadout relative w-full bg-[#111214] border border-[#403c33] p-4 flex flex-col items-center">
-      <div className="font-cinzel text-xs font-bold text-[#e6c15a] uppercase tracking-wider mb-2 flex items-center gap-2">
-        <Shield className="size-4 text-[#e6c15a]" />
-        <span>Equipment</span>
+    <div className="equipment-loadout relative w-full bg-background border border-border p-4 flex flex-col items-center">
+      <div className="text-xs font-bold text-primary mb-2 flex items-center gap-2">
+        <Shield className="size-4 text-primary" />
+        <span>Gear</span>
       </div>
 
       <div className="equipment-layout relative w-full">
@@ -258,12 +258,12 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
                 onFocus={() => setHoveredSlot(slot.slotId)}
                 onBlur={() => setHoveredSlot(null)}
                 onClick={() => inspectSlot(slot.slotId)}
-                className={`equipment-slot p-2 bg-[#19191b] border transition-colors cursor-pointer flex items-center justify-between gap-2 rounded-none ${
-                  isHovered ? "border-[#e6c15a] bg-[#e6c15a]/15 shadow-md" : item ? `${quality.border} hover:border-[#e6c15a]/60` : "border-[#403c33] opacity-60"
+                className={`equipment-slot p-2 bg-card border transition-colors cursor-pointer flex items-center justify-between gap-2  ${
+                  isHovered ? "border-primary bg-secondary " : item ? `${quality.border} hover:border-primary/60` : "border-border opacity-60"
                 }`}
               >
                 <div className="flex items-center gap-2 overflow-hidden min-w-0">
-                  <div className={`size-8 shrink-0 border ${item ? quality.border : "border-[#403c33]"} bg-[#111214] flex items-center justify-center p-0.5 relative`}>
+                  <div className={`size-8 shrink-0 border ${item ? quality.border : "border-border"} bg-background flex items-center justify-center p-0.5 relative`}>
                     <SlotItemIcon
                       icon={item?.item_icon}
                       itemName={item?.item_name}
@@ -272,18 +272,18 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
                   </div>
                   <div className="truncate min-w-0">
                     <div className="flex items-center gap-1.5 leading-none">
-                      <span className="text-xs uppercase font-cinzel text-[#afa797]">{slot.name}</span>
+                      <span className="text-xs text-muted-foreground">{slot.name}</span>
                       {item && (
-                        <span className={`text-xs font-bold uppercase ${quality.text}`}>
+                        <span className={`text-xs font-bold ${quality.text}`}>
                           [{quality.label}]
                         </span>
                       )}
                     </div>
-                    <span className={`text-xs font-semibold truncate block ${item ? quality.text : "text-[#afa797]"}`}>
+                    <span className={`text-xs font-semibold truncate block ${item ? quality.text : "text-muted-foreground"}`}>
                       {item ? cleanEsoText(item.item_name) : "Empty Slot"}
                     </span>
                     {item && traitName && (
-                      <span className="text-xs text-[#93c5fd] font-sans truncate block leading-tight">
+                      <span className="text-xs text-status-info truncate block leading-tight">
                         Trait: {traitName}
                       </span>
                     )}
@@ -292,12 +292,12 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
 
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   {item && (
-                    <span className="text-xs px-1 py-0.5 border border-[#403c33] bg-[#111214] text-[#efe5cf] font-mono">
+                    <span className="text-xs px-1 py-0.5 border border-border bg-background text-foreground font-mono">
                       {levelDisplay}
                     </span>
                   )}
                   {item?.set_name && (
-                    <span className="text-xs px-1 py-0.5 border border-[#e6c15a]/40 bg-[#e6c15a]/10 text-[#e6c15a] font-mono">
+                    <span className="text-xs px-1 py-0.5 border border-primary/40 bg-secondary text-primary font-mono">
                       Set
                     </span>
                   )}
@@ -310,18 +310,18 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
         {/* Center Column: SVG Anatomical Human Silhouette */}
         <div className="equipment-silhouette" aria-hidden="true">
           {/* Anatomical Human Body Silhouette */}
-          <svg className="w-64 h-[420px] text-[#403c33] drop-shadow-lg" viewBox="0 0 200 400" fill="none" stroke="currentColor">
+          <svg className="w-64 h-[420px] text-border" viewBox="0 0 200 400" fill="none" stroke="currentColor">
             {/* Head */}
-            <circle cx="100" cy="45" r="22" strokeWidth="2" fill="#19191b" />
+            <circle cx="100" cy="45" r="22" strokeWidth="2" fill="var(--card)" />
             {/* Neck & Shoulders */}
-            <path d="M 88,67 L 112,67 L 145,90 L 55,90 Z" strokeWidth="2" fill="#19191b" />
+            <path d="M 88,67 L 112,67 L 145,90 L 55,90 Z" strokeWidth="2" fill="var(--card)" />
             {/* Chest & Torso */}
-            <path d="M 55,90 L 145,90 L 135,210 L 65,210 Z" strokeWidth="2" fill="#19191b" />
+            <path d="M 55,90 L 145,90 L 135,210 L 65,210 Z" strokeWidth="2" fill="var(--card)" />
             {/* Arms */}
-            <path d="M 55,90 L 35,200 L 48,205 L 65,115 Z" strokeWidth="2" fill="#19191b" />
-            <path d="M 145,90 L 165,200 L 152,205 L 135,115 Z" strokeWidth="2" fill="#19191b" />
+            <path d="M 55,90 L 35,200 L 48,205 L 65,115 Z" strokeWidth="2" fill="var(--card)" />
+            <path d="M 145,90 L 165,200 L 152,205 L 135,115 Z" strokeWidth="2" fill="var(--card)" />
             {/* Legs */}
-            <path d="M 65,210 L 135,210 L 125,370 L 105,370 L 100,240 L 95,240 L 75,370 L 55,370 Z" strokeWidth="2" fill="#19191b" />
+            <path d="M 65,210 L 135,210 L 125,370 L 105,370 L 100,240 L 95,240 L 75,370 L 55,370 Z" strokeWidth="2" fill="var(--card)" />
           </svg>
 
           {/* SVG Dynamic Glowing Pointer Connector Lines */}
@@ -337,7 +337,7 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
                   y1={slot.anchorY}
                   x2={slot.lineTarget.x}
                   y2={slot.lineTarget.y}
-                  stroke={isHovered ? "#e6c15a" : hasItem ? "#e6c15a" : "#4a4d5a"}
+                  stroke={isHovered ? "var(--primary)" : hasItem ? "var(--primary)" : "var(--input)"}
                   strokeOpacity={isHovered ? 1 : hasItem ? 0.45 : 0.2}
                   strokeWidth={isHovered ? 2.5 : 1.5}
                   strokeDasharray={isHovered ? "none" : "3,3"}
@@ -357,7 +357,7 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
                   y1={slot.anchorY}
                   x2={slot.lineTarget.x}
                   y2={slot.lineTarget.y}
-                  stroke={isHovered ? "#e6c15a" : hasItem ? "#e6c15a" : "#4a4d5a"}
+                  stroke={isHovered ? "var(--primary)" : hasItem ? "var(--primary)" : "var(--input)"}
                   strokeOpacity={isHovered ? 1 : hasItem ? 0.45 : 0.2}
                   strokeWidth={isHovered ? 2.5 : 1.5}
                   strokeDasharray={isHovered ? "none" : "3,3"}
@@ -389,18 +389,18 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
                 onFocus={() => setHoveredSlot(slot.slotId)}
                 onBlur={() => setHoveredSlot(null)}
                 onClick={() => inspectSlot(slot.slotId)}
-                className={`equipment-slot p-2 bg-[#19191b] border transition-colors cursor-pointer flex items-center justify-between gap-2 rounded-none ${
+                className={`equipment-slot p-2 bg-card border transition-colors cursor-pointer flex items-center justify-between gap-2  ${
                   isHovered
-                    ? "border-[#e6c15a] bg-[#e6c15a]/15 shadow-md"
+                    ? "border-primary bg-secondary "
                     : isWeaponBarActive
-                    ? `${quality.border} bg-[#e6c15a]/5 border-l-4`
+                    ? `${quality.border} bg-secondary border-l-4`
                     : item
-                    ? `${quality.border} hover:border-[#e6c15a]/60`
-                    : "border-[#403c33] opacity-60"
+                    ? `${quality.border} hover:border-primary/60`
+                    : "border-border opacity-60"
                 }`}
               >
                 <div className="flex items-center gap-2 overflow-hidden min-w-0">
-                  <div className={`size-8 shrink-0 border ${item ? quality.border : "border-[#403c33]"} bg-[#111214] flex items-center justify-center p-0.5`}>
+                  <div className={`size-8 shrink-0 border ${item ? quality.border : "border-border"} bg-background flex items-center justify-center p-0.5`}>
                     <SlotItemIcon
                       icon={item?.item_icon}
                       itemName={item?.item_name}
@@ -409,18 +409,18 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
                   </div>
                   <div className="truncate min-w-0">
                     <div className="flex items-center gap-1.5 leading-none">
-                      <span className="text-xs uppercase font-cinzel text-[#afa797]">{slot.name}</span>
+                      <span className="text-xs text-muted-foreground">{slot.name}</span>
                       {item && (
-                        <span className={`text-xs font-bold uppercase ${quality.text}`}>
+                        <span className={`text-xs font-bold ${quality.text}`}>
                           [{quality.label}]
                         </span>
                       )}
                     </div>
-                    <span className={`text-xs font-semibold truncate block ${item ? quality.text : "text-[#afa797]"}`}>
+                    <span className={`text-xs font-semibold truncate block ${item ? quality.text : "text-muted-foreground"}`}>
                       {item ? cleanEsoText(item.item_name) : "Empty Slot"}
                     </span>
                     {item && traitName && (
-                      <span className="text-xs text-[#93c5fd] font-sans truncate block leading-tight">
+                      <span className="text-xs text-status-info truncate block leading-tight">
                         Trait: {traitName}
                       </span>
                     )}
@@ -429,12 +429,12 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
 
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   {item && (
-                    <span className="text-xs px-1 py-0.5 border border-[#403c33] bg-[#111214] text-[#efe5cf] font-mono">
+                    <span className="text-xs px-1 py-0.5 border border-border bg-background text-foreground font-mono">
                       {levelDisplay}
                     </span>
                   )}
                   {item?.set_name && (
-                    <span className="text-xs px-1 py-0.5 border border-[#e6c15a]/40 bg-[#e6c15a]/10 text-[#e6c15a] font-mono">
+                    <span className="text-xs px-1 py-0.5 border border-primary/40 bg-secondary text-primary font-mono">
                       Set
                     </span>
                   )}
@@ -446,61 +446,61 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
       </div>
 
       {/* Reserved Fixed-Height Equipment Details Inspector Panel */}
-      <div id={inspectorId} ref={inspectorRef} aria-live="polite" className="equipment-inspector mt-4 w-full min-h-[140px] p-4 bg-[#202022] border border-[#e6c15a]/40 text-sm flex flex-col justify-between">
+      <div id={inspectorId} ref={inspectorRef} aria-live="polite" className="equipment-inspector mt-4 w-full min-h-[140px] p-4 bg-secondary border border-primary/40 text-sm flex flex-col justify-between">
         {activeHoveredItem ? (
           <div className="space-y-2 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between border-b border-[#403c33] pb-1.5">
+            <div className="flex items-center justify-between border-b border-border pb-1.5">
               <div className="flex items-center gap-2">
-                <div className="size-6 border border-[#e6c15a]/40 bg-[#111214] p-0.5 flex items-center justify-center">
+                <div className="size-6 border border-primary/40 bg-background p-0.5 flex items-center justify-center">
                   <SlotItemIcon
                     icon={activeHoveredItem.item_icon}
                     itemName={activeHoveredItem.item_name}
                     iconType={activeHoveredSlotDef?.iconType || "armor"}
                   />
                 </div>
-                <span className="font-cinzel font-bold text-sm text-[#efe5cf]">{cleanEsoText(activeHoveredItem.item_name)}</span>
+                <span className="font-bold text-sm text-foreground">{cleanEsoText(activeHoveredItem.item_name)}</span>
               </div>
-              <span className={`text-xs font-bold uppercase px-1.5 py-0.5 border ${getQualityTheme(activeHoveredItem.quality, activeHoveredItem).border} ${getQualityTheme(activeHoveredItem.quality, activeHoveredItem).text}`}>
+              <span className={`text-xs font-bold px-1.5 py-0.5 border ${getQualityTheme(activeHoveredItem.quality, activeHoveredItem).border} ${getQualityTheme(activeHoveredItem.quality, activeHoveredItem).text}`}>
                 {getQualityTheme(activeHoveredItem.quality, activeHoveredItem).label}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               {activeHoveredItem.armor_rating > 0 && (
-                <div className="text-[#afa797]">
-                  <span className="text-[#efe5cf] font-semibold">Armor Rating:</span> {activeHoveredItem.armor_rating.toLocaleString()}
+                <div className="text-muted-foreground">
+                  <span className="text-foreground font-semibold">Armor Rating:</span> {activeHoveredItem.armor_rating.toLocaleString()}
                 </div>
               )}
               {activeHoveredItem.weapon_power > 0 && (
-                <div className="text-[#afa797]">
-                  <span className="text-[#efe5cf] font-semibold">Weapon Power:</span> {activeHoveredItem.weapon_power.toLocaleString()}
+                <div className="text-muted-foreground">
+                  <span className="text-foreground font-semibold">Weapon Power:</span> {activeHoveredItem.weapon_power.toLocaleString()}
                 </div>
               )}
               {activeHoveredItem.set_name && (
-                <div className="text-[#e6c15a] font-cinzel font-semibold col-span-2">
+                <div className="text-primary font-semibold col-span-2">
                   Set: {cleanEsoText(activeHoveredItem.set_name)}
                 </div>
               )}
               {getTraitDisplayName(activeHoveredItem) && (
-                <div className="text-[#efe5cf] col-span-2 sm:col-span-1 bg-[#111214]/60 p-2 border border-[#403c33]">
-                  <span className="font-semibold text-[#60a5fa] block text-xs uppercase mb-0.5 flex items-center justify-between">
+                <div className="text-foreground col-span-2 sm:col-span-1 bg-background/60 p-2 border border-border">
+                  <span className="font-semibold text-status-info block text-xs mb-0.5 flex items-center justify-between">
                     <span>Item Trait: {getTraitDisplayName(activeHoveredItem)}</span>
-                    <Sparkles className="size-3 text-[#60a5fa]" />
+                    <Sparkles className="size-3 text-status-info" />
                   </span>
                   {getTraitDescription(activeHoveredItem) ? (
-                    <div className="text-xs text-[#93c5fd] leading-snug">{renderEsoFormattedText(getTraitDescription(activeHoveredItem))}</div>
+                    <div className="text-xs text-status-info leading-snug">{renderEsoFormattedText(getTraitDescription(activeHoveredItem))}</div>
                   ) : (
-                    <p className="text-xs text-[#afa797] italic">Active {getTraitDisplayName(activeHoveredItem)} trait bonus applied.</p>
+                    <p className="text-xs text-muted-foreground italic">Active {getTraitDisplayName(activeHoveredItem)} trait bonus applied.</p>
                   )}
                 </div>
               )}
               {activeHoveredItem.enchantment_description && (
-                <div className="text-[#efe5cf] col-span-2 sm:col-span-1 bg-[#111214]/60 p-2 border border-[#403c33]">
-                  <span className="font-semibold text-[#e6c15a] block text-xs uppercase mb-0.5 flex items-center justify-between">
+                <div className="text-foreground col-span-2 sm:col-span-1 bg-background/60 p-2 border border-border">
+                  <span className="font-semibold text-primary block text-xs mb-0.5 flex items-center justify-between">
                     <span>Enchantment Glyph</span>
-                    <Zap className="size-3 text-[#e6c15a]" />
+                    <Zap className="size-3 text-primary" />
                   </span>
-                  <div className="text-xs text-[#efe5cf] leading-snug">
+                  <div className="text-xs text-foreground leading-snug">
                     {renderEsoFormattedText(activeHoveredItem.enchantment_description)}
                   </div>
                 </div>
@@ -508,11 +508,11 @@ export function AnatomicalEquipmentDiagram({ gearBySlot = {}, activeBar = "front
             </div>
           </div>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-center p-4 text-[#afa797] space-y-1">
-            <Info className="size-5 text-[#e6c15a]/70 mb-1" />
-            <span className="font-cinzel text-xs font-semibold text-[#efe5cf] uppercase tracking-wider">Item Inspector</span>
-            <p className="text-xs text-[#afa797] max-w-md">
-              Hover, focus, or select an equipment slot to view its stats, enchantment, and trait.
+          <div className="h-full flex flex-col items-center justify-center text-center p-4 text-muted-foreground space-y-1">
+            <Info className="size-5 text-primary/70 mb-1" />
+            <span className="text-xs font-semibold text-foreground">Item Inspector</span>
+            <p className="text-xs text-muted-foreground max-w-md">
+              Select a slot to see its details.
             </p>
           </div>
         )}

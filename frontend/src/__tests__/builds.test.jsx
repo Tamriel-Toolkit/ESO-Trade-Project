@@ -39,10 +39,10 @@ describe('build presentation and workflow parity', () => {
     render(<MemoryRouter><BuildExplorer /></MemoryRouter>);
     await screen.findByText('No matching builds');
     expect(mocks.fetchBuilds).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search builds, sets, or authors' }), { target: { value: '  Arcanist  ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search builds, sets or authors' }), { target: { value: '  Arcanist  ' } });
     expect(mocks.fetchBuilds).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }));
-    await waitFor(() => expect(mocks.fetchBuilds).toHaveBeenLastCalledWith({ class: undefined, role: undefined, search: 'Arcanist' }));
+    await waitFor(() => expect(mocks.fetchBuilds).toHaveBeenLastCalledWith({ class: undefined, role: undefined, search: 'Arcanist', limit: 24, offset: 0 }));
     expect(screen.getByRole('link', { name: 'Sign in to create a build' })).toHaveAttribute('href', '/login');
   });
 
@@ -50,12 +50,12 @@ describe('build presentation and workflow parity', () => {
     const onClose = vi.fn(), onBuildCreated = vi.fn();
     render(<MemoryRouter><BuildCreatorModal onClose={onClose} onBuildCreated={onBuildCreated} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Save build' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Please provide a build title.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a title.');
     expect(mocks.createCustomBuild).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Build title (required)' }), { target: { value: '  My equipment plan  ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '  My equipment plan  ' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Build class' }), { target: { value: 'Necromancer' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Build role' }), { target: { value: 'Magicka DPS' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notes and rotation' }), { target: { value: '  Rotation notes  ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: '  Rotation notes  ' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Head trait' }), { target: { value: 'Infused' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Head enchantment' }), { target: { value: 'Max Magicka' } });
     expect(screen.getAllByRole('button', { name: /^Change set for / })).toHaveLength(13);
@@ -107,7 +107,7 @@ describe('build presentation and workflow parity', () => {
     await screen.findByRole('button', { name: 'Search market' });
     expect(mocks.fetchBuildGearDiff).toHaveBeenLastCalledWith(1, 1);
     expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith(1, { server: 'NA', characterId: 1 });
-    expect(screen.getByText('No active market listings currently recorded')).toBeVisible();
+    expect(screen.getByText('No listings found')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'EU', exact: true }));
     await waitFor(() => expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith(1, { server: 'EU', characterId: 1 }));
     fireEvent.click(await screen.findByRole('button', { name: 'Search market' }));

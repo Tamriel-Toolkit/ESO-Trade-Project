@@ -3,11 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useAuth } from "@/context/AuthContext";
 import { fetchCharacters, fetchCharacterTraits, fetchTraitMarketMatches } from "@/api/api";
-import { 
-    Shield, Sparkles, Sword, Search, Check, Clock,
-    ShoppingCart, RefreshCw, User, ChevronRight,
-    Zap, Hammer, Scissors, Trees, Gem
-} from "lucide-react";
+import { Shield, Sparkles, Sword, Search, Check, Clock, User, Zap, Hammer, Scissors, Trees, Gem } from "lucide-react";
 import { EsoSelect } from "@/components/ui/eso-select";
 import { EsoTooltip } from "@/components/ui/tooltip";
 import { researchMarketplaceUrl } from '@/lib/marketplaceFilters';
@@ -51,12 +47,12 @@ const getDisciplineGroups = (disciplineName, lines) => {
         return [
             {
                 title: "Weapons",
-                icon: <Sword className="size-4 text-[#e6c15a]" />,
+                icon: <Sword className="size-4 text-primary" />,
                 lines: weapons
             },
             {
                 title: "Heavy Armor",
-                icon: <Shield className="size-4 text-[#e6c15a]" />,
+                icon: <Shield className="size-4 text-primary" />,
                 lines: heavyArmor
             }
         ];
@@ -70,12 +66,12 @@ const getDisciplineGroups = (disciplineName, lines) => {
         return [
             {
                 title: "Light Armor",
-                icon: <Sparkles className="size-4 text-[#e6c15a]" />,
+                icon: <Sparkles className="size-4 text-primary" />,
                 lines: light
             },
             {
                 title: "Medium Armor",
-                icon: <Shield className="size-4 text-[#e6c15a]" />,
+                icon: <Shield className="size-4 text-primary" />,
                 lines: medium
             }
         ];
@@ -88,12 +84,12 @@ const getDisciplineGroups = (disciplineName, lines) => {
         return [
             {
                 title: "Bows & Staves",
-                icon: <Zap className="size-4 text-[#e6c15a]" />,
+                icon: <Zap className="size-4 text-primary" />,
                 lines: bowStaff
             },
             {
                 title: "Shields",
-                icon: <Shield className="size-4 text-[#e6c15a]" />,
+                icon: <Shield className="size-4 text-primary" />,
                 lines: shields
             }
         ];
@@ -220,7 +216,7 @@ export function TraitTracker() {
         return characters.map((c) => ({
             value: String(c.id),
             label: `${c.name} (Lvl ${c.level} ${c.class})`,
-            icon: <User className="size-4 text-[#e6c15a]" />
+            icon: <User className="size-4 text-primary" />
         }));
     }, [characters]);
 
@@ -248,24 +244,15 @@ export function TraitTracker() {
     }, [marketMatches, searchFodderQuery]);
 
     return (
-        <div className="exchange-page trait-page min-h-screen bg-[#111214] text-[#efe5cf] flex flex-col font-sans">
+        <div className="exchange-page trait-page min-h-screen bg-background text-foreground flex flex-col">
             <Navbar />
 
             {/* Header Banner */}
             <header className="exchange-container">
                 <div className="exchange-page-heading character-heading">
-                    <div>
-                        <p className="exchange-eyebrow mb-2">Crafting journal</p>
-                        <h1 className="font-cinzel text-2xl md:text-3xl font-extrabold tracking-wide text-[#efe5cf] flex items-center gap-2 uppercase">
-                            <Hammer className="size-7 text-[#e6c15a]" />
-                            <span>Trait research</span>
-                        </h1>
-                        <p className="text-[#afa797] text-xs md:text-sm mt-1">
-                            Your research progress and items to learn from.
-                        </p>
-                    </div>
+                    <h1>Trait research</h1>
 
-                    {/* Character & Megaserver Selectors */}
+                    {/* Character and server */}
                     <div className="trait-header-controls">
                         {characters.length > 0 ? (
                             <div className="trait-character-select">
@@ -281,20 +268,20 @@ export function TraitTracker() {
                         ) : (
                             <Link
                                 to="/characters"
-                                className="px-4 py-2 bg-[#e6c15a] text-black font-cinzel font-bold text-xs uppercase tracking-wider"
+                                className="px-4 py-2 bg-primary text-black font-bold text-xs"
                             >
                                 + Add character
                             </Link>
                         )}
 
-                        {/* Megaserver Selector */}
-                        <div className="trait-server-select flex rounded-none border border-[#403c33] bg-[#0e0e13] p-0.5" role="group" aria-label="Megaserver">
+                        
+                        <div className="trait-server-select flex border border-border bg-recess p-0.5" role="group" aria-label="Server">
                             <button
                                 onClick={() => setServer("NA")}
                                 aria-pressed={server === "NA"}
-                                className={`px-3 py-1.5 text-xs font-cinzel font-bold tracking-wider transition-all cursor-pointer ${
+                                className={`px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                                     server === "NA"
-                                        ? "bg-[#e6c15a] text-black shadow"
+                                        ? "bg-primary text-black "
                                         : "text-muted-foreground hover:text-white"
                                 }`}
                             >
@@ -303,9 +290,9 @@ export function TraitTracker() {
                             <button
                                 onClick={() => setServer("EU")}
                                 aria-pressed={server === "EU"}
-                                className={`px-3 py-1.5 text-xs font-cinzel font-bold tracking-wider transition-all cursor-pointer ${
+                                className={`px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                                     server === "EU"
-                                        ? "bg-[#e6c15a] text-black shadow"
+                                        ? "bg-primary text-black "
                                         : "text-muted-foreground hover:text-white"
                                 }`}
                             >
@@ -319,89 +306,15 @@ export function TraitTracker() {
             {/* Main Content Area */}
             <main className="exchange-container trait-content w-full flex-1 space-y-6 pb-8">
 
-                {/* Research Stats Dashboard */}
                 {traitData && (
-                    <div className="trait-statistics grid grid-cols-2 lg:grid-cols-5 gap-3">
-                        {/* Overall Progress Card */}
-                        <div className="col-span-2 lg:col-span-2 p-4 bg-[#19191b] border border-[#403c33] flex flex-col justify-between relative overflow-hidden">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-cinzel font-bold text-[#e6c15a] uppercase tracking-wider">
-                                    Research progress
-                                </span>
-                                <span className="text-sm font-bold font-mono text-[#e6c15a]">
-                                    {traitData.completion_percentage}%
-                                </span>
-                            </div>
-                            <div className="w-full bg-[#1c1c26] h-2.5 rounded-none overflow-hidden mb-2 border border-[#403c33]">
-                                <div 
-                                    className="bg-gradient-to-r from-[#e6c15a] via-[#e6c15a] to-emerald-400 h-full transition-all duration-500"
-                                    style={{ width: `${traitData.completion_percentage}%` }}
-                                />
-                            </div>
-                            <span className="text-xs text-muted-foreground font-cinzel">
-                                <strong className="text-white font-mono">{traitData.total_researched}</strong> of {traitData.total_traits} traits researched
-                            </span>
-                        </div>
-
-                        {/* Researched Known Card */}
-                        <div className="p-4 bg-[#19191b] border border-emerald-500/30 flex items-center gap-3">
-                            <div className="size-9 bg-emerald-950/40 border border-emerald-500/40 flex items-center justify-center shrink-0">
-                                <Check className="size-5 text-emerald-400" />
-                            </div>
-                            <div>
-                                <span className="text-xs font-cinzel uppercase text-emerald-400 block font-bold">
-                                    Researched
-                                </span>
-                                <span className="font-mono text-xl font-bold text-white">
-                                    {traitData.total_researched}
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Researching In-Progress Card */}
-                        <div className="p-4 bg-[#19191b] border border-amber-500/30 flex items-center gap-3">
-                            <div className="size-9 bg-amber-950/40 border border-amber-500/40 flex items-center justify-center shrink-0">
-                                <Clock className="size-5 text-amber-400" />
-                            </div>
-                            <div>
-                                <span className="text-xs font-cinzel uppercase text-amber-400 block font-bold">
-                                    In Progress
-                                </span>
-                                <span className="font-mono text-xl font-bold text-white">
-                                    {traitData.total_researching}
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Missing Traits / Market Fodder Card */}
-                        <div className="p-4 bg-[#19191b] border border-[#e6c15a]/40 flex items-center gap-3">
-                            <div className="size-9 bg-[#e6c15a]/15 border border-[#e6c15a]/40 flex items-center justify-center shrink-0">
-                                <ShoppingCart className="size-5 text-[#e6c15a]" />
-                            </div>
-                            <div>
-                                <span className="text-xs font-cinzel uppercase text-[#e6c15a] block font-bold">
-                                    Market matches
-                                </span>
-                                <span className="font-mono text-xl font-bold text-[#e6c15a]">
-                                    {marketMatches ? marketMatches.available_matches_count : "..."}
-                                </span>
-                            </div>
-                        </div>
+                    <div className="trait-progress">
+                        <p>{traitData.total_researched} of {traitData.total_traits} traits researched ({traitData.completion_percentage}%){traitData.total_researching > 0 && `, ${traitData.total_researching} in progress`}</p>
+                        <div className="trait-progress-bar" aria-hidden="true"><div style={{ width: `${traitData.completion_percentage}%` }} /></div>
                     </div>
                 )}
 
-                {/* Addon In-Game Sync Banner */}
-                <div className="character-sync-note text-sm flex items-center justify-between gap-3 text-[#e6c15a]">
-                    <div className="flex items-center gap-2.5">
-                        <Sparkles className="size-4 text-[#e6c15a] shrink-0" />
-                        <span className="text-muted-foreground">
-                            Research is read from the <code className="text-[#e6c15a]">ESOTrade</code> addon through your desktop watcher.
-                        </span>
-                    </div>
-                </div>
-
                 {/* Discipline & Fodder Navigation Tabs */}
-                <div className="trait-tabs flex items-center justify-between border-b border-[#403c33] overflow-x-auto gap-2" aria-label="Research disciplines">
+                <div className="trait-tabs flex items-center justify-between border-b border-border overflow-x-auto gap-2" aria-label="Crafting skills">
                     <div className="flex items-center gap-1 py-2">
                         {Object.keys(DISCIPLINE_CONFIG).map((key) => {
                             const config = DISCIPLINE_CONFIG[key];
@@ -411,13 +324,12 @@ export function TraitTracker() {
                                     key={key}
                                     onClick={() => setActiveTab(key)}
                                     aria-pressed={isActive}
-                                    className={`px-3.5 py-2 rounded-none text-xs font-cinzel font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+                                    className={`px-3.5 py-2 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
                                         isActive
-                                            ? "bg-[#e6c15a] text-black shadow-md font-extrabold"
-                                            : "text-muted-foreground hover:text-[#efe5cf] hover:bg-white/5 border border-transparent"
+                                            ? "bg-primary text-black font-semibold"
+                                            : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
                                     }`}
                                 >
-                                    {config.icon}
                                     <span>{config.name}</span>
                                 </button>
                             );
@@ -427,79 +339,46 @@ export function TraitTracker() {
                         <button
                             onClick={() => setActiveTab("MarketFodder")}
                             aria-pressed={activeTab === "MarketFodder"}
-                            className={`px-3.5 py-2 rounded-none text-xs font-cinzel font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
+                            className={`px-3.5 py-2 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
                                 activeTab === "MarketFodder"
-                                    ? "bg-emerald-500 text-black border-emerald-400 shadow-md font-extrabold"
-                                    : "text-emerald-400 border-emerald-500/30 hover:bg-emerald-950/20"
+                                    ? "bg-primary text-black border-primary"
+                                    : "text-muted-foreground border-transparent hover:text-foreground"
                             }`}
                         >
-                            <ShoppingCart className="size-3.5" />
-                            <span>Research items ({marketMatches ? marketMatches.available_matches_count : 0})</span>
+                            <span>For sale{marketMatches && ` (${marketMatches.available_matches_count})`}</span>
                         </button>
                     </div>
                 </div>
 
                 {/* Matrix Content */}
                 {loading ? (
-                    <div className="py-20 text-center space-y-3">
-                        <RefreshCw className="size-8 animate-spin mx-auto text-[#e6c15a]" />
-                        <p className="text-xs font-cinzel text-muted-foreground uppercase tracking-wider">
-                            Loading research...
-                        </p>
-                    </div>
+                    <p className="page-message">Loading research…</p>
                 ) : characters.length === 0 ? (
-                    <div className="py-16 text-center bg-[#19191b] border border-[#403c33] p-8 max-w-xl mx-auto space-y-4 shadow-xl">
-                        <Hammer className="size-12 text-[#e6c15a] mx-auto opacity-80" />
-                        <h3 className="font-cinzel font-bold text-lg text-[#efe5cf]">
-                            Add a character to get started
-                        </h3>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                            Add your character or sync with the <code className="text-[#e6c15a]">ESOTrade</code> addon to see researched traits and matching guild trader items.
-                        </p>
-                        <div className="pt-2">
-                            <Link
-                                to="/characters"
-                                className="inline-block px-5 py-2.5 bg-[#e6c15a] hover:bg-[#e6c15a] text-black font-cinzel font-bold text-xs uppercase tracking-wider transition-colors shadow-md"
-                            >
-                                Open characters
-                            </Link>
-                        </div>
+                    <div className="page-message">
+                        <h2>No characters yet</h2>
+                        <p>Add a character, or run the ESOTrade addon in game.</p>
+                        <Link to="/characters" className="exchange-primary">Open characters</Link>
                     </div>
                 ) : activeTab === "MarketFodder" ? (
                     /* Market Fodder Shopping List View */
                     <div className="space-y-4">
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#19191b] p-4 border border-[#403c33]">
-                            <div>
-                                <h3 className="text-base font-cinzel font-bold text-[#efe5cf]">
-                                    Items for your research
-                                </h3>
-                                <p className="text-xs text-muted-foreground mt-0.5">
-                                    Cheapest available market listings across Tamriel for this character's unresearched traits.
-                                </p>
-                            </div>
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card p-4 border border-border">
+                            <h2 className="text-base font-semibold">Items with traits you still need</h2>
                             <div className="relative w-full sm:w-72">
                                 <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                 <input
                                     type="text"
                                     value={searchFodderQuery}
                                     onChange={(e) => setSearchFodderQuery(e.target.value)}
-                                    placeholder="Filter by piece, trait, zone..."
-                                    aria-label="Filter research items by piece, trait, or zone"
-                                    className="w-full pl-9 pr-3 py-1.5 bg-[#0e0e13] border border-[#403c33] text-xs text-[#efe5cf] placeholder:text-muted-foreground font-cinzel focus:outline-none focus:border-[#e6c15a]"
+                                    placeholder="Item, trait or zone"
+                                    aria-label="Filter by item, trait or zone"
+                                    className="w-full pl-9 pr-3 py-1.5 bg-recess border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
                                 />
                             </div>
                         </div>
 
                         {filteredFodderMatches.length === 0 ? (
-                            <div className="p-12 text-center bg-[#19191b] border border-[#403c33] space-y-2">
-                                <Check className="size-8 text-emerald-400 mx-auto" />
-                                <h4 className="font-cinzel font-bold text-sm text-[#efe5cf]">
-                                    No matching research items
-                                </h4>
-                                <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                                    There may be no recorded listings for your missing traits. If a search is active, try a different item, trait, or location.
-                                </p>
-                            </div>
+                            <p className="page-message">{searchFodderQuery ? "No matches." : "Nothing for sale right now has a trait you still need."}</p>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {filteredFodderMatches.map((m) => {
@@ -507,38 +386,38 @@ export function TraitTracker() {
                                     return (
                                         <div 
                                             key={`${m.equipment_type}_${m.trait_id}`}
-                                            className="p-4 bg-[#19191b] border border-[#403c33] hover:border-[#e6c15a]/50 transition-all flex flex-col justify-between space-y-3"
+                                            className="p-4 bg-card border border-border hover:border-primary/50 transition-all flex flex-col justify-between space-y-3"
                                         >
                                             <div>
                                                 <div className="flex items-start justify-between gap-2 mb-2">
-                                                    <span className="px-2 py-0.5 bg-[#111214] border border-[#403c33] text-xs font-cinzel font-bold text-[#e6c15a] uppercase tracking-wider">
+                                                    <span className="px-2 py-0.5 bg-background border border-border text-xs font-bold text-primary">
                                                         {m.crafting_type}
                                                     </span>
-                                                    <span className="px-2 py-0.5 bg-amber-950/30 border border-amber-500/30 text-xs font-cinzel font-bold text-amber-300 uppercase">
+                                                    <span className="px-2 py-0.5 bg-amber-950/30 border border-amber-500/30 text-xs font-bold text-amber-300">
                                                         {m.trait_name}
                                                     </span>
                                                 </div>
-                                                <h4 className="font-cinzel font-bold text-sm text-[#efe5cf]">
+                                                <h4 className="font-bold text-sm text-foreground">
                                                     {listing.item_name || `${m.equipment_type} of ${m.trait_name}`}
                                                 </h4>
                                                 <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                                                    <p>Guild: <span className="text-[#e6c15a]">{listing.guild_name || "Unknown Guild"}</span></p>
-                                                    <p>Location: <span className="text-gray-300">{listing.location || "Tamriel Kiosk"}</span></p>
+                                                    <p>Guild: <span className="text-primary">{listing.guild_name || "Unknown guild"}</span></p>
+                                                    <p>Location: {listing.location || "Unknown location"}</p>
                                                 </div>
                                             </div>
 
-                                            <div className="pt-3 border-t border-[#403c33] flex items-center justify-between">
+                                            <div className="pt-3 border-t border-border flex items-center justify-between">
                                                 <div>
-                                                    <span className="text-xs text-muted-foreground uppercase font-cinzel block">Cheapest Price</span>
-                                                    <span className="text-base font-bold font-mono text-[#e6c15a]">
+                                                    <span className="text-xs text-muted-foreground block">Lowest price</span>
+                                                    <span className="text-base font-bold font-mono text-primary">
                                                         {listing.price.toLocaleString()}g
                                                     </span>
                                                 </div>
                                                 <button
                                                     onClick={() => navigate(getMarketplaceUrlForTrait(m.crafting_type, m.equipment_type, m.trait_name, server))}
-                                                    className="px-3 py-1.5 bg-[#e6c15a] hover:bg-[#e6c15a] text-black font-cinzel font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer shadow"
+                                                    className="px-3 py-1.5 bg-primary hover:bg-primary text-black font-bold text-xs transition-all flex items-center gap-1 cursor-pointer"
                                                 >
-                                                    Market <ChevronRight className="size-3" />
+                                                    Show listings
                                                 </button>
                                             </div>
                                         </div>
@@ -550,22 +429,22 @@ export function TraitTracker() {
                 ) : (
                     /* 9-Trait Matrix Table */
                     activeDisciplineData && (
-                        <div className="trait-matrix bg-[#19191b] border border-[#403c33] overflow-x-auto" role="region" aria-label={`${activeDisciplineData.crafting_type} research matrix, scroll horizontally to view all traits`} tabIndex={0}>
+                        <div className="trait-matrix bg-card border border-border overflow-x-auto" role="region" aria-label={`${activeDisciplineData.crafting_type} research matrix, scroll horizontally to view all traits`} tabIndex={0}>
                             <table className="w-full text-left border-collapse min-w-[1080px]">
-                                <caption className="sr-only">{activeDisciplineData.crafting_type} traits. Known traits are researched; in-progress traits are being researched; missing traits can be searched in the marketplace.</caption>
+                                <caption className="sr-only">{activeDisciplineData.crafting_type} traits.</caption>
                                 <thead>
-                                    <tr className="border-b border-[#403c33] bg-[#202022]">
-                                        <th className="py-3.5 px-4 text-xs font-cinzel font-bold uppercase tracking-wider text-[#e6c15a] w-48">
+                                    <tr className="border-b border-border bg-secondary">
+                                        <th className="py-3.5 px-4 text-xs font-bold text-primary w-48">
                                             Equipment
                                         </th>
                                         {activeDisciplineData.lines[0]?.traits.map((t) => (
                                             <th 
                                                 key={t.trait_id} 
-                                                className="py-3.5 px-2.5 text-xs font-cinzel font-bold uppercase tracking-wider text-center text-[#efe5cf] border-l border-[#403c33]/50"
+                                                className="py-3.5 px-2.5 text-xs font-bold text-center text-foreground border-l border-border/50"
                                             >
                                                 <EsoTooltip 
                                                     title={t.trait_name} 
-                                                    content={TRAIT_DESCRIPTIONS[t.trait_name] || "Standard Crafting Trait"}
+                                                    content={TRAIT_DESCRIPTIONS[t.trait_name] || "No description"}
                                                     side="top"
                                                 >
                                                     <span tabIndex={0} className="cursor-help inline-block">{t.trait_name}</span>
@@ -574,7 +453,7 @@ export function TraitTracker() {
                                         ))}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-[#403c33]/50">
+                                <tbody className="divide-y divide-border/50">
                                     {getDisciplineGroups(activeDisciplineData.crafting_type, activeDisciplineData.lines).map((group, groupIdx) => {
                                         const groupTotalKnown = group.lines.reduce((acc, l) => acc + l.traits.filter(t => t.research_status === "COMPLETED").length, 0);
                                         const groupTotalTraits = group.lines.length * 9;
@@ -584,18 +463,18 @@ export function TraitTracker() {
                                             <React.Fragment key={group.title || `group_${groupIdx}`}>
                                                 {/* Section Header Divider (only for disciplines with divisions like Blacksmithing, Clothier, Woodworking) */}
                                                 {group.title && (
-                                                    <tr className="bg-[#14141d] border-y border-[#403c33]">
+                                                    <tr className="bg-card border-y border-border">
                                                         <td 
                                                             colSpan={(activeDisciplineData.lines[0]?.traits?.length || 9) + 1}
-                                                            className="py-2.5 px-4 font-cinzel text-xs font-bold uppercase tracking-wider text-[#e6c15a] bg-[#161622]"
+                                                            className="py-2.5 px-4 text-xs font-bold text-primary bg-card"
                                                         >
                                                             <div className="flex items-center justify-between">
                                                                 <div className="flex items-center gap-2">
                                                                     {group.icon}
                                                                     <span>{group.title}</span>
                                                                 </div>
-                                                                <span className="text-xs font-mono text-[#afa797] normal-case font-medium">
-                                                                    {groupTotalKnown}/{groupTotalTraits} Known ({groupPercent}%)
+                                                                <span className="text-xs font-mono text-muted-foreground normal-case font-medium">
+                                                                    {groupTotalKnown}/{groupTotalTraits} known ({groupPercent}%)
                                                                 </span>
                                                             </div>
                                                         </td>
@@ -606,14 +485,14 @@ export function TraitTracker() {
                                                 {group.lines.map((line) => {
                                                     const completedInLine = line.traits.filter(t => t.research_status === "COMPLETED").length;
                                                     return (
-                                                        <tr key={line.equipment_type} className="hover:bg-[#181822]/60 transition-colors">
+                                                        <tr key={line.equipment_type} className="hover:bg-secondary/60 transition-colors">
                                                             {/* Line Header & Progress */}
                                                             <th scope="row" className="trait-equipment-name py-3 px-4 font-normal">
-                                                                <div className="font-bold text-sm text-[#efe5cf]">
+                                                                <div className="font-bold text-sm text-foreground">
                                                                     {line.equipment_type}
                                                                 </div>
                                                                 <div className="text-xs text-muted-foreground font-mono mt-0.5">
-                                                                    {completedInLine}/9 Known ({Math.round((completedInLine / 9) * 100)}%)
+                                                                    {completedInLine}/9 known ({Math.round((completedInLine / 9) * 100)}%)
                                                                 </div>
                                                             </th>
 
@@ -623,7 +502,7 @@ export function TraitTracker() {
                                                                 const cellKey = `${line.equipment_type}_${t.trait_id}`;
                                                                 const marketFodder = matchLookup[cellKey];
 
-                                                                let cellBg = "bg-[#0d0d12]/50";
+                                                                let cellBg = "bg-recess/50";
                                                                 let statusIcon = null;
                                                                 let statusBadge = "text-red-400";
 
@@ -645,20 +524,20 @@ export function TraitTracker() {
                                                                     : status === "RESEARCHING"
                                                                         ? `Currently researching at crafting station. ${TRAIT_DESCRIPTIONS[t.trait_name] || ""}`
                                                                         : marketFodder
-                                                                            ? `Missing trait. Cheapest kiosk deal: ${marketFodder.cheapest_listing.price.toLocaleString()}g @ ${marketFodder.cheapest_listing.location}. Click to buy.`
-                                                                            : `Missing trait. Click to search Marketplace. ${TRAIT_DESCRIPTIONS[t.trait_name] || ""}`;
+                                                                            ? `Missing trait. Lowest price: ${marketFodder.cheapest_listing.price.toLocaleString()}g @ ${marketFodder.cheapest_listing.location}. Click to buy.`
+                                                                            : `Find a research item. ${TRAIT_DESCRIPTIONS[t.trait_name] || ""}`;
 
                                                                 const marketUrl = getMarketplaceUrlForTrait(activeDisciplineData.crafting_type, line.equipment_type, t.trait_name, server);
 
                                                                 return (
                                                                     <td 
                                                                         key={t.trait_id} 
-                                                                        className={`py-2 px-1 text-center border-l border-[#403c33]/40 select-none ${cellBg}`}
+                                                                        className={`py-2 px-1 text-center border-l border-border/40 select-none ${cellBg}`}
                                                                     >
                                                                         <EsoTooltip title={cellTooltipTitle} content={cellTooltipDesc} side="top">
                                                                             <div tabIndex={status === "UNKNOWN" ? undefined : 0} aria-label={`${cellTooltipTitle}: ${status === "COMPLETED" ? "Known" : status === "RESEARCHING" ? "In progress" : "Missing"}`} className="flex flex-col items-center justify-center min-h-[76px]">
                                                                                 {statusIcon}
-                                                                                <span className={`text-xs font-cinzel font-bold mt-1 uppercase ${statusBadge}`}>
+                                                                                <span className={`text-xs font-bold mt-1 ${statusBadge}`}>
                                                                                     {status === "COMPLETED" ? "Known" : status === "RESEARCHING" ? "In Progress" : "Missing"}
                                                                                 </span>
 
@@ -668,7 +547,7 @@ export function TraitTracker() {
                                                                                         <button 
                                                                                             onClick={() => navigate(marketUrl)}
                                                                                             aria-label={`Search ${line.equipment_type} with ${t.trait_name}, from ${marketFodder.cheapest_listing.price.toLocaleString()} gold`}
-                                                                                            className="mt-1 px-1.5 py-0.5 rounded-none bg-[#e6c15a]/20 border border-[#e6c15a]/40 text-[#e6c15a] text-xs font-mono font-bold hover:bg-[#e6c15a] hover:text-black transition-colors cursor-pointer flex items-center gap-0.5"
+                                                                                            className="mt-1 px-1.5 py-0.5 bg-secondary border border-primary/40 text-primary text-xs font-mono font-bold hover:bg-primary hover:text-black transition-colors cursor-pointer flex items-center gap-0.5"
                                                                                         >
                                                                                             <span>{marketFodder.cheapest_listing.price.toLocaleString()}g</span>
                                                                                         </button>
@@ -676,7 +555,7 @@ export function TraitTracker() {
                                                                                         <button 
                                                                                             onClick={() => navigate(marketUrl)}
                                                                                             aria-label={`Search ${line.equipment_type} with ${t.trait_name} in marketplace`}
-                                                                                            className="mt-1 px-1.5 py-0.5 rounded-none bg-[#202022] border border-[#403c33] hover:border-[#e6c15a] text-[#afa797] hover:text-[#e6c15a] text-xs font-cinzel font-bold transition-all cursor-pointer flex items-center gap-0.5 shadow-sm"
+                                                                                            className="mt-1 px-1.5 py-0.5 bg-secondary border border-border hover:border-primary text-muted-foreground hover:text-primary text-xs font-bold transition-all cursor-pointer flex items-center gap-0.5"
                                                                                         >
                                                                                             <Search className="size-2.5" />
                                                                                             <span>Market</span>

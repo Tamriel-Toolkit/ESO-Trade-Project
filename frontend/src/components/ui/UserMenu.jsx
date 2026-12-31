@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { User, LogIn, UserPlus, LogOut, Shield, Bookmark, ChevronRight } from 'lucide-react';
+import { User, LogIn, UserPlus, LogOut, Shield, Package, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { EsoTooltip } from "@/components/ui/tooltip";
 
@@ -40,11 +40,7 @@ export default function UserMenu() {
           aria-label="Account menu"
           aria-expanded={isOpen}
           aria-controls="account-popover"
-          className={`size-10 flex items-center justify-center rounded-none border-2 transition-colors cursor-pointer ${
-            isOpen
-              ? 'bg-primary/20 border-primary text-primary'
-              : 'bg-secondary border-primary/40 text-muted-foreground hover:text-primary hover:border-primary hover:bg-secondary'
-          }`}
+          className="nav-icon-button"
         >
           {user ? (
             <span>{user.username.charAt(0).toUpperCase()}</span>
@@ -56,18 +52,18 @@ export default function UserMenu() {
 
       {/* Popover Dropdown Menu */}
       {isOpen && (
-        <div id="account-popover" className="exchange-account-popover absolute right-0 mt-2 bg-card border border-input shadow-2xl z-50">
+        <div id="account-popover" className="exchange-account-popover absolute right-0 mt-2 bg-card border border-input z-50">
           {user ? (
             /* Authenticated User Menu */
             <div>
               {/* User Header */}
               <div className="px-4 py-3 border-b border-border bg-recess">
                 <div className="min-w-0 break-words">
-                  <span className="font-sans text-sm font-bold text-foreground block break-all">
+                  <span className="text-sm font-bold text-foreground block break-all">
                     @{user.username}
                   </span>
                   <span className="text-xs font-mono text-muted-foreground block break-all">
-                    {user.email || 'Merchant Account'}
+                    {user.email}
                   </span>
                 </div>
               </div>
@@ -76,9 +72,10 @@ export default function UserMenu() {
               <div className="p-2 space-y-1">
                 <Link
                   to="/characters"
+                  aria-current={location.pathname === '/characters' ? 'page' : undefined}
                   className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
                 >
-                  <span className="flex items-center gap-2 font-sans">
+                  <span className="flex items-center gap-2">
                     <Shield className="size-3.5 text-primary" />
                     <span>Characters</span>
                   </span>
@@ -86,12 +83,13 @@ export default function UserMenu() {
                 </Link>
 
                 <Link
-                  to="/marketplace"
+                  to="/my-orders"
+                  aria-current={['/my-orders', '/requests/my-orders'].includes(location.pathname) ? 'page' : undefined}
                   className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
                 >
-                  <span className="flex items-center gap-2 font-sans">
-                    <Bookmark className="size-3.5 text-primary" />
-                    <span>Marketplace</span>
+                  <span className="flex items-center gap-2">
+                    <Package className="size-3.5 text-primary" />
+                    <span>My orders</span>
                   </span>
                   <ChevronRight className="size-3 text-muted-foreground" />
                 </Link>
@@ -106,7 +104,7 @@ export default function UserMenu() {
                     menuRef.current?.querySelector('button')?.focus();
                     await logout();
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-950/20 font-sans font-semibold transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-950/20 font-semibold transition-colors cursor-pointer"
                 >
                   <LogOut className="size-3.5 text-red-400" />
                   <span>Sign Out</span>
@@ -120,12 +118,12 @@ export default function UserMenu() {
               <div className="px-4 py-3 border-b border-border bg-recess">
                 <div className="flex items-center gap-2">
                   <User className="size-4 text-primary" />
-                  <span className="font-sans text-xs font-bold text-foreground  ">
+                  <span className="text-xs font-bold text-foreground">
                     Not signed in
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Sign in to access your characters, requests, and saved searches.
+                  Sign in for saved searches, characters and orders.
                 </p>
               </div>
 
@@ -134,7 +132,7 @@ export default function UserMenu() {
                 <Link
                   to="/login"
                   state={{ from: location }}
-                  className="w-full py-2 px-3 bg-primary hover:bg-primary text-recess font-sans font-bold text-xs   flex items-center justify-center gap-2 shadow transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 bg-primary hover:bg-primary text-recess font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <LogIn className="size-3.5" />
                   <span>Sign In</span>
@@ -143,7 +141,7 @@ export default function UserMenu() {
                 <Link
                   to="/login"
                   state={{ from: location, defaultTab: 'register' }}
-                  className="w-full py-2 px-3 bg-secondary hover:bg-secondary border border-border hover:border-primary/40 text-foreground font-sans font-semibold text-xs   flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 bg-secondary hover:bg-secondary border border-border hover:border-primary/40 text-foreground font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <UserPlus className="size-3.5 text-primary" />
                   <span>Create Account</span>

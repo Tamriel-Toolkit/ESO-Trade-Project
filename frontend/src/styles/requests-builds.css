@@ -61,7 +61,7 @@
 .rb-build-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .rb-build-card { padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; transition: border-color .16s; min-width: 0; }
 .rb-build-card:hover { border-color: var(--border-accent); }
-.rb-build-card h3 { font-family: var(--heading); font-size: 21px; font-weight: 400; line-height: 1.4; margin: 15px 0 6px; overflow-wrap: anywhere; }
+.rb-build-card h3 { font-size: 21px; font-weight: 400; line-height: 1.4; margin: 15px 0 6px; overflow-wrap: anywhere; }
 .rb-build-card .rb-build-meta { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rb-build-meta > div { flex-wrap: wrap; }
 .rb-build-description { margin-top: 12px; font-size: 14px; color: var(--muted-foreground); line-height: 1.65; overflow-wrap: anywhere; }
@@ -121,7 +121,7 @@
 .rb-diff-actions > div:last-child > div { flex-wrap: wrap; justify-content: flex-end; }
 .rb-diff-actions button { min-height: 40px; font-size: 13px; }
 .rb-slot-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.rb-slot-heading h3 { font-family: var(--heading); font-size: 20px; font-weight: 400; }
+.rb-slot-heading h3 { font-size: 20px; font-weight: 400; }
 .rb-slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .rb-slot-card { background: var(--recess); border: 1px solid var(--border); padding: 16px; display: grid; gap: 12px; }
 .rb-slot-card > div { min-width: 0; }
@@ -132,7 +132,7 @@
 .rb-slot-card > div:nth-child(2) { flex-wrap: wrap; }
 .rb-set-picker { max-width: 720px; padding: 20px; gap: 16px; }
 .rb-set-picker > div { min-width: 0; }
-.rb-set-picker h3 { font-family: var(--heading); font-size: 22px; font-weight: 400; }
+.rb-set-picker h3 { font-size: 22px; font-weight: 400; }
 .rb-set-categories { display: flex; flex-wrap: wrap; gap: 6px; }
 .rb-set-categories button { min-height: 36px; font-size: 12px; }
 .rb-set-list { overflow: auto; min-height: 0; display: grid; gap: 8px; }
@@ -192,3 +192,4 @@
   .rb-slot-card { padding: 12px; }
   .rb-request-actions button { flex-basis: auto; }
 }
+.rb-order-tabs button[aria-pressed=true] { border-color: var(--primary); color: var(--primary); }

@@ -1,43 +1,53 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './components/theme-provider.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
-import Home from './pages/Home.jsx';
-import Login from './pages/Login.jsx';
-import Marketplace from './pages/Marketplace.jsx';
-import CharacterManager from './pages/CharacterManager.jsx';
-import BuildExplorer from './pages/BuildExplorer.jsx';
-import TraitTracker from './pages/TraitTracker.jsx';
-import RequestBoard from './pages/RequestBoard.jsx';
-import MyOrders from './pages/MyOrders.jsx';
-import NotFound from './pages/NotFound.jsx';
+import Navbar from './components/ui/navbar.jsx';
 import Footer from './components/ui/footer.jsx';
-import './App.css';
+import RecoveryBoundary from './components/RecoveryBoundary.jsx';
+import Home from './pages/Home.jsx';
+import Marketplace from './pages/Marketplace.jsx';
 
-function App() {
-  return (
-    <ThemeProvider defaultTheme="dark">
-      <AuthProvider>
-        <SettingsProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/marketplace" element={<Marketplace />} />
-              <Route path="/requests" element={<RequestBoard />} />
-              <Route path="/my-orders" element={<MyOrders />} />
-              <Route path="/requests/my-orders" element={<MyOrders />} />
-              <Route path="/builds" element={<BuildExplorer />} />
-              <Route path="/traits" element={<TraitTracker />} />
-              <Route path="/characters" element={<CharacterManager />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-            <Footer />
-          </BrowserRouter>
-        </SettingsProvider>
-      </AuthProvider>
-    </ThemeProvider>
-  );
+const Contribute = lazy(() => import('./pages/Contribute.jsx'));
+const Login = lazy(() => import('./pages/Login.jsx'));
+const CharacterManager = lazy(() => import('./pages/CharacterManager.jsx'));
+const BuildExplorer = lazy(() => import('./pages/BuildExplorer.jsx'));
+const TraitTracker = lazy(() => import('./pages/TraitTracker.jsx'));
+const RequestBoard = lazy(() => import('./pages/RequestBoard.jsx'));
+const RequestDetails = lazy(() => import('./pages/RequestBoard.jsx').then(module => ({ default: module.RequestDetails })));
+const MyOrders = lazy(() => import('./pages/MyOrders.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+
+function AppRoutes() {
+  const location = useLocation();
+  return <RecoveryBoundary resetKey={location.key} navigation={<Navbar />}>
+    <Suspense fallback={<div className="exchange-page"><Navbar /><main className="exchange-container py-8" role="status">Loading page…</main></div>}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/contribute" element={<Contribute />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/marketplace" element={<Marketplace />} />
+        <Route path="/requests" element={<RequestBoard />} />
+        <Route path="/requests/:id" element={<RequestDetails />} />
+        <Route path="/my-orders" element={<MyOrders />} />
+        <Route path="/requests/my-orders" element={<MyOrders />} />
+        <Route path="/builds" element={<BuildExplorer />} />
+        <Route path="/builds/:buildId" element={<BuildExplorer />} />
+        <Route path="/traits" element={<TraitTracker />} />
+        <Route path="/characters" element={<CharacterManager />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  </RecoveryBoundary>;
 }
 
-export default App;
+export default function App() {
+  return <RecoveryBoundary>
+    <ThemeProvider defaultTheme="dark">
+      <AuthProvider><SettingsProvider><BrowserRouter>
+        <AppRoutes /><Footer />
+      </BrowserRouter></SettingsProvider></AuthProvider>
+    </ThemeProvider>
+  </RecoveryBoundary>;
+}

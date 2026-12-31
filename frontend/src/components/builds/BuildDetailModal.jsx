@@ -1,10 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-    X, Shield, Sparkles, Sword, CheckCircle2, Layers, RefreshCw,
-    ExternalLink, ShoppingCart, Lock, AlertTriangle, Copy, Check,
-    User, Search, Trash2
-} from "lucide-react";
+import { X, Shield, CheckCircle2, RefreshCw, ExternalLink, ShoppingCart, AlertTriangle, Check, Search, Trash2 } from "lucide-react";
 import { fetchBuildById, fetchBuildGearDiff, fetchBuildDeals, fetchCharacters, deleteBuild } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import { AnatomicalEquipmentDiagram } from "@/components/character/AnatomicalEquipmentDiagram";
@@ -29,6 +25,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [build, setBuild] = useState(null);
+    const [attempt, setAttempt] = useState(0);
     const [deleting, setDeleting] = useState(false);
     const [activeTab, setActiveTab] = useState(initialTab === "deals" ? "diff" : initialTab); // "gear", "diff"
     const [activeWeaponBar, setActiveWeaponBar] = useState("front"); // "front" or "back"
@@ -44,11 +41,14 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
     // Initial Load
     useEffect(() => {
         if (!buildId) return;
+        let active = true;
+        setBuild(null);
         setLoading(true);
         Promise.all([
             fetchBuildById(buildId),
-            fetchCharacters()
+            user ? fetchCharacters() : Promise.resolve(null)
         ]).then(([buildRes, charRes]) => {
+            if (!active) return;
             if (buildRes && buildRes.success) {
                 setBuild(buildRes.build);
             }
@@ -57,8 +57,9 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                 setSelectedCharId(charRes.characters[0].id);
             }
             setLoading(false);
-        }).catch(() => setLoading(false));
-    }, [buildId]);
+        }).catch(() => { if (active) setLoading(false); });
+        return () => { active = false; };
+    }, [buildId, user?.id, attempt]);
 
     // Format build items into gearBySlot mapping for AnatomicalEquipmentDiagram
     const gearBySlot = useMemo(() => {
@@ -70,10 +71,10 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                 item_icon: item.item_icon || item.icon_url,
                 item_name: item.item_name,
                 set_name: item.set_name,
-                quality: item.quality || 4,
-                trait_name: item.trait_name || "Divines",
-                trait_id: item.trait_id || 18,
-                enchantment: item.enchantment || "Max Stamina",
+                quality: item.quality,
+                trait_name: item.trait_name,
+                trait_id: item.trait_id,
+                enchantment: item.enchantment,
                 is_tradeable: item.is_tradeable,
                 source_location: item.source_location
             };
@@ -123,14 +124,14 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
     };
 
     const handleDelete = async () => {
-        if (!window.confirm(`Are you sure you want to permanently delete "${build?.title || 'this custom build'}"?`)) return;
+        if (!window.confirm(`Permanently delete "${build?.title || 'this custom build'}"?`)) return;
         setDeleting(true);
         const res = await deleteBuild(buildId);
         if (res && res.success) {
             if (onBuildDeleted) onBuildDeleted(buildId);
             onClose();
         } else {
-            alert(res?.error || "Failed to delete build.");
+            alert(res?.error || "Couldn’t delete the build.");
             setDeleting(false);
         }
     };
@@ -147,26 +148,26 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                     <div>
                         <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
                             {build?.is_curated ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-none text-sm font-sans font-bold bg-primary/15 text-primary border border-primary/40 tracking-normal">
-                                    <Sparkles className="size-3 text-primary" /> Curated
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold bg-secondary text-primary border border-primary/40">
+                                    Featured
                                 </span>
                             ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-none text-sm font-sans font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40 tracking-normal">
-                                    <User className="size-3" /> Custom
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40">
+                                    Player build
                                 </span>
                             )}
-                            <span className={`px-2.5 py-0.5 rounded-none text-sm font-semibold border tracking-normal ${ROLE_COLORS[build?.role] || "text-gray-300 border-gray-700 bg-gray-900/40"}`}>
+                            <span className={`px-2.5 py-0.5 text-sm font-semibold border ${ROLE_COLORS[build?.role] || "text-gray-300 border-gray-700 bg-gray-900/40"}`}>
                                 {build?.role}
                             </span>
-                            <span className="px-2.5 py-0.5 rounded-none text-sm font-semibold text-primary border border-primary/30 bg-recess font-sans tracking-normal">
+                            <span className="px-2.5 py-0.5 text-sm font-semibold text-primary border border-primary/30 bg-recess">
                                 {build?.class}
                             </span>
                         </div>
-                        <h2 className="text-xl sm:text-2xl font-sans font-bold text-foreground tracking-wide">
-                            {build ? build.title : "Loading Build..."}
+                        <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+                            {build ? build.title : loading ? "Loading build…" : "Build unavailable"}
                         </h2>
                         {build?.author && (
-                            <p className="text-sm text-muted-foreground mt-0.5 font-sans">
+                            <p className="text-sm text-muted-foreground mt-0.5">
                                 By <span className="text-primary font-medium">{build.author}</span>
                                 {build.source_url && (
                                     <a 
@@ -184,22 +185,22 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                     
                     <div className="flex items-center gap-2 shrink-0">
                         {Boolean(user && build && !build.is_curated && (build.user_id === user.id || user.role === "admin")) && (
-                            <EsoTooltip content="Permanently delete this custom build" side="bottom">
+                            <EsoTooltip content="Delete this build" side="bottom">
                                 <button
                                     onClick={handleDelete}
                                     disabled={deleting}
-                                    className="px-3 py-1.5 rounded-none bg-red-950/50 hover:bg-red-900/70 text-red-300 border border-red-500/40 text-sm font-sans font-bold tracking-normal flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                                    className="px-3 py-1.5 bg-red-950/50 hover:bg-red-900/70 text-red-300 border border-red-500/40 text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                                     aria-label="Delete build"
                                 >
                                     <Trash2 className="size-3.5" />
-                                    {deleting ? "Deleting..." : "Delete Build"}
+                                    {deleting ? "Deleting…" : "Delete Build"}
                                 </button>
                             </EsoTooltip>
                         )}
                         <button
                             onClick={onClose}
                             className="exchange-close"
-                            aria-label="Close build details modal"
+                            aria-label="Close build"
                         >
                             <X className="size-5" />
                         </button>
@@ -212,36 +213,36 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                         <button
                             onClick={() => setActiveTab("gear")}
                             aria-pressed={activeTab === "gear"}
-                            className={`px-4 py-2 rounded-none text-sm font-sans font-bold tracking-normal transition-all flex items-center gap-1.5 cursor-pointer ${
+                            className={`px-4 py-2 text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                 activeTab === "gear"
-                                    ? "bg-primary text-black shadow-md"
+                                    ? "bg-primary text-black "
                                     : "text-muted-foreground hover:text-foreground hover:bg-secondary border border-transparent"
                             }`}
                         >
-                            <Shield className="size-3.5" /> Equipment
+                            Gear
                         </button>
                         <button
                             onClick={() => setActiveTab("diff")}
                             aria-pressed={activeTab === "diff"}
-                            className={`px-4 py-2 rounded-none text-sm font-sans font-bold tracking-normal transition-all flex items-center gap-1.5 cursor-pointer ${
+                            className={`px-4 py-2 text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                 activeTab === "diff"
-                                    ? "bg-primary text-black shadow-md"
+                                    ? "bg-primary text-black "
                                     : "text-muted-foreground hover:text-foreground hover:bg-secondary border border-transparent"
                             }`}
                         >
-                            <Sword className="size-3.5" /> Comparison
+                            Compare
                         </button>
                     </div>
 
                     {/* Server toggle for live market pricing */}
                     {activeTab === "diff" && (
-                        <div className="rb-server-toggle" aria-label="Megaserver">
+                        <div className="rb-server-toggle" aria-label="Server">
                             {["NA", "EU"].map((srv) => (
                                 <button
                                     key={srv}
                                     onClick={() => setServer(srv)}
                                     aria-pressed={server === srv}
-                                    className={`px-3 py-1 rounded-none text-sm font-sans font-bold tracking-normal transition-all cursor-pointer ${
+                                    className={`px-3 py-1 text-sm font-bold transition-all cursor-pointer ${
                                         server === srv ? "bg-primary text-black" : "text-muted-foreground hover:text-white"
                                     }`}
                                 >
@@ -257,15 +258,18 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                     {loading ? (
                         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                             <RefreshCw className="size-8 animate-spin text-primary mb-3" />
-                            <p className="font-sans text-sm">Loading build data...</p>
+                            <p className="text-sm">Loading build…</p>
                         </div>
+                    ) : !build ? (
+                        <div role="alert"><p>This build could not be opened.</p>
+                            <button className="exchange-secondary mt-3" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>
                     ) : (
                         <>
                             {/* TAB 1: EQUIPMENT LOADOUT & SET BONUSES */}
                             {activeTab === "gear" && (
                                 <div className="space-y-5">
                                     {build?.description && (
-                                        <div className="p-3.5 rounded-none bg-card border border-border text-sm text-muted-foreground leading-relaxed">
+                                        <div className="p-3.5 bg-card border border-border text-sm text-muted-foreground leading-relaxed">
                                             {build.description}
                                         </div>
                                     )}
@@ -275,8 +279,8 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                         {/* Left 2 Cols: Full Anatomical Equipment Diagram with Bar Toggle */}
                                         <div className="lg:col-span-2 space-y-3">
                                             <div className="flex items-center justify-between bg-card px-3 py-2 border border-border">
-                                                <span className="font-sans font-bold text-sm text-primary tracking-normal flex items-center gap-1.5">
-                                                    <Shield className="size-3.5" /> Weapon bar
+                                                <span className="font-bold text-sm text-primary flex items-center gap-1.5">
+                                                    Weapon bar
                                                 </span>
 
                                                 {/* Weapon Bar Toggle */}
@@ -285,7 +289,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                         type="button"
                                                         onClick={() => setActiveWeaponBar("front")}
                                                         aria-pressed={activeWeaponBar === "front"}
-                                                        className={`px-3 py-1 text-sm font-sans font-bold border transition-all cursor-pointer ${
+                                                        className={`px-3 py-1 text-sm font-bold border transition-all cursor-pointer ${
                                                             activeWeaponBar === "front" ? "bg-primary text-black border-primary" : "text-muted-foreground border-transparent hover:text-foreground"
                                                         }`}
                                                     >
@@ -295,7 +299,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                         type="button"
                                                         onClick={() => setActiveWeaponBar("back")}
                                                         aria-pressed={activeWeaponBar === "back"}
-                                                        className={`px-3 py-1 text-sm font-sans font-bold border transition-all cursor-pointer ${
+                                                        className={`px-3 py-1 text-sm font-bold border transition-all cursor-pointer ${
                                                             activeWeaponBar === "back" ? "bg-primary text-black border-primary" : "text-muted-foreground border-transparent hover:text-foreground"
                                                         }`}
                                                     >
@@ -311,37 +315,36 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                         <div className="space-y-4 text-sm">
                                             {/* Active Set Bonus Counter */}
                                             <div className="p-4 bg-card border border-border space-y-3">
-                                                <span className="font-sans font-bold text-sm text-primary tracking-normal block flex items-center justify-between border-b border-border pb-2">
+                                                <span className="font-bold text-sm text-primary block flex items-center justify-between border-b border-border pb-2">
                                                     <span>Set bonuses · {activeWeaponBar} bar</span>
-                                                    <Layers className="size-4 text-primary" />
                                                 </span>
 
                                                 {build?.sets && build.sets.length > 0 ? (
                                                     <div className="space-y-2.5">
                                                         {build.sets.map((s) => (
-                                                            <div key={s.name} className="p-2.5 rounded-none bg-recess border border-border flex items-center justify-between">
+                                                            <div key={s.name} className="p-2.5 bg-recess border border-border flex items-center justify-between">
                                                                 <div>
-                                                                    <div className="font-sans font-bold text-sm text-foreground">{s.name}</div>
+                                                                    <div className="font-bold text-sm text-foreground">{s.name}</div>
                                                                 </div>
-                                                                <span className="px-2 py-0.5 rounded-none bg-primary/20 text-primary tabular-nums text-xs font-bold">
+                                                                <span className="px-2 py-0.5 bg-secondary text-primary tabular-nums text-xs font-bold">
                                                                     {s.count} pcs
                                                                 </span>
                                                             </div>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-xs text-muted-foreground italic">No set bonuses logged.</p>
+                                                    <p className="text-xs text-muted-foreground italic">No set bonuses.</p>
                                                 )}
                                             </div>
 
                                             {/* Acquisition Summary */}
                                             <div className="p-4 bg-card border border-border space-y-3">
-                                                <span className="font-sans font-bold text-sm text-primary tracking-normal block border-b border-border pb-2">
-                                                    Acquisition
+                                                <span className="font-bold text-sm text-primary block border-b border-border pb-2">
+                                                    Where it comes from
                                                 </span>
                                                 <div className="space-y-2.5 text-xs">
                                                     <div className="flex items-center justify-between">
-                                                        <span className="text-emerald-400 font-medium flex items-center gap-1 font-sans">
+                                                        <span className="text-emerald-400 font-medium flex items-center gap-1">
                                                             <ShoppingCart className="size-3" /> Tradeable:
                                                         </span>
                                                         <span className="font-bold text-foreground tabular-nums">
@@ -349,8 +352,8 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center justify-between">
-                                                        <span className="text-red-400 font-medium flex items-center gap-1 font-sans">
-                                                            <Lock className="size-3" /> Bound:
+                                                        <span className="text-red-400 font-medium flex items-center gap-1">
+                                                            Bound:
                                                         </span>
                                                         <span className="font-bold text-foreground tabular-nums">
                                                             {build?.items?.filter(i => !i.is_tradeable).length || 0} slots
@@ -369,21 +372,18 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                     {/* Character Selector & Server Banner */}
                                     <div className="rb-comparison-controls">
                                         <div>
-                                            <h3 className="font-sans font-bold text-foreground text-sm tracking-normal">
+                                            <h3 className="font-bold text-foreground text-sm">
                                                 Compare equipment
                                             </h3>
-                                            <p className="text-sm text-muted-foreground mt-0.5">
-                                                Your equipment and recorded {server} offers for the missing pieces.
-                                            </p>
                                         </div>
                                         {characters.length > 0 ? (
                                             <div className="flex items-center gap-2">
-                                                <label htmlFor="char-select" className="text-sm text-muted-foreground font-sans tracking-normal">Character:</label>
+                                                <label htmlFor="char-select" className="text-sm text-muted-foreground">Character:</label>
                                                 <select
                                                     id="char-select"
                                                     value={selectedCharId}
                                                     onChange={(e) => setSelectedCharId(e.target.value)}
-                                                    className="px-3 py-1.5 rounded-none bg-recess border border-primary/40 text-foreground text-sm font-semibold focus:outline-none focus:border-primary"
+                                                    className="px-3 py-1.5 bg-recess border border-primary/40 text-foreground text-sm font-semibold focus:outline-none focus:border-primary"
                                                 >
                                                     {characters.map((c) => (
                                                         <option key={c.id} value={c.id}>
@@ -393,8 +393,8 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                 </select>
                                             </div>
                                         ) : (
-                                            <div className="text-sm text-amber-400 font-sans">
-                                                No characters found in roster.
+                                            <div className="text-sm text-amber-400">
+                                                You have no characters yet.
                                             </div>
                                         )}
                                     </div>
@@ -402,35 +402,35 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                     {/* Diff Metrics Header */}
                                     {diffData && (
                                         <div className="rb-diff-metrics">
-                                            <div className="p-3.5 rounded-none bg-card border border-border text-center">
-                                                <div className="text-2xl font-bold font-sans text-emerald-400">
+                                            <div className="p-3.5 bg-card border border-border text-center">
+                                                <div className="text-2xl font-bold text-emerald-400">
                                                     {diffData.completion_rate}%
                                                 </div>
-                                                <div className="text-xs text-muted-foreground tracking-normal font-sans mt-0.5">
+                                                <div className="text-xs text-muted-foreground mt-0.5">
                                                     Complete
                                                 </div>
                                             </div>
-                                            <div className="p-3.5 rounded-none bg-card border border-emerald-500/20 text-center">
-                                                <div className="text-2xl font-bold font-sans text-emerald-400">
+                                            <div className="p-3.5 bg-card border border-emerald-500/20 text-center">
+                                                <div className="text-2xl font-bold text-emerald-400">
                                                     {diffData.matched_count} / {diffData.total_slots}
                                                 </div>
-                                                <div className="text-xs text-muted-foreground tracking-normal font-sans mt-0.5">
+                                                <div className="text-xs text-muted-foreground mt-0.5">
                                                     Equipped
                                                 </div>
                                             </div>
-                                            <div className="p-3.5 rounded-none bg-card border border-amber-500/20 text-center">
-                                                <div className="text-2xl font-bold font-sans text-amber-400">
+                                            <div className="p-3.5 bg-card border border-amber-500/20 text-center">
+                                                <div className="text-2xl font-bold text-amber-400">
                                                     {diffData.trait_mismatch_count}
                                                 </div>
-                                                <div className="text-xs text-muted-foreground tracking-normal font-sans mt-0.5">
+                                                <div className="text-xs text-muted-foreground mt-0.5">
                                                     Trait mismatch
                                                 </div>
                                             </div>
-                                            <div className="p-3.5 rounded-none bg-card border border-red-500/20 text-center">
-                                                <div className="text-2xl font-bold font-sans text-red-400">
+                                            <div className="p-3.5 bg-card border border-red-500/20 text-center">
+                                                <div className="text-2xl font-bold text-red-400">
                                                     {diffData.missing_count}
                                                 </div>
-                                                <div className="text-xs text-muted-foreground tracking-normal font-sans mt-0.5">
+                                                <div className="text-xs text-muted-foreground mt-0.5">
                                                     Missing
                                                 </div>
                                             </div>
@@ -439,36 +439,36 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
 
                                     {/* Market Cost Evaluation Banner */}
                                     {dealsData && (
-                                        <div className="p-4 rounded-none bg-card border border-border flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                                        <div className="p-4 bg-card border border-border flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                                             <div>
-                                                <span className="text-xs font-sans font-bold tracking-normal text-primary">
+                                                <span className="text-xs font-bold text-primary">
                                                     Market estimate · {server}
                                                 </span>
-                                                <div className="text-sm font-sans font-bold text-foreground mt-0.5 flex flex-wrap items-center gap-2">
+                                                <div className="text-sm font-bold text-foreground mt-0.5 flex flex-wrap items-center gap-2">
                                                     <span>Estimated cost:</span>
                                                     {dealsData.total_estimated_gold > 0 ? (
                                                         <span className="text-primary-hover tabular-nums text-base">
                                                             {dealsData.total_estimated_gold.toLocaleString()}g
                                                         </span>
                                                     ) : diffData?.missing_count > 0 && build?.items?.some(i => i.is_tradeable) ? (
-                                                        <span className="text-muted-foreground text-sm font-sans font-normal italic">
-                                                            No active market listings currently recorded
+                                                        <span className="text-muted-foreground text-sm font-normal italic">
+                                                            No listings found
                                                         </span>
                                                     ) : (
-                                                        <span className="text-emerald-400 text-sm font-sans font-bold">
-                                                            0g (all tradeable pieces owned)
+                                                        <span className="text-emerald-400 text-sm font-bold">
+                                                            0g, nothing to buy
                                                         </span>
                                                     )}
                                                 </div>
                                                 <p className="text-sm text-muted-foreground mt-0.5">
-                                                    Based on recorded guild trader listings on {server}.
+                                                    Based on guild trader listings on {server}.
                                                 </p>
                                             </div>
 
                                             {dealsData.zone_itinerary && dealsData.zone_itinerary.length > 0 && (
                                                 <button
                                                     onClick={() => handleCopyZoneCommand(dealsData.zone_itinerary[0].zone_location, dealsData.zone_itinerary[0].listings)}
-                                                    className="px-4 py-2 rounded-none bg-secondary hover:bg-primary/20 text-primary border border-primary/30 text-sm font-sans font-semibold transition-all flex items-center gap-1.5 tracking-normal cursor-pointer shrink-0"
+                                                    className="px-4 py-2 bg-secondary hover:bg-secondary text-primary border border-primary/30 text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
                                                 >
                                                     {copiedZone ? (
                                                         <>
@@ -476,7 +476,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <Copy className="size-3.5" /> Copy trader route
+                                                            Copy list of traders
                                                         </>
                                                     )}
                                                 </button>
@@ -486,9 +486,9 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
 
                                     {/* Slot by Slot Diff & Market Search Rows */}
                                     {diffLoading || dealsLoading ? (
-                                        <div className="py-12 text-center text-muted-foreground font-sans text-sm">
+                                        <div className="py-12 text-center text-muted-foreground text-sm">
                                             <RefreshCw className="size-6 animate-spin text-primary mx-auto mb-2" />
-                                            Comparing equipment and querying guild traders...
+                                            Comparing gear and prices…
                                         </div>
                                     ) : diffData?.slot_diffs ? (
                                         <div className="space-y-2.5">
@@ -515,21 +515,21 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
 
                                                             <div className="min-w-0 space-y-0.5">
                                                                 <div className="flex items-center gap-2">
-                                                                    <span className="text-xs font-sans font-bold tracking-normal text-primary">
+                                                                    <span className="text-xs font-bold text-primary">
                                                                         {diff.slot_name}
                                                                     </span>
                                                                     {isTradeable ? (
-                                                                        <span className="text-xs font-sans font-bold tracking-normal px-1.5 py-0.2 rounded-none bg-emerald-950/40 text-emerald-400 border border-emerald-500/30">
+                                                                        <span className="text-xs font-bold px-1.5 py-0.2 bg-emerald-950/40 text-emerald-400 border border-emerald-500/30">
                                                                             Tradeable
                                                                         </span>
                                                                     ) : (
-                                                                        <span className="text-xs font-sans font-bold tracking-normal px-1.5 py-0.2 rounded-none bg-secondary text-muted-foreground border border-border">
+                                                                        <span className="text-xs font-bold px-1.5 py-0.2 bg-secondary text-muted-foreground border border-border">
                                                                             Bound
                                                                         </span>
                                                                     )}
                                                                 </div>
 
-                                                                <div className="font-sans font-bold text-sm text-foreground truncate">
+                                                                <div className="font-bold text-sm text-foreground truncate">
                                                                     {diff.target_item.item_name}
                                                                 </div>
 
@@ -552,13 +552,13 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                             {/* Status Column (Fixed width ~140px) */}
                                                             <div className="w-36 flex justify-start md:justify-center">
                                                                 {status === "matched" && (
-                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none text-sm font-semibold bg-emerald-950/50 text-emerald-400 border border-emerald-500/40 tracking-normal font-sans">
+                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-semibold bg-emerald-950/50 text-emerald-400 border border-emerald-500/40">
                                                                         <CheckCircle2 className="size-3.5" /> Equipped
                                                                     </span>
                                                                 )}
                                                                 {status === "trait_mismatch" && (
                                                                     <div className="text-left md:text-center">
-                                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-xs font-semibold bg-amber-950/50 text-amber-400 border border-amber-500/40 tracking-normal font-sans">
+                                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold bg-amber-950/50 text-amber-400 border border-amber-500/40">
                                                                             <AlertTriangle className="size-3" /> Trait mismatch
                                                                         </span>
                                                                         <p className="text-xs text-amber-300/80 mt-0.5">
@@ -567,7 +567,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                                     </div>
                                                                 )}
                                                                 {status === "missing" && (
-                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none text-sm font-semibold bg-red-950/30 text-red-400 border border-red-500/30 tracking-normal font-sans">
+                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-semibold bg-red-950/30 text-red-400 border border-red-500/30">
                                                                         <X className="size-3.5" /> Missing
                                                                     </span>
                                                                 )}
@@ -578,23 +578,23 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                                 {isTradeable ? (
                                                                     <div className="flex items-center gap-1.5">
                                                                         {slotDeal?.cheapest_price ? (
-                                                                            <span className="text-xs font-sans font-bold text-primary bg-recess px-2 py-1 border border-primary/30">
+                                                                            <span className="text-xs font-bold text-primary bg-recess px-2 py-1 border border-primary/30">
                                                                                 {slotDeal.cheapest_price.toLocaleString()}g
                                                                             </span>
                                                                         ) : null}
                                                                         <EsoTooltip content={`Search marketplace for ${diff.target_item.item_name}`} side="left">
                                                                             <button
                                                                                 onClick={() => handleSearchMarketplace(diff.target_item, diff.target_item.set_name)}
-                                                                                className="px-3 py-1.5 rounded-none bg-primary hover:bg-primary-hover text-black font-sans font-bold text-sm tracking-normal transition-all flex items-center gap-1.5 shadow-md cursor-pointer shrink-0"
+                                                                                className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-black font-bold text-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
                                                                             >
                                                                                 <Search className="size-3.5" /> Search market
                                                                             </button>
                                                                         </EsoTooltip>
                                                                     </div>
                                                                 ) : (
-                                                                    <EsoTooltip content={diff.target_item.source_location || "Dungeon / Trial"} side="left">
-                                                                        <span className="text-xs text-muted-foreground font-sans text-right truncate max-w-[170px] cursor-default">
-                                                                            {diff.target_item.source_location || "Dungeon / Trial"}
+                                                                    <EsoTooltip content={diff.target_item.source_location || "Dungeon or trial"} side="left">
+                                                                        <span className="text-xs text-muted-foreground text-right truncate max-w-[170px] cursor-default">
+                                                                            {diff.target_item.source_location || "Dungeon or trial"}
                                                                         </span>
                                                                     </EsoTooltip>
                                                                 )}
