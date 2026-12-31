@@ -31,7 +31,7 @@ async function fixture(t) {
     };
     const send = (observations = [], purchases = [], server = 'NA') => upload({lifecycle_version: 1, server, observations, purchases});
     const listings = async () => (await fetch(base + '/api/market/listings?server=NA&trait=Precise&search=Lifecycle').then(r => r.json())).listings;
-    return {sandbox, base, upload, send, listings};
+    return {sandbox, base, token: login.token, upload, send, listings};
 }
 
 test('individual Id64s remain distinct through repeat, filter and chunk uploads; exact price survives', async t => {
@@ -166,7 +166,7 @@ test('stored legacy rows keep their identity; native takeover cannot double-coun
 });
 
 test('all market consumers exclude purchased/expired/stale rows while retaining genuine live observations', async t => {
-    const {send, sandbox, base} = await fixture(t);
+    const {send, sandbox, base, token} = await fixture(t);
     const [character] = await query(sandbox.dbPath, `INSERT INTO characters (name, class, level, user_id)
         VALUES ('Lifecycle Test Character', 'Dragonknight', 50, 1) RETURNING id`);
     await query(sandbox.dbPath, 'INSERT INTO watchlists (character_id, game_item_id, target_price) VALUES (?, 123456, 1000)', [character.id]);
@@ -182,7 +182,7 @@ test('all market consumers exclude purchased/expired/stale rows while retaining 
         (user_id, request_type, server, game_item_id, item_name, buyer_display_handle, offered_gold_price, status, expires_at)
         VALUES (1, 'WTB', 'NA', 123456, 'Lifecycle Test Sword', '@Test', 1000, 'OPEN', datetime('now', '+1 day'))`);
     const get = async path => {
-        const response = await fetch(base + path);
+        const response = await fetch(base + path, {headers: {Authorization: 'Bearer ' + token}});
         assert.equal(response.status, 200, path);
         return response.json();
     };

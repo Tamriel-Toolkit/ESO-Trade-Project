@@ -653,7 +653,7 @@ async function runTests() {
             throw new Error(`Upload gear failed with status ${gearUploadRes.status}`);
         }
 
-        const charProfileRes = await httpGet(`/api/characters/${gearUploadRes.data.character_id}/profile`);
+        const charProfileRes = await httpGet(`/api/characters/${gearUploadRes.data.character_id}/profile`, { Authorization: `Bearer ${bypassRes.data.token}` });
         console.log(`   Profile Status: ${charProfileRes.status}, Character: ${charProfileRes.data.character?.name}`);
         const ring1 = charProfileRes.data.gear?.['11'];
         const ring2 = charProfileRes.data.gear?.['12'];
@@ -705,14 +705,14 @@ async function runTests() {
         }
         const createdCharId = authCharRes.data.character.id;
 
-        console.log("\n22. Testing IDOR protection: User 2 attempting to DELETE User 1's character (expect 403)...");
+        console.log("\n22. Testing IDOR protection: User 2 attempting to DELETE User 1's character (expect 404)...");
         const user2BypassRes = await httpPost('/api/dev/bypass-login', { user_id: 2 });
         const idorDeleteRes = await httpDelete(`/api/characters/${createdCharId}`, {
             'Authorization': `Bearer ${user2BypassRes.data.token}`
         });
         console.log(`   Status: ${idorDeleteRes.status}, Error: ${idorDeleteRes.data.error}`);
-        if (idorDeleteRes.status !== 403) {
-            throw new Error(`Expected 403 Forbidden for IDOR delete attempt, got ${idorDeleteRes.status}`);
+        if (idorDeleteRes.status !== 404) {
+            throw new Error(`Expected 404 for IDOR delete attempt, got ${idorDeleteRes.status}`);
         }
 
         console.log("\n23. Testing unauthenticated DELETE /api/characters/:id (expect 401)...");
@@ -808,7 +808,7 @@ async function runTests() {
         const idorInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] }, {
             'Authorization': `Bearer ${user2BypassRes.data.token}`
         });
-        if (idorInv.status !== 403) throw new Error(`Expected 403 for IDOR inventory/sync, got ${idorInv.status}`);
+        if (idorInv.status !== 404) throw new Error(`Expected 404 for IDOR inventory/sync, got ${idorInv.status}`);
         const authInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] }, {
             'Authorization': `Bearer ${bypassRes.data.token}`
         });
@@ -821,7 +821,7 @@ async function runTests() {
         const idorWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 }, {
             'Authorization': `Bearer ${user2BypassRes.data.token}`
         });
-        if (idorWatch.status !== 403) throw new Error(`Expected 403 for IDOR watchlist post, got ${idorWatch.status}`);
+        if (idorWatch.status !== 404) throw new Error(`Expected 404 for IDOR watchlist post, got ${idorWatch.status}`);
         const authWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 }, {
             'Authorization': `Bearer ${bypassRes.data.token}`
         });
@@ -834,7 +834,7 @@ async function runTests() {
         const idorDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`, {
             'Authorization': `Bearer ${user2BypassRes.data.token}`
         });
-        if (idorDelWatch.status !== 403) throw new Error(`Expected 403 for IDOR watchlist delete, got ${idorDelWatch.status}`);
+        if (idorDelWatch.status !== 404) throw new Error(`Expected 404 for IDOR watchlist delete, got ${idorDelWatch.status}`);
         const authDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`, {
             'Authorization': `Bearer ${bypassRes.data.token}`
         });
@@ -1024,7 +1024,7 @@ async function runTests() {
         const traitCharId = traitCharRes.data.character.id;
 
         // Fetch traits matrix
-        const traitsRes = await httpGet(`/api/characters/${traitCharId}/traits`);
+        const traitsRes = await httpGet(`/api/characters/${traitCharId}/traits`, { Authorization: `Bearer ${bypassRes.data.token}` });
         if (traitsRes.status !== 200 || !traitsRes.data.success || !Array.isArray(traitsRes.data.disciplines) || traitsRes.data.total_traits < 100) {
             throw new Error(`Expected initialized traits matrix, got ${JSON.stringify(traitsRes.data)}`);
         }
@@ -1053,7 +1053,7 @@ async function runTests() {
         console.log("   Authorized trait status update succeeded (200)!");
 
         console.log("\n44. Testing GET /api/characters/:id/trait-matches (Automated Market Fodder Matching Engine)...");
-        const traitMatchesRes = await httpGet(`/api/characters/${traitCharId}/trait-matches?server=NA`);
+        const traitMatchesRes = await httpGet(`/api/characters/${traitCharId}/trait-matches?server=NA`, { Authorization: `Bearer ${bypassRes.data.token}` });
         if (traitMatchesRes.status !== 200 || !traitMatchesRes.data.success || !Array.isArray(traitMatchesRes.data.matches)) {
             throw new Error(`Expected trait matches response, got ${JSON.stringify(traitMatchesRes.data)}`);
         }
