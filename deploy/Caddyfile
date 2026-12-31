@@ -1,0 +1,49 @@
+# Caddy gets and renews the HTTPS certificate by itself and redirects http to https.
+{
+	admin off
+}
+
+{$SITE_DOMAIN} {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# Caddy replaces any X-Forwarded-For a visitor sends, so the API's limits see the real address.
+	handle /api/* {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy api:5001
+	}
+
+	# Built files have a new name whenever they change. A missing one is an error, not the home page.
+	handle /assets/* {
+		root * /srv
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stderr
+		format filter {
+			request>headers delete
+			request>remote_ip ip_mask 24 48
+			request>client_ip ip_mask 24 48
+		}
+	}
+}

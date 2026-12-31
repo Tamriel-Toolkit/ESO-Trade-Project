@@ -95,7 +95,7 @@ app.use(express.json({ limit: "10mb" }));
 const rateLimits = createRateLimits(() => process.env.NODE_ENV === "test");
 rateLimits.apply(app);
 
-const iconCacheDirectory = path.join(__dirname, "exports", "icon-cache");
+const iconCacheDirectory = path.resolve(process.env.ICON_CACHE_DIR || path.join(__dirname, "exports", "icon-cache"));
 const iconFallbackPath = path.join(__dirname, "assets", "item-icon-fallback.svg");
 const iconDownloads = new Map();
 const safeIconFilename = /^[A-Za-z0-9_-]+\.png$/;
