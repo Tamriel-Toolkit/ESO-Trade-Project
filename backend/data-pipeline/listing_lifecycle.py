@@ -12,6 +12,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 RETENTION_SECONDS = 2592000
+# ESO can report a new 30-day listing as a few seconds longer than 30 days.
+TIME_REMAINING_DRIFT_SECONDS = 300
+IMMUTABLE_FIELDS = ("guild_id", "game_item_id", "seller_name", "total_price", "quantity", "level", "quality", "trait_id")
 SCHEMA = Path(__file__).resolve().parent.parent / "listing_lifecycle.sql"
 
 
@@ -31,7 +34,23 @@ def ensure_schema(connection):
         observed_at INTEGER NOT NULL, payload TEXT NOT NULL, metadata TEXT NOT NULL,
         PRIMARY KEY (server, uid)
     )""")
+    ensure_rejected_table(connection)
     connection.commit()
+
+
+def ensure_rejected_table(connection):
+    connection.execute("""CREATE TABLE IF NOT EXISTS native_listing_rejected (
+        record_hash TEXT PRIMARY KEY, source TEXT NOT NULL, kind TEXT NOT NULL,
+        reason TEXT NOT NULL, record TEXT NOT NULL, rejected_at INTEGER NOT NULL
+    )""")
+
+
+def set_aside(connection, source, rejected):
+    """Keep refused records with their reason. They are never purged automatically."""
+    for kind, reason, record in rejected:
+        digest = hashlib.sha256(f"{source}\0{kind}\0{record}".encode()).hexdigest()
+        connection.execute("INSERT OR IGNORE INTO native_listing_rejected VALUES (?, ?, ?, ?, ?, ?)",
+                           (digest, source, kind, reason, record, int(time.time())))
 
 
 def table_text(content, name):
@@ -50,7 +69,8 @@ def table_text(content, name):
     return content[start:end - 1]
 
 
-def parse_records(content):
+def parse_records(content, rejected):
+    """Return valid records; append (kind, reason, original text) for each bad one."""
     # Catalog membership is handled after validation, without losing native IDs.
     now = int(time.time())
     header = re.search(r'\["Server"\]\s*=\s*"(NA|EU)"', content)
@@ -81,14 +101,14 @@ def parse_records(content):
             raise ValueError(f"Invalid lifecycle {name}")
         return value
 
-    observations, purchases = [], []
-    for block in re.findall(r"\{([^{}]+)\}", table_text(content, "Scans")):
+    def observation(block):
         observed = number(field(block, "Time"), "Time", 1, now + 300)
         uid = identity(field(block, "UID"))
         guild_id = identity(field(block, "GuildId"))
         remaining = field(block, "TimeRemaining")
         if remaining is not None:
-            number(remaining, "TimeRemaining", 0, RETENTION_SECONDS)
+            number(remaining, "TimeRemaining", 0, RETENTION_SECONDS + TIME_REMAINING_DRIFT_SECONDS)
+            remaining = min(remaining, RETENTION_SECONDS)
         link_id = re.search(r"\|H\d+:item:(\d+):", block)
         item_id = number(int(link_id.group(1)) if link_id else field(block, "ItemId"),
                          "ItemId", 1, 2147483647)
@@ -108,11 +128,69 @@ def parse_records(content):
             if not isinstance(item[key], str) or not item[key].strip() or len(item[key]) > (300 if key in ("item_name", "location") else 160):
                 raise ValueError(f"Invalid lifecycle {key}")
             item[key] = item[key].strip()
-        observations.append(item)
-    for block in re.findall(r"\{([^{}]+)\}", table_text(content, "Purchases")):
-        purchases.append({"uid": identity(field(block, "UID")), "guild_id": identity(field(block, "GuildId")), "server": region(block),
-                          "purchased_at": number(field(block, "Time"), "purchase Time", 1, now + 300)})
-    return observations, purchases
+        return item
+
+    def purchase(block):
+        return {"uid": identity(field(block, "UID")), "guild_id": identity(field(block, "GuildId")), "server": region(block),
+                "purchased_at": number(field(block, "Time"), "purchase Time", 1, now + 300)}
+
+    def collect(table, kind, parse):
+        records = []
+        for block in re.findall(r"\{([^{}]*)\}", table_text(content, table)):
+            try:
+                records.append(parse(block))
+            except ValueError as error:
+                rejected.append((kind, str(error), block.strip()))
+        return records
+
+    return collect("Scans", "observation", observation), collect("Purchases", "purchase", purchase)
+
+
+def separate_conflicts(connection, server, observations, purchases, rejected):
+    """Drop records that contradict stored data or each other; keep the rest."""
+    def stored_conflict(item, is_observation):
+        key = (server, item["uid"])
+        guilds = [row[0] for row in connection.execute("""SELECT guild_id FROM native_listing_observations WHERE server = ? AND uid = ?
+            UNION SELECT guild_id FROM native_listing_tombstones WHERE server = ? AND uid = ?""", key + key)]
+        row = connection.execute("SELECT payload FROM native_listing_catalog_pending WHERE server = ? AND uid = ?", key).fetchone()
+        pending = json.loads(row[0]) if row else None
+        if pending:
+            guilds.append(pending["guild_id"])
+        if any(guild != item["guild_id"] for guild in guilds):
+            return "Listing UID belongs to a different guild"
+        if is_observation:
+            current = tuple(item[field] for field in IMMUTABLE_FIELDS)
+            stored = connection.execute(f"SELECT {', '.join(IMMUTABLE_FIELDS)} FROM native_listing_observations WHERE server = ? AND uid = ?", key).fetchone()
+            if (stored and stored != current) or (pending and tuple(pending[field] for field in IMMUTABLE_FIELDS) != current):
+                return "Conflicting listing UID attributes"
+        return None
+
+    candidates = []
+    for kind, items in (("observation", observations), ("purchase", purchases)):
+        for item in items:
+            reason = stored_conflict(item, kind == "observation")
+            if reason:
+                rejected.append((kind, reason, json.dumps(item, sort_keys=True)))
+            else:
+                candidates.append((kind, item))
+    # When records in one file contradict each other, none of them can be trusted.
+    guilds, attributes = {}, {}
+    for kind, item in candidates:
+        guilds.setdefault(item["uid"], set()).add(item["guild_id"])
+        if kind == "observation":
+            attributes.setdefault(item["uid"], set()).add(tuple(item[field] for field in IMMUTABLE_FIELDS))
+    kept = {"observation": [], "purchase": []}
+    for kind, item in candidates:
+        reason = None
+        if len(guilds[item["uid"]]) > 1:
+            reason = "Conflicting listing UID guild scope"
+        elif kind == "observation" and len(attributes[item["uid"]]) > 1:
+            reason = "Conflicting listing UID attributes"
+        if reason:
+            rejected.append((kind, reason, json.dumps(item, sort_keys=True)))
+        else:
+            kept[kind].append(item)
+    return kept["observation"], kept["purchase"]
 
 
 def validate_identities(connection, server, observations, purchases):
@@ -134,7 +212,7 @@ def validate_identities(connection, server, observations, purchases):
             if pending[key]["guild_id"] != item["guild_id"]:
                 raise ValueError("Listing UID belongs to a different guild")
     identities = {}
-    immutable = ("guild_id", "game_item_id", "seller_name", "total_price", "quantity", "level", "quality", "trait_id")
+    immutable = IMMUTABLE_FIELDS
     for item in observations:
         existing = connection.execute("""SELECT guild_id, game_item_id, seller_name, total_price, quantity, level, quality, trait_id
             FROM native_listing_observations WHERE server = ? AND uid = ?""", (server, item["uid"])).fetchone()
@@ -241,6 +319,22 @@ def queue_records(connection, server, observations, purchases, metadata=None):
             connection.execute("INSERT OR IGNORE INTO native_listing_outbox (payload_hash, payload) VALUES (?, ?)", (digest, payload))
 
 
+def refused_by_server(answer, sent):
+    """Match every sent record to accepted or refused; anything unclear is a failure."""
+    records = {"observation": sent.get("observations", []), "purchase": sent.get("purchases", [])}
+    refused = answer.get("rejected") or []
+    if not isinstance(refused, list) or not all(isinstance(entry, dict) for entry in refused):
+        raise ValueError("Invalid lifecycle acknowledgement")
+    positions = {(entry.get("kind"), entry.get("index")) for entry in refused}
+    known = all(kind in records and type(index) is int and 0 <= index < len(records[kind]) for kind, index in positions)
+    accepted = answer.get("accepted", 0)
+    if not known or len(positions) != len(refused) or accepted + len(refused) != sum(map(len, records.values())):
+        raise ValueError("Missing lifecycle acknowledgement")
+    return [(entry["kind"], str(entry.get("error", "Refused by server"))[:300],
+             json.dumps({**records[entry["kind"]][entry["index"]], "server": sent.get("server")}, sort_keys=True))
+            for entry in refused]
+
+
 def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
     token = token or os.environ.get("ESOTRADE_AUTH_TOKEN")
     if not token or not os.path.exists(db_path):
@@ -268,11 +362,26 @@ def deliver_outbox(db_path, server_url, token=None, opener=None, now=None):
             request = urllib.request.Request(server_url.rstrip('/') + "/api/market/upload-scans", data=payload.encode(),
                                              headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
             try:
-                with opener(request, timeout=10) as response:
-                    ack = json.loads(response.read().decode())
-                    expected = len(sent.get("observations", [])) + len(sent.get("purchases", []))
-                    if ack.get("success") is not True or ack.get("lifecycle_version") != 1 or ack.get("accepted") != expected:
+                try:
+                    with opener(request, timeout=10) as response:
+                        ack = json.loads(response.read().decode())
+                    if ack.get("success") is not True or ack.get("lifecycle_version") != 1 or type(ack.get("accepted")) is not int:
                         raise ValueError("Missing lifecycle acknowledgement")
+                    refused = refused_by_server(ack, sent)
+                except urllib.error.HTTPError as error:
+                    refused = None
+                    if error.code == 400:
+                        # Retrying cannot help once the server has named every record.
+                        try:
+                            refused = refused_by_server(json.loads(error.read().decode()), sent)
+                        except Exception:
+                            pass
+                    if not refused:
+                        raise
+                if refused:
+                    ensure_rejected_table(connection)
+                    set_aside(connection, "server", refused)
+                    print(f"[Market delivery] Server refused {len(refused)} record(s); they are set aside in native_listing_rejected.")
                 connection.execute("DELETE FROM native_listing_outbox WHERE payload_hash = ?", (digest,))
                 connection.commit()
                 delivered += 1

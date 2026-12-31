@@ -14,6 +14,9 @@ All live marketplace listings originate from native in-game observations capture
 - **Derived Marketplace Read View (`guild_trader_active_listings`)**: Public marketplace search, deal recommendations, watchlists, build slot matching, and trait research queries read from `guild_trader_active_listings`, which groups active, non-tombstoned, non-expired UID observations into `active_stacks` counts while preserving exact `total_price` and unit `price` (`total_price * 1.0 / quantity`).
 - **Catalog-Gap Recovery (`native_listing_catalog_pending`) & Durable Delivery (`native_listing_outbox`)**: Observations referencing an item ID not yet present in the local `items` table are durably staged in `native_listing_catalog_pending` and automatically promoted once the UESP catalog is refreshed. Remote uploads to `POST /api/market/upload-scans` are queued transactionally in `native_listing_outbox` before `ESOTrade.lua` SavedVariables are cleared on disk.
 
+- **Bad records are set aside, not the whole file (`native_listing_rejected`)**: A record that fails validation or contradicts stored data is kept there with its reason and original text, and the rest of the file imports. The server does the same per batch and answers with `rejected: [{kind, index, error}]`; it returns HTTP 400 only when nothing in the batch was usable. A remaining time up to 300 seconds over 30 days is accepted and stored as 30 days.
+- **Backups**: Before scans are cleared from `ESOTrade.lua`, a compressed copy is saved in `backend/exports/scan-backups/`. If that fails, the file is not cleared. Copies are not deleted automatically.
+
 ### Positive-Evidence Removal Rules
 A recorded listing observation is removed from `guild_trader_active_listings` **only** when one of three positive conditions is met:
 1. **Confirmed In-Game Purchase (`native_listing_tombstones`)**:
