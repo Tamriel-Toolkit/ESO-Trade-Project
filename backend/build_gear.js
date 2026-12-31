@@ -1,0 +1,107 @@
+// One rule for "is this the piece the build asks for", used by the comparison
+// and the shopping list so they can never disagree.
+const { TRAIT_NAME_TO_IDS, searchWords } = require('./marketplace_filters');
+
+// Build slot numbers. Older builds use 10 or 11 for the second ring and 12 for the back bar.
+const BUILD_SLOTS = { 0: 'head', 1: 'neck', 2: 'chest', 3: 'shoulders', 4: 'main', 5: 'off', 6: 'waist', 7: 'legs', 8: 'feet', 9: 'ring1', 10: 'ring2', 11: 'ring2', 12: 'back-main', 13: 'back-off', 16: 'hands', 20: 'back-main', 21: 'back-off' };
+// The game numbers legs, feet and rings differently from builds.
+const GAME_SLOTS = { ...BUILD_SLOTS, 8: 'legs', 9: 'feet', 11: 'ring', 12: 'ring' };
+// Gear saved before the addon sent game slot numbers.
+const OLD_SLOTS = { ...BUILD_SLOTS, 9: 'ring', 10: 'ring', 11: 'ring', 13: 'hands' };
+const TYPE_SLOTS = { 9: 'legs', 10: 'feet', 12: 'ring', 13: 'hands' };
+
+const EQUIP_TYPES = { head: 1, neck: 2, chest: 3, shoulders: 4, waist: 8, legs: 9, feet: 10, ring1: 12, ring2: 12, hands: 13 };
+const ARMOR_TYPES = { light: 1, medium: 2, heavy: 3 };
+const WEAPON_TYPES = {
+    axe: [1], mace: [2], sword: [3], greatsword: [4], battleaxe: [5], 'battle axe': [5], maul: [6], bow: [8], dagger: [11], shield: [14],
+    'restoration staff': [9], 'inferno staff': [12], 'ice staff': [13], 'lightning staff': [15], 'destruction staff': [12, 13, 15],
+};
+
+const plain = value => searchWords(value || '').join(' ').toLowerCase().replace(/\bperfected\b/g, '').replace(/\s+/g, ' ').trim();
+const traitIds = name => TRAIT_NAME_TO_IDS[String(name || '').trim().toLowerCase()] || [];
+
+function traitName(id) {
+    const name = Object.keys(TRAIT_NAME_TO_IDS).find(key => TRAIT_NAME_TO_IDS[key].includes(Number(id)));
+    return name ? name.replace(/(^|-)\w/g, letter => letter.toUpperCase()) : null;
+}
+
+/** What a build piece must be: slot, armor weight or weapon type. */
+function requirement(target) {
+    const slot = BUILD_SLOTS[target.slot_id];
+    const type = String(target.item_type || '').trim().toLowerCase();
+    if (EQUIP_TYPES[slot]) {
+        const armor = !['neck', 'ring1', 'ring2'].includes(slot)
+            && ARMOR_TYPES[String(target.armor_weight || /^(light|medium|heavy) armor$/.exec(type)?.[1] || '').toLowerCase()];
+        return { equip: [EQUIP_TYPES[slot]], armor: armor || null, weapons: [] };
+    }
+    const weapon = String(target.weapon_type || type).toLowerCase().replace(/^(one|two)[- ]handed /, '');
+    return { equip: slot?.endsWith('off') ? [5, 7] : [5, 6, 7, 14], armor: null, weapons: WEAPON_TYPES[weapon] || [] };
+}
+
+/** SQL that picks catalog items matching a build piece. Uses the items alias "i". */
+function matchingItems(target) {
+    const set = String(target.set_name || '').replace(/^Perfected\s+/i, '').trim();
+    const need = requirement(target);
+    const raw = path => `CAST(json_extract(i.metadata, '$.raw.${path}') AS INTEGER)`;
+    const checks = [`${raw('equip_type')} IN (${need.equip.join(', ')})`];
+    if (need.armor) checks.push(`${raw('armor_type')} = ${need.armor}`);
+    if (need.weapons.length) checks.push(`${raw('weapon_type')} IN (${need.weapons.join(', ')})`);
+    return {
+        sql: `SELECT i.game_item_id FROM items i WHERE i.game_item_id IN (SELECT game_item_id FROM listing_names)
+              AND (i.game_item_id = ? OR (json_valid(i.metadata)
+                   AND COALESCE(NULLIF(TRIM(i.set_name), ''), json_extract(i.metadata, '$.set.name')) = ? COLLATE NOCASE
+                   AND ${checks.join(' AND ')}))`,
+        params: [target.game_item_id || -1, set],
+    };
+}
+
+function pieceStatus(target, equipped) {
+    if (!equipped) return 'missing';
+    const [wantedSet, wornSet] = [plain(target.set_name), plain(equipped.set_name)];
+    const sameItem = wantedSet && wornSet ? wantedSet === wornSet : plain(target.item_name) === plain(equipped.item_name);
+    if (!sameItem) return 'missing';
+    const need = requirement(target);
+    if (need.armor && equipped.armor_type > 0 && equipped.armor_type !== need.armor) return 'missing';
+    if (need.weapons.length && equipped.weapon_type > 0 && !need.weapons.includes(equipped.weapon_type)) return 'missing';
+    const sameTrait = !target.trait_name || (equipped.trait_name
+        ? plain(target.trait_name) === plain(equipped.trait_name)
+        : traitIds(target.trait_name).includes(equipped.trait_id));
+    return sameTrait ? 'matched' : 'trait_mismatch';
+}
+
+function wornBySlot(gear) {
+    const slots = gear.some(row => row.slot_id === 7 || row.slot_id === 10) ? OLD_SLOTS : GAME_SLOTS;
+    const worn = {};
+    const rings = [];
+    // Newest first, so a leftover row from an older upload never wins.
+    for (const row of [...gear].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')) || a.slot_id - b.slot_id)) {
+        const slot = (row.slot_id >= 7 && row.slot_id <= 13 && TYPE_SLOTS[row.equip_type])
+            || (row.slot_id === 12 && row.weapon_type > 0 && 'back-main') || slots[row.slot_id];
+        if (slot === 'ring') rings.push(row);
+        else if (slot && !worn[slot]) worn[slot] = row;
+    }
+    [worn.ring1, worn.ring2] = rings.slice(0, 2).sort((a, b) => a.slot_id - b.slot_id);
+    return worn;
+}
+
+/** Compares each build piece with what the character wears. Ring order does not matter. */
+function compareGear(buildItems, gear) {
+    const compare = worn => buildItems.map(target => {
+        const equipped = worn[BUILD_SLOTS[target.slot_id]] || null;
+        return { slot_id: target.slot_id, slot_name: target.slot_name, target_item: target, equipped_item: equipped, status: pieceStatus(target, equipped) };
+    });
+    const score = rows => rows.reduce((sum, row) => sum + { matched: 100, trait_mismatch: 1, missing: 0 }[row.status], 0);
+    const worn = wornBySlot(gear);
+    const [asWorn, swapped] = [compare(worn), compare({ ...worn, ring1: worn.ring2, ring2: worn.ring1 })];
+    return score(swapped) > score(asWorn) ? swapped : asWorn;
+}
+
+const CHARACTER_GEAR_SQL = `
+    SELECT cg.*, COALESCE(NULLIF(cg.set_name, ''), i.set_name, json_extract(i.metadata, '$.set.name')) AS set_name,
+        CAST(json_extract(i.metadata, '$.raw.equip_type') AS INTEGER) AS equip_type,
+        CAST(json_extract(i.metadata, '$.raw.armor_type') AS INTEGER) AS armor_type,
+        CAST(json_extract(i.metadata, '$.raw.weapon_type') AS INTEGER) AS weapon_type
+    FROM character_gear cg LEFT JOIN items i ON i.game_item_id = cg.game_item_id AND json_valid(i.metadata)
+    WHERE cg.character_id = ?`;
+
+module.exports = { CHARACTER_GEAR_SQL, compareGear, matchingItems, traitIds, traitName };

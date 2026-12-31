@@ -2,7 +2,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const dotenv = require("dotenv");
-const { appendEquipmentFilters, offersSql, nameMatch, searchWords } = require('./marketplace_filters');
+const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, searchWords } = require('./marketplace_filters');
+const { CHARACTER_GEAR_SQL, compareGear, matchingItems, traitIds, traitName } = require('./build_gear');
 
 const isTestSandboxChild = Boolean(
     process.env.ESO_TEST_SERVER && path.resolve(process.env.ESO_TEST_SERVER) === __filename
@@ -536,7 +537,7 @@ function initializeDatabaseSchema() {
                 description TEXT,
                 class TEXT NOT NULL,
                 role TEXT NOT NULL,
-                author TEXT DEFAULT 'Tamriel Foundry',
+                author TEXT,
                 source_url TEXT,
                 is_curated INTEGER DEFAULT 0,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -1750,44 +1751,6 @@ const ESO_TRAIT_DESCRIPTIONS = {
     58: "Increases duration of buffs and debuffs by up to 4.4%.",
     59: "Reduces damage taken by up to 2.9%.",
     60: "Increases Max Health by up to 3.6%."
-};
-
-const TRAIT_NAME_TO_IDS = {
-    "powered": [1],
-    "charged": [2],
-    "precise": [3],
-    "infused": [4, 16, 33],
-    "defending": [5],
-    "training": [6, 15],
-    "sharpened": [7],
-    "decisive": [8],
-    "intricate": [9, 20, 27],
-    "ornate": [10, 19, 24],
-    "sturdy": [11],
-    "impenetrable": [12],
-    "reinforced": [13],
-    "well-fitted": [14],
-    "well fitted": [14],
-    "invigorating": [17],
-    "divines": [18],
-    "nirnhoned": [25, 26],
-    "healthy": [21],
-    "arcane": [22],
-    "robust": [23],
-    "swift": [28],
-    "harmony": [29],
-    "triune": [30],
-    "bloodthirsty": [31],
-    "protective": [32],
-    "quickened": [34, 43, 52],
-    "prolific": [35, 44, 53],
-    "focused": [36, 45, 54],
-    "shattering": [37, 46, 55],
-    "aggressive": [38, 47, 56],
-    "soothing": [39, 48, 57],
-    "augmented": [40, 49, 58],
-    "bolstered": [41, 50, 59],
-    "vigorous": [42, 51, 60]
 };
 
 // Older listings may lack a trait; gear then uses the trait from the catalog.
@@ -3323,54 +3286,11 @@ app.get("/api/builds/:id/diff/:character_id", ownCharacterFromPath, async (req, 
         }
 
         const buildItems = await dbAll(`SELECT * FROM build_items WHERE build_id = ? ORDER BY slot_id ASC;`, [buildId]);
-        const characterGear = await dbAll(`SELECT * FROM character_gear WHERE character_id = ?;`, [charId]);
-
-        const gearBySlot = {};
-        characterGear.forEach((g) => {
-            gearBySlot[g.slot_id] = g;
-        });
-
-        let matchedCount = 0;
-        let traitMismatchCount = 0;
-        let missingCount = 0;
-
-        const slotDiffs = buildItems.map((target) => {
-            const equipped = gearBySlot[target.slot_id];
-            let status = "missing"; // 'matched', 'trait_mismatch', 'missing'
-
-            if (equipped) {
-                const targetSetClean = (target.set_name || "").toLowerCase().trim();
-                const equippedSetClean = (equipped.set_name || "").toLowerCase().trim();
-                const targetItemClean = (target.item_name || "").toLowerCase().trim();
-                const equippedItemClean = (equipped.item_name || "").toLowerCase().trim();
-
-                const isSetMatch = targetSetClean && equippedSetClean && (equippedSetClean.includes(targetSetClean) || targetSetClean.includes(equippedSetClean));
-                const isItemMatch = targetItemClean && equippedItemClean && (equippedItemClean.includes(targetItemClean) || targetItemClean.includes(equippedItemClean));
-
-                if (isSetMatch || isItemMatch) {
-                    const traitMatches = (target.trait_name || "").toLowerCase() === (equipped.trait_name || "").toLowerCase() || (target.trait_id && target.trait_id === equipped.trait_id);
-                    if (traitMatches) {
-                        status = "matched";
-                        matchedCount++;
-                    } else {
-                        status = "trait_mismatch";
-                        traitMismatchCount++;
-                    }
-                } else {
-                    missingCount++;
-                }
-            } else {
-                missingCount++;
-            }
-
-            return {
-                slot_id: target.slot_id,
-                slot_name: target.slot_name,
-                target_item: target,
-                equipped_item: equipped || null,
-                status
-            };
-        });
+        const slotDiffs = compareGear(buildItems, await dbAll(CHARACTER_GEAR_SQL, [charId]));
+        const count = status => slotDiffs.filter(diff => diff.status === status).length;
+        const matchedCount = count("matched");
+        const traitMismatchCount = count("trait_mismatch");
+        const missingCount = count("missing");
 
         const totalSlots = buildItems.length || 12;
         const completionRate = totalSlots > 0 ? Math.round((matchedCount / totalSlots) * 100) : 0;
@@ -3400,6 +3320,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
     const buildId = req.params.id;
     const server = (req.query.server || "NA").toUpperCase();
     const charId = req.query.character_id;
+    if (!["NA", "EU"].includes(server)) return res.status(400).json({ error: "Server must be NA or EU." });
 
     try {
         const build = await dbGet(`SELECT * FROM builds WHERE id = ?;`, [buildId]);
@@ -3409,27 +3330,24 @@ app.get("/api/builds/:id/deals", async (req, res) => {
 
         const buildItems = await dbAll(`SELECT * FROM build_items WHERE build_id = ? ORDER BY slot_id ASC;`, [buildId]);
 
-        // If charId is passed, filter down to items not already equipped and matched
-        let targetItemsToSearch = buildItems;
+        // With a character, only pieces it does not already have are searched.
+        let piecesToBuy = buildItems.map(target_item => ({ target_item, status: "missing" }));
         if (charId) {
             res.set("Cache-Control", "private, no-store");
             const viewer = await getAuthUserId(req);
             if (!viewer) return res.status(401).json({ error: "Sign in to compare your character." });
             const owned = await dbGet("SELECT id FROM characters WHERE id = ? AND user_id = ?", [charId, viewer]);
             if (!owned) return res.status(404).json({ error: "Character not found." });
-            const charGear = await dbAll(`SELECT * FROM character_gear WHERE character_id = ?;`, [charId]);
-            const equippedSlots = new Set();
-            charGear.forEach((g) => {
-                equippedSlots.add(g.slot_id);
-            });
-            targetItemsToSearch = buildItems.filter((it) => !equippedSlots.has(it.slot_id));
+            piecesToBuy = compareGear(buildItems, await dbAll(CHARACTER_GEAR_SQL, [charId])).filter(piece => piece.status !== "matched");
         }
 
         const dealsBySlot = [];
         let totalEstCost = 0;
+        let differentTraitCount = 0;
         const zoneListings = {};
+        const stacksUsed = {}; // Two rings need two listings, not the same one twice.
 
-        for (const item of targetItemsToSearch) {
+        for (const { target_item: item, status } of piecesToBuy) {
             if (!item.is_tradeable) {
                 dealsBySlot.push({
                     slot_id: item.slot_id,
@@ -3444,22 +3362,33 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                 continue;
             }
 
-            // Search guild trader listings by set name
-            const listingsQuery = `
-                SELECT 
-                    g.*,
-                    tp.typical_price,
-                    COALESCE(tp.sample_count, 0) AS price_sample_count
-                FROM guild_trader_active_listings g
-                LEFT JOIN listing_typical_prices tp ON tp.server = g.server AND tp.game_item_id = g.game_item_id
-                AND tp.quality = g.quality AND tp.trait_id = g.trait_id AND tp.level = g.level
-                WHERE g.server = ? 
-                  AND (g.item_name LIKE ? OR g.item_name LIKE ?)
-                ORDER BY g.price ASC
-                LIMIT 5;
-            `;
-            const cleanSetName = item.set_name.replace(/^(Perfected\s+)/i, "").trim();
-            const rawListings = await dbAll(listingsQuery, [server, `%${cleanSetName}%`, `%${item.item_name}%`]);
+            const wanted = matchingItems(item);
+            const wantedTraits = traitIds(item.trait_name);
+            const traitMatches = wantedTraits.length ? `trait_id IN (${wantedTraits.join(", ")})` : "1";
+            const rawListings = await dbAll(`
+                WITH offers AS (
+                    SELECT o.*, o.trait_id AS listed_trait_id,
+                        COALESCE(NULLIF(o.trait_id, 0), CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER), 0) AS trait_id
+                    FROM (${offersSql(server, wanted.sql)}) o
+                    LEFT JOIN items i ON i.game_item_id = o.game_item_id AND json_valid(i.metadata)
+                ), best AS (
+                    SELECT *, ${traitMatches} AS trait_matches FROM offers
+                    -- The set piece is already worn, so only the right trait is worth buying.
+                    ${status === "trait_mismatch" ? `WHERE ${traitMatches}` : ""}
+                    ORDER BY trait_matches DESC, price ASC, id ASC LIMIT 5
+                )
+                SELECT best.*, COALESCE(n.item_name, l.item_name, c.name) AS item_name,
+                    COALESCE(n.seller_name, l.seller_name) AS seller_name,
+                    COALESCE(n.guild_name, l.guild_name) AS guild_name,
+                    COALESCE(n.location, l.location) AS location,
+                    tp.typical_price, COALESCE(tp.sample_count, 0) AS price_sample_count
+                FROM best
+                LEFT JOIN items c ON c.game_item_id = best.game_item_id
+                LEFT JOIN native_listing_observations n ON n.id = -best.id
+                LEFT JOIN guild_trader_listings l ON l.id = best.id
+                LEFT JOIN listing_typical_prices tp ON ${sameKindOfOffer("tp", "best", "listed_trait_id")}
+                ORDER BY best.trait_matches DESC, best.price ASC, best.id ASC;
+            `, [...wanted.params, ...wanted.params]);
 
             const mappedListings = rawListings.map((l) => {
                 // Null until there are enough samples to say what is typical.
@@ -3484,14 +3413,20 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                     location: l.location,
                     seller_name: l.seller_name,
                     quality: l.quality,
+                    trait_name: traitName(l.trait_id),
+                    trait_matches: Boolean(l.trait_matches),
                     typical_price: l.typical_price,
                     price_sample_count: l.price_sample_count,
                     discount_percent: discount
                 };
             });
 
-            if (mappedListings.length > 0) {
-                totalEstCost += mappedListings[0].price; // Add cheapest listing price
+            const stock = Object.fromEntries(rawListings.map(row => [row.id, row.active_stacks]));
+            const pick = mappedListings.find(listing => (stacksUsed[listing.id] || 0) < stock[listing.id]);
+            if (pick) {
+                stacksUsed[pick.id] = (stacksUsed[pick.id] || 0) + 1;
+                totalEstCost += pick.price;
+                if (!pick.trait_matches) differentTraitCount++;
             }
 
             dealsBySlot.push({
@@ -3501,7 +3436,11 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                 set_name: item.set_name,
                 is_tradeable: 1,
                 source_location: item.source_location,
-                cheapest_price: mappedListings.length > 0 ? mappedListings[0].price : null,
+                status,
+                wanted_trait: item.trait_name || null,
+                cheapest_price: pick ? pick.price : null,
+                cheapest_trait: pick ? pick.trait_name : null,
+                trait_matches: pick ? pick.trait_matches : null,
                 listings: mappedListings
             });
         }
@@ -3517,7 +3456,8 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             build_id: Number(buildId),
             build_title: build.title,
             server,
-            total_items_checked: targetItemsToSearch.length,
+            total_items_checked: piecesToBuy.length,
+            different_trait_count: differentTraitCount,
             total_estimated_gold: totalEstCost,
             deals_by_slot: dealsBySlot,
             zone_itinerary: zoneItinerary

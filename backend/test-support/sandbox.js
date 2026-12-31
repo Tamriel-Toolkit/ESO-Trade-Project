@@ -21,6 +21,7 @@ const SANDBOX_FILES = [
     'proxy_config.js',
     'rate_limits.js',
     'curated_builds.js',
+    'build_gear.js',
     'eso_sets.json',
     'set_weights.json',
 ];

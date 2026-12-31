@@ -1,0 +1,127 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createSandbox, query } = require('../test-support/sandbox');
+const { compareGear } = require('../build_gear');
+const { CURATED_BUILDS } = require('../curated_builds');
+
+const SET = "Shopper's Test";
+// [id, name, set, equip type, armor type, weapon type]
+const ITEMS = [
+    [700001, 'Test Helmet', SET, 1, 2, 0], [700002, 'Test Hat', SET, 1, 1, 0], [700003, 'Test Guards', SET, 9, 2, 0],
+    [700004, 'Test Boots', SET, 10, 2, 0], [700005, 'Test Ring', SET, 12, 0, 0], [700006, 'Test Dagger', SET, 5, 0, 11],
+    [700007, 'Test Greatsword', SET, 6, 0, 4], [700008, "Shopper's Test Lookalike", 'Another Set', 1, 2, 0], [700009, 'Other Helmet', 'Another Set', 1, 2, 0],
+];
+
+async function fixture(t) {
+    const sandbox = createSandbox();
+    t.after(() => sandbox.dispose());
+    const base = `http://127.0.0.1:${await sandbox.start()}`;
+    await query(sandbox.dbPath, 'DELETE FROM guild_trader_listings');
+    for (const [id, name, set, equip_type, armor_type, weapon_type] of ITEMS) {
+        await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, set_name, rarity, metadata) VALUES (?, ?, 'Apparel', ?, 4, ?)`,
+            [id, name, set, JSON.stringify({ raw: { equip_type, armor_type, weapon_type } })]);
+    }
+    const { token } = await fetch(`${base}/api/dev/bypass-login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 1 }),
+    }).then(r => r.json());
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+    let uid = 0;
+    const listing = (id, total_price, trait_id) => ({
+        uid: String(++uid), guild_id: '88', game_item_id: id, item_name: ITEMS.find(item => item[0] === id)[1], seller_name: `@S${uid}`, total_price,
+        quantity: 1, guild_name: 'Shop Guild', location: 'Test City', level: 50, quality: 4, trait_id, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
+    });
+    const post = async (path, body) => {
+        const response = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+        assert.equal(response.status, 200, await response.clone().text());
+        return response.json();
+    };
+    const get = async path => {
+        const response = await fetch(base + path, { headers });
+        assert.equal(response.status, 200, await response.clone().text());
+        return response.json();
+    };
+    const [build] = await query(sandbox.dbPath, `INSERT INTO builds (title, class, role) VALUES ('Shopping', 'Templar', 'Tank') RETURNING id, author`);
+    for (const [slot, name, type, trait] of [
+        [0, 'Head', 'Medium Armor', 'Divines'], [7, 'Legs', 'Medium Armor', 'Divines'], [8, 'Feet', 'Medium Armor', 'Divines'],
+        [9, 'Ring 1', 'Ring', 'Bloodthirsty'], [11, 'Ring 2', 'Ring', 'Infused'], [4, 'Main Hand 1', 'One-Handed Dagger', 'Charged'],
+    ]) {
+        await query(sandbox.dbPath, `INSERT INTO build_items (build_id, slot_id, slot_name, item_name, set_name, item_type, trait_name, is_tradeable)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1)`, [build.id, slot, name, `Test ${name}`, SET, type, trait]);
+    }
+    const wear = async (name, gear) => (await post('/api/characters/upload-gear', {
+        character_name: name,
+        gear: gear.map(([slot_id, id, trait_name]) => ({ slot_id, game_item_id: id, item_name: ITEMS.find(item => item[0] === id)[1], set_name: ITEMS.find(item => item[0] === id)[2], trait_name })),
+    })).character_id;
+    const sell = listings => post('/api/market/upload-scans', { lifecycle_version: 1, server: 'NA', observations: listings.map(args => listing(...args)), purchases: [] });
+    const compare = async id => Object.fromEntries((await get(`/api/builds/${build.id}/diff/${id}`)).slot_diffs.map(diff => [diff.slot_name, diff.status]));
+    const shop = async id => {
+        const result = await get(`/api/builds/${build.id}/deals${id ? `?character_id=${id}` : ''}`);
+        return { ...result, slots: Object.fromEntries(result.deals_by_slot.map(slot => [slot.slot_name, slot])) };
+    };
+    return { sandbox, base, build, wear, sell, compare, shop };
+}
+
+test('only correct pieces are skipped; empty, wrong item and wrong trait slots are searched', async t => {
+    const { build, wear, sell, compare, shop, base } = await fixture(t);
+    assert.equal(build.author, null, 'no made-up default author');
+    await sell([[700001, 500, 18], [700001, 300, 13], [700002, 10, 18], [700008, 1, 18], [700003, 400, 13], [700003, 900, 18], [700004, 250, 18],
+        [700005, 1000, 31], [700005, 700, 22], [700006, 800, 2], [700007, 5, 2]]);
+    // Slot numbers as the game sends them: legs 8, feet 9, rings 11 and 12.
+    const id = await wear('Shopper', [[0, 700009, 'Divines'], [8, 700003, 'Reinforced'], [9, 700004, 'Divines'], [11, 700005, 'Infused']]);
+    assert.deepEqual(await compare(id), {
+        Head: 'missing', Legs: 'trait_mismatch', Feet: 'matched', 'Ring 1': 'missing', 'Ring 2': 'matched', 'Main Hand 1': 'missing',
+    });
+    const { slots, total_items_checked, total_estimated_gold, different_trait_count } = await shop(id);
+    assert.deepEqual(Object.keys(slots).sort(), ['Head', 'Legs', 'Main Hand 1', 'Ring 1']);
+    assert.equal(total_items_checked, 4);
+    // Right set and weight only; the right trait comes first even when it costs more.
+    assert.deepEqual(slots.Head.listings.map(l => [l.item_name, l.price, l.trait_name, l.trait_matches]),
+        [['Test Helmet', 500, 'Divines', true], ['Test Helmet', 300, 'Reinforced', false]]);
+    // The wrong trait is already worn, so another wrong trait is not offered.
+    assert.deepEqual(slots.Legs.listings.map(l => l.price), [900]);
+    assert.deepEqual(slots['Main Hand 1'].listings.map(l => l.item_name), ['Test Dagger']);
+    assert.equal(slots['Ring 1'].cheapest_price, 1000);
+    assert.equal(total_estimated_gold, 500 + 900 + 1000 + 800);
+    assert.equal(different_trait_count, 0);
+    assert.equal((await fetch(`${base}/api/builds/${build.id}/deals?server=X'`)).status, 400);
+});
+
+test('two rings need two listings, and a different trait is reported', async t => {
+    const { sell, shop } = await fixture(t);
+    await sell([[700005, 1000, 22]]);
+    let result = await shop();
+    assert.deepEqual([result.slots['Ring 1'].cheapest_price, result.slots['Ring 2'].cheapest_price], [1000, null]);
+    assert.deepEqual([result.slots['Ring 1'].cheapest_trait, result.slots['Ring 1'].trait_matches], ['Arcane', false]);
+    assert.deepEqual([result.total_estimated_gold, result.different_trait_count], [1000, 1]);
+    await sell([[700005, 1200, 22]]);
+    result = await shop();
+    assert.deepEqual([result.slots['Ring 1'].cheapest_price, result.slots['Ring 2'].cheapest_price], [1000, 1200]);
+});
+
+test('gear matches by set, weight, weapon and trait in either slot numbering', () => {
+    const piece = (slot_id, extra) => ({ slot_id, slot_name: String(slot_id), set_name: 'Perfected Test Set', trait_name: 'Divines', item_name: 'x', ...extra });
+    const worn = (slot_id, extra) => ({ slot_id, set_name: 'Test Set', trait_name: 'Divines', item_name: 'y', ...extra });
+    const status = (build, gear) => compareGear(build, gear).map(row => row.status);
+    const legsAndFeet = [piece(7, { item_type: 'Medium Armor' }), piece(8, { item_type: 'Medium Armor' })];
+    assert.deepEqual(status(legsAndFeet, [worn(8), worn(9, { set_name: 'Other' })]), ['matched', 'missing'], 'game numbering');
+    assert.deepEqual(status(legsAndFeet, [worn(7), worn(8, { set_name: 'Other' })]), ['matched', 'missing'], 'older numbering');
+    assert.deepEqual(status([legsAndFeet[0]], [worn(8, { armor_type: 1 })]), ['missing'], 'light instead of medium');
+    const bow = [piece(12, { item_type: 'Bow' })];
+    assert.deepEqual(status(bow, [worn(20, { weapon_type: 8 })]), ['matched']);
+    assert.deepEqual(status(bow, [worn(20, { weapon_type: 12 })]), ['missing']);
+    // A leftover row from an older upload does not hide the current piece.
+    assert.deepEqual(status([legsAndFeet[0]], [worn(7, { set_name: 'Old', updated_at: '2026-01-01' }), worn(8, { equip_type: 9, updated_at: '2026-12-01' })]), ['matched']);
+    assert.deepEqual(status([piece(0)], [worn(0, { set_name: 'Set' })]), ['missing'], 'part of a set name is not a match');
+    assert.deepEqual(status([piece(0)], [worn(0, { trait_name: null, trait_id: 18 })]), ['matched'], 'trait known only by number');
+});
+
+test('example builds credit nobody, including ones already saved', async t => {
+    assert.ok(CURATED_BUILDS.every(build => !build.author && !build.source_url));
+    const { sandbox } = await fixture(t);
+    await query(sandbox.dbPath, `UPDATE builds SET author = 'Some Creator', source_url = 'https://example.com' WHERE is_curated = 1`);
+    await sandbox.stop();
+    await sandbox.start();
+    const rows = await query(sandbox.dbPath, 'SELECT author, source_url FROM builds WHERE is_curated = 1');
+    assert.equal(rows.length, 8);
+    assert.ok(rows.every(row => row.author === null && row.source_url === null));
+});
