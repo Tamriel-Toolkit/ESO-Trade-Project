@@ -15,6 +15,7 @@ const SANDBOX_FILES = [
     'sqlite_writer.js',
     'listing_lifecycle.js',
     'listing_lifecycle.sql',
+    'market_offers.sql',
     'price_history.sql',
     'price_refresh.sql',
     'proxy_config.js',
