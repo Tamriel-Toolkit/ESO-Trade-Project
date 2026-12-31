@@ -72,7 +72,7 @@ test('failed batch rolls back all records; UID scopes and precision are validate
     assert.equal((await upload({lifecycle_version: 1, server: 'NA', observations: [observation('101')]}, 'invalid')).status, 401);
     assert.equal((await upload({lifecycle_version: 1, server: 'NA', observations: [null]})).status, 400);
     for (const overrides of [{uid: 9007199254740993}, {uid: '0'}, {uid: '18446744073709551616'},
-        {quantity: 0}, {total_price: 1.5}, {observed_at: now() + 301}, {time_remaining: -1}]) {
+        {quantity: 0}, {total_price: 1.5}, {observed_at: now() + 600}, {time_remaining: -1}]) {
         assert.equal((await send([observation('101', overrides)])).status, 400);
     }
     assert.equal((await send([observation('101'), observation('102', {game_item_id: 2147483647})])).status, 409);

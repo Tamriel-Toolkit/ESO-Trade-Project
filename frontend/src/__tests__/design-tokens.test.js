@@ -79,7 +79,7 @@ describe('color tokens (#104)', () => {
 
     const uiDir = new URL('../components/ui/', import.meta.url);
     for (const file of readdirSync(uiDir)) {
-      if (!file.endsWith('.jsx') || file === 'alliance-icons.jsx') continue;
+      if (!file.endsWith('.jsx')) continue;
       const content = readFileSync(new URL(file, uiDir), 'utf8');
       expect(content.match(/#[0-9a-fA-F]{3,8}\b/g), `raw hex in components/ui/${file}`).toBeNull();
     }

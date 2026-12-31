@@ -115,14 +115,14 @@ describe('build presentation and workflow parity', () => {
     expect(await screen.findByText("Order's Wrath Hat")).toBeVisible();
   });
 
-  it('preserves equipment bars and does not expose deletion for a curated build', async () => {
+  it('lists every piece, opens its details by click and does not offer to delete an example', async () => {
     render(<MemoryRouter><BuildDetailModal buildId={1} onClose={vi.fn()} /></MemoryRouter>);
-    await screen.findByText(build.title);
+    const gear = await screen.findByRole('table', { name: 'Gear' });
+    expect(within(gear).getByRole('row', { name: /Ring 1.*Deadly Ring.*Deadly Strike.*Bloodthirsty.*Epic/ })).toBeVisible();
+    expect(screen.queryByText('More damage to enemies on low Health')).not.toBeVisible();
+    await userEvent.click(within(gear).getByRole('button', { name: 'Deadly Ring' }));
+    expect(screen.getByText('More damage to enemies on low Health')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Delete build' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Front Bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Back Bar', exact: true }));
-    expect(screen.getByRole('button', { name: 'Back Bar', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Set bonuses · back bar')).toBeVisible();
   });
 
   it('credits nobody for an example build and says when the cheapest listing has another trait', async () => {
@@ -131,8 +131,8 @@ describe('build presentation and workflow parity', () => {
     render(<MemoryRouter><BuildDetailModal buildId={1} initialTab="diff" onClose={vi.fn()} /></MemoryRouter>);
     expect(await screen.findByText('Arcane')).toBeVisible();
     expect(screen.getByText(/Includes 1 with a different trait/)).toBeVisible();
-    expect(screen.getByText('Example')).toBeVisible();
-    expect(screen.queryByText(/^By/)).not.toBeInTheDocument();
+    expect(screen.getByText(/, Example$/)).toBeVisible();
+    expect(screen.queryByText(/By /)).not.toBeInTheDocument();
   });
 
   it('preserves comparison requests, server switching and structured marketplace destination', async () => {

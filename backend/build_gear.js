@@ -84,6 +84,15 @@ function wornBySlot(gear) {
     return worn;
 }
 
+const SLOT_NAMES = [['head', 'Head'], ['shoulders', 'Shoulders'], ['chest', 'Chest'], ['hands', 'Hands'], ['waist', 'Waist'], ['legs', 'Legs'], ['feet', 'Feet'],
+    ['neck', 'Necklace'], ['ring1', 'Ring 1'], ['ring2', 'Ring 2'], ['main', 'Front bar'], ['off', 'Front bar, off hand'], ['back-main', 'Back bar'], ['back-off', 'Back bar, off hand']];
+
+/** Every slot in display order with the piece worn there, or null. */
+function gearSlots(gear) {
+    const worn = wornBySlot(gear);
+    return SLOT_NAMES.map(([slot, name]) => ({ slot, name, item: worn[slot] || null }));
+}
+
 /** Compares each build piece with what the character wears. Ring order does not matter. */
 function compareGear(buildItems, gear) {
     const compare = worn => buildItems.map(target => {
@@ -104,4 +113,4 @@ const CHARACTER_GEAR_SQL = `
     FROM character_gear cg LEFT JOIN items i ON i.game_item_id = cg.game_item_id AND json_valid(i.metadata)
     WHERE cg.character_id = ?`;
 
-module.exports = { CHARACTER_GEAR_SQL, compareGear, matchingItems, traitIds, traitName };
+module.exports = { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchingItems, traitIds, traitName };

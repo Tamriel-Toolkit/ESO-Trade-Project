@@ -115,3 +115,16 @@ test('items to research are matched by type, not by words in the name', async t 
     const eu = await owner.call('GET', `/api/characters/${character.id}/trait-matches?server=EU`);
     assert.equal(eu.body.available_matches_count, 0);
 });
+
+test('a profile lists every slot in order with the piece the game says is worn there', async t => {
+    const { account } = await fixture(t);
+    const owner = await account('SyncSlots');
+    // Game slot numbers: legs 8, feet 9, rings 11 and 12, hands 16, back bar 20.
+    const gear = [[8, 'Greaves'], [9, 'Sabatons'], [11, 'First Ring'], [12, 'Second Ring'], [16, 'Gauntlets'], [20, 'Back Bow']];
+    const { character_id } = (await owner.call('POST', '/api/characters/upload-gear', {
+        character_name: 'Slot Hero', gear: gear.map(([slot_id, item_name]) => ({ slot_id, item_name })) })).body;
+    const { slots } = (await owner.call('GET', `/api/characters/${character_id}/profile`)).body;
+    assert.equal(slots.length, 14);
+    assert.deepEqual(slots.filter(slot => slot.item).map(slot => [slot.name, slot.item.item_name]), [
+        ['Hands', 'Gauntlets'], ['Legs', 'Greaves'], ['Feet', 'Sabatons'], ['Ring 1', 'First Ring'], ['Ring 2', 'Second Ring'], ['Back bar', 'Back Bow']]);
+});

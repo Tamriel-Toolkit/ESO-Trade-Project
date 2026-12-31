@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 
-// Keep the selected realm, filters and page in the URL so opening an order or
+// Keep the selected server, filters and page in the URL so opening an order or
 // returning from sign-in preserves the same set of results.
 export function useOrderFilters(options) {
   const [params, setParams] = useSearchParams();

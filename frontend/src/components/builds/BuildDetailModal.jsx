@@ -3,21 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { X, Shield, CheckCircle2, RefreshCw, ExternalLink, ShoppingCart, AlertTriangle, Check, Search, Trash2 } from "lucide-react";
 import { fetchBuildById, fetchBuildGearDiff, fetchBuildDeals, fetchCharacters, deleteBuild } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
-import { AnatomicalEquipmentDiagram } from "@/components/character/AnatomicalEquipmentDiagram";
+import { GearList } from "@/components/character/GearList";
 import { getEsoIconUrl } from "@/lib/utils";
 import { EsoTooltip } from "@/components/ui/tooltip";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { buildMarketplaceUrl } from '@/lib/marketplaceFilters';
 import "@/styles/requests-builds.css";
 
-const ROLE_COLORS = {
-    "Magicka DPS": "text-sky-400 border-sky-500/40 bg-sky-950/20",
-    "Stamina DPS": "text-emerald-400 border-emerald-500/40 bg-emerald-950/20",
-    "Tank": "text-amber-400 border-amber-500/40 bg-amber-950/20",
-    "Healer": "text-yellow-300 border-yellow-500/40 bg-yellow-950/20",
-    "Solo / Arena": "text-purple-400 border-purple-500/40 bg-purple-950/20",
-    "PvP": "text-red-400 border-red-500/40 bg-red-950/20"
-};
+const SLOT_ORDER = [0, 3, 2, 16, 6, 7, 8, 1, 9, 10, 11, 4, 5, 12, 20, 13, 21];
 
 export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuildDeleted }) {
     const dialogRef = useDialogFocus(Boolean(buildId), onClose);
@@ -28,7 +21,6 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
     const [attempt, setAttempt] = useState(0);
     const [deleting, setDeleting] = useState(false);
     const [activeTab, setActiveTab] = useState(initialTab === "deals" ? "diff" : initialTab); // "gear", "diff"
-    const [activeWeaponBar, setActiveWeaponBar] = useState("front"); // "front" or "back"
     const [characters, setCharacters] = useState([]);
     const [selectedCharId, setSelectedCharId] = useState("");
     const [diffData, setDiffData] = useState(null);
@@ -61,26 +53,10 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
         return () => { active = false; };
     }, [buildId, user?.id, attempt]);
 
-    // Format build items into gearBySlot mapping for AnatomicalEquipmentDiagram
-    const gearBySlot = useMemo(() => {
-        if (!build?.items) return {};
-        const map = {};
-        build.items.forEach((item) => {
-            map[item.slot_id] = {
-                ...item,
-                item_icon: item.item_icon || item.icon_url,
-                item_name: item.item_name,
-                set_name: item.set_name,
-                quality: item.quality,
-                trait_name: item.trait_name,
-                trait_id: item.trait_id,
-                enchantment: item.enchantment,
-                is_tradeable: item.is_tradeable,
-                source_location: item.source_location
-            };
-        });
-        return map;
-    }, [build]);
+    const slots = useMemo(() => [...(build?.items || [])]
+        .sort((a, b) => SLOT_ORDER.indexOf(a.slot_id) - SLOT_ORDER.indexOf(b.slot_id))
+        .map(item => ({ slot: `slot-${item.slot_id}`, name: item.slot_name, item: { ...item, item_icon: item.item_icon || item.icon_url } })), [build]);
+    const buyable = build?.items?.filter(item => item.is_tradeable).length || 0;
 
     // Fetch Diff and Deals together when on comparison tab or character changes
     useEffect(() => {
@@ -146,43 +122,21 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                 {/* Modal Header */}
                 <div className="exchange-modal-heading">
                     <div>
-                        <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
-                            {build?.is_curated ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold bg-secondary text-primary border border-primary/40">
-                                    Example
-                                </span>
-                            ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40">
-                                    Player build
-                                </span>
-                            )}
-                            <span className={`px-2.5 py-0.5 text-sm font-semibold border ${ROLE_COLORS[build?.role] || "text-gray-300 border-gray-700 bg-gray-900/40"}`}>
-                                {build?.role}
-                            </span>
-                            <span className="px-2.5 py-0.5 text-sm font-semibold text-primary border border-primary/30 bg-recess">
-                                {build?.class}
-                            </span>
-                        </div>
                         <h2 className="text-xl sm:text-2xl font-bold text-foreground">
                             {build ? build.title : loading ? "Loading build…" : "Build unavailable"}
                         </h2>
-                        {build?.author && (
+                        {build && (
                             <p className="text-sm text-muted-foreground mt-0.5">
-                                By <span className="text-primary font-medium">{build.author}</span>
+                                {[build.class === "All" ? "Any class" : build.class, build.role, build.is_curated ? "Example" : build.author && `By ${build.author}`].filter(Boolean).join(", ")}
                                 {build.source_url && (
-                                    <a 
-                                        href={build.source_url} 
-                                        target="_blank" 
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 ml-2 text-primary hover:text-foreground underline"
-                                    >
+                                    <a href={build.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 ml-2 text-primary underline">
                                         Guide <ExternalLink className="size-3" />
                                     </a>
                                 )}
                             </p>
                         )}
                     </div>
-                    
+
                     <div className="flex items-center gap-2 shrink-0">
                         {Boolean(user && build && !build.is_curated && (build.user_id === user.id || user.role === "admin")) && (
                             <EsoTooltip content="Delete this build" side="bottom">
@@ -265,104 +219,12 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                             <button className="exchange-secondary mt-3" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>
                     ) : (
                         <>
-                            {/* TAB 1: EQUIPMENT LOADOUT & SET BONUSES */}
                             {activeTab === "gear" && (
-                                <div className="space-y-5">
-                                    {build?.description && (
-                                        <div className="p-3.5 bg-card border border-border text-sm text-muted-foreground leading-relaxed">
-                                            {build.description}
-                                        </div>
-                                    )}
-
-                                    {/* Anatomical Diagram + Active Sets Sidebar Layout */}
-                                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                                        {/* Left 2 Cols: Full Anatomical Equipment Diagram with Bar Toggle */}
-                                        <div className="lg:col-span-2 space-y-3">
-                                            <div className="flex items-center justify-between bg-card px-3 py-2 border border-border">
-                                                <span className="font-bold text-sm text-primary flex items-center gap-1.5">
-                                                    Weapon bar
-                                                </span>
-
-                                                {/* Weapon Bar Toggle */}
-                                                <div className="flex items-center gap-1 bg-recess p-0.5 border border-border">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setActiveWeaponBar("front")}
-                                                        aria-pressed={activeWeaponBar === "front"}
-                                                        className={`px-3 py-1 text-sm font-bold border transition-all cursor-pointer ${
-                                                            activeWeaponBar === "front" ? "bg-primary text-black border-primary" : "text-muted-foreground border-transparent hover:text-foreground"
-                                                        }`}
-                                                    >
-                                                        Front Bar
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setActiveWeaponBar("back")}
-                                                        aria-pressed={activeWeaponBar === "back"}
-                                                        className={`px-3 py-1 text-sm font-bold border transition-all cursor-pointer ${
-                                                            activeWeaponBar === "back" ? "bg-primary text-black border-primary" : "text-muted-foreground border-transparent hover:text-foreground"
-                                                        }`}
-                                                    >
-                                                        Back Bar
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            <AnatomicalEquipmentDiagram gearBySlot={gearBySlot} activeBar={activeWeaponBar} />
-                                        </div>
-
-                                        {/* Right 1 Col: Active Set Bonuses Sidebar & Acquisition Summary */}
-                                        <div className="space-y-4 text-sm">
-                                            {/* Active Set Bonus Counter */}
-                                            <div className="p-4 bg-card border border-border space-y-3">
-                                                <span className="font-bold text-sm text-primary block flex items-center justify-between border-b border-border pb-2">
-                                                    <span>Set bonuses · {activeWeaponBar} bar</span>
-                                                </span>
-
-                                                {build?.sets && build.sets.length > 0 ? (
-                                                    <div className="space-y-2.5">
-                                                        {build.sets.map((s) => (
-                                                            <div key={s.name} className="p-2.5 bg-recess border border-border flex items-center justify-between">
-                                                                <div>
-                                                                    <div className="font-bold text-sm text-foreground">{s.name}</div>
-                                                                </div>
-                                                                <span className="px-2 py-0.5 bg-secondary text-primary tabular-nums text-xs font-bold">
-                                                                    {s.count} pcs
-                                                                </span>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <p className="text-xs text-muted-foreground italic">No set bonuses.</p>
-                                                )}
-                                            </div>
-
-                                            {/* Acquisition Summary */}
-                                            <div className="p-4 bg-card border border-border space-y-3">
-                                                <span className="font-bold text-sm text-primary block border-b border-border pb-2">
-                                                    Where it comes from
-                                                </span>
-                                                <div className="space-y-2.5 text-xs">
-                                                    <div className="flex items-center justify-between">
-                                                        <span className="text-emerald-400 font-medium flex items-center gap-1">
-                                                            <ShoppingCart className="size-3" /> Tradeable:
-                                                        </span>
-                                                        <span className="font-bold text-foreground tabular-nums">
-                                                            {build?.items?.filter(i => i.is_tradeable).length || 0} slots
-                                                        </span>
-                                                    </div>
-                                                    <div className="flex items-center justify-between">
-                                                        <span className="text-red-400 font-medium flex items-center gap-1">
-                                                            Bound:
-                                                        </span>
-                                                        <span className="font-bold text-foreground tabular-nums">
-                                                            {build?.items?.filter(i => !i.is_tradeable).length || 0} slots
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                                <div>
+                                    {build.description && <p className="mb-3 text-sm text-muted-foreground">{build.description}</p>}
+                                    <GearList slots={slots} label="Gear" />
+                                    {build.sets?.length > 0 && <p className="character-traits"><strong>Sets:</strong> {build.sets.map(set => `${set.count} ${set.name}`).join(", ")}</p>}
+                                    <p className="character-traits"><strong>Can buy:</strong> {buyable} of {slots.length}</p>
                                 </div>
                             )}
 
