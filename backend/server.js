@@ -2,7 +2,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const dotenv = require("dotenv");
-const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, searchWords } = require('./marketplace_filters');
+const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
 const { CHARACTER_GEAR_SQL, compareGear, matchingItems, traitIds, traitName } = require('./build_gear');
 
 const isTestSandboxChild = Boolean(
@@ -2783,13 +2783,20 @@ app.get("/api/sets", (req, res) => {
  * Returns all builds, optionally filtered by class, role, is_curated, or search query.
  */
 app.get("/api/builds", async (req, res) => {
-    const { class: buildClass, role, is_curated, search, limit = 50, offset = 0 } = req.query;
+    const { class: buildClass, role, is_curated, search, sort = "examples", limit = 50, offset = 0 } = req.query;
     const pageSize = Number(limit);
     const start = Number(offset);
     if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100 ||
         !Number.isSafeInteger(start) || start < 0) {
         return res.status(400).json({ error: "Use a limit from 1 to 100 and a nonnegative offset." });
     }
+    // Each order ends with the ID, so pages never repeat or skip a build.
+    const orders = { examples: "is_curated DESC, created_at DESC, id DESC", newest: "created_at DESC, id DESC", title: "title COLLATE NOCASE ASC, id ASC" };
+    if (Object.values(req.query).some(value => typeof value !== "string" || value.length > 200) || !Object.hasOwn(orders, sort)
+        || !["", "0", "1", undefined].includes(is_curated)) {
+        return res.status(400).json({ error: "Invalid build filters." });
+    }
+    const order = orders[sort];
     const conditions = [];
     const params = [];
     if (buildClass && buildClass !== "All") {
@@ -2805,23 +2812,23 @@ app.get("/api/builds", async (req, res) => {
         params.push(Number(is_curated));
     }
     if (search) {
-        conditions.push(`(b.title LIKE ? OR b.description LIKE ? OR b.author LIKE ? OR EXISTS (
-            SELECT 1 FROM build_items bi WHERE bi.build_id = b.id AND bi.set_name LIKE ?
-        ))`);
-        params.push(...Array(4).fill(`%${search}%`));
+        const match = wordsMatch(searchWords(search), [nameLike("b.title"), nameLike("b.description"), nameLike("b.author"),
+            `b.id IN (SELECT build_id FROM build_items WHERE ${nameLike("set_name")})`]);
+        conditions.push(match.sql);
+        params.push(...match.params);
     }
     const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
     try {
         const rows = await dbAll(`
-            WITH matches AS (SELECT b.* FROM builds b ${where}),
-                 page AS (SELECT * FROM matches ORDER BY is_curated DESC, created_at DESC, id DESC LIMIT ? OFFSET ?)
+            WITH matches AS MATERIALIZED (SELECT b.* FROM builds b ${where}),
+                 page AS (SELECT * FROM matches ORDER BY ${order} LIMIT ? OFFSET ?)
             SELECT counts.total, p.*,
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id) AS total_items,
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 1) AS tradeable_items,
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 0) AS bop_items,
                 (SELECT GROUP_CONCAT(DISTINCT set_name) FROM build_items WHERE build_id = p.id) AS distinct_sets
             FROM (SELECT COUNT(*) AS total FROM matches) counts LEFT JOIN page p ON 1=1
-            ORDER BY p.is_curated DESC, p.created_at DESC, p.id DESC
+            ORDER BY ${order}
         `, [...params, pageSize, start]);
         const builds = rows.filter(row => row.id != null).map(({ total, ...row }) => ({
             ...row, sets: row.distinct_sets ? row.distinct_sets.split(",") : []
@@ -3937,9 +3944,9 @@ async function readTradeRequests(req, res) {
     if (q.category) buildCategoryCondition("tr", q.category, conditions, params);
     if (q.subcategory) buildSubcategoryCondition("tr", q.subcategory, conditions, params);
     if (q.search) {
-        const pattern = `%${q.search}%`;
-        if (mine) add("(tr.item_name LIKE ? OR tr.set_name LIKE ? OR tr.delivery_notes LIKE ?)", pattern, pattern, pattern);
-        else add("(tr.item_name LIKE ? OR tr.set_name LIKE ?)", pattern, pattern);
+        const places = ["tr.item_name", "tr.set_name", ...(mine ? ["tr.delivery_notes"] : [])].map(nameLike);
+        const match = wordsMatch(searchWords(q.search), places);
+        add(match.sql, ...match.params);
     }
     for (const [key, comparison] of [["min_gold", ">="], ["max_gold", "<="]]) {
         if (!q[key]) continue;

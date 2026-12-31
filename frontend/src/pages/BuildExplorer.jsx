@@ -1,381 +1,150 @@
-import React, { useState, useEffect } from "react";
-import { Link, useMatch, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Shield, Sparkles, Sword, Search, Plus, RefreshCw, User, BookOpen, Trash2, Flame, Zap, Skull, Sun, Award, Crosshair } from "lucide-react";
-import { fetchBuilds, deleteCustomBuild } from "@/api/api";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
+import { X } from "lucide-react";
+import { fetchBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
-import { EsoSelect } from "@/components/ui/eso-select";
-import { EsoTooltip } from "@/components/ui/tooltip";
+import { MarketSelect } from "@/components/MarketSelect";
+import { Pager } from "@/components/Pager";
 import { BuildDetailModal } from "@/components/builds/BuildDetailModal";
 import { BuildCreatorModal } from "@/components/builds/BuildCreatorModal";
+import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 
-const CLASS_OPTIONS = [
-    { value: "All Classes", label: "All Classes", icon: <User className="size-4 text-primary" /> },
-    { value: "Arcanist", label: "Arcanist", icon: <BookOpen className="size-4 text-lime-400" /> },
-    { value: "Dragonknight", label: "Dragonknight", icon: <Flame className="size-4 text-orange-400" /> },
-    { value: "Necromancer", label: "Necromancer", icon: <Skull className="size-4 text-cyan-400" /> },
-    { value: "Nightblade", label: "Nightblade", icon: <Sword className="size-4 text-red-400" /> },
-    { value: "Sorcerer", label: "Sorcerer", icon: <Zap className="size-4 text-purple-400" /> },
-    { value: "Templar", label: "Templar", icon: <Sun className="size-4 text-primary-hover" /> },
-    { value: "Warden", label: "Warden", icon: <Sparkles className="size-4 text-emerald-400" /> }
-];
+const PAGE_SIZE = 25;
+const CLASSES = ["Arcanist", "Dragonknight", "Necromancer", "Nightblade", "Sorcerer", "Templar", "Warden"];
+const ROLES = ["Magicka DPS", "Stamina DPS", "Tank", "Healer", "Solo / Arena", "PvP"];
+const SOURCES = { players: "Players", examples: "Examples" };
+const SORTS = { newest: "Newest", examples: "Examples first", title: "Name, A to Z" };
+const LABELS = { search: "Search", class: "Class", role: "Role", from: "From" };
 
-const ROLE_OPTIONS = [
-    { value: "All Roles", label: "All Roles", icon: <Shield className="size-4 text-primary" /> },
-    { value: "Magicka DPS", label: "Magicka DPS", icon: <Zap className="size-4 text-sky-400" /> },
-    { value: "Stamina DPS", label: "Stamina DPS", icon: <Sword className="size-4 text-emerald-400" /> },
-    { value: "Tank", label: "Tank", icon: <Shield className="size-4 text-amber-400" /> },
-    { value: "Healer", label: "Healer", icon: <Sun className="size-4 text-yellow-300" /> },
-    { value: "Solo / Arena", label: "Solo / Arena", icon: <Award className="size-4 text-purple-400" /> },
-    { value: "PvP", label: "PvP", icon: <Crosshair className="size-4 text-red-400" /> }
-];
-
-const ROLE_STYLES = {
-    "Magicka DPS": "text-sky-400 border-sky-500/40 bg-sky-950/20",
-    "Stamina DPS": "text-emerald-400 border-emerald-500/40 bg-emerald-950/20",
-    "Tank": "text-amber-400 border-amber-500/40 bg-amber-950/20",
-    "Healer": "text-yellow-300 border-yellow-500/40 bg-yellow-950/20",
-    "Solo / Arena": "text-purple-400 border-purple-500/40 bg-purple-950/20",
-    "PvP": "text-red-400 border-red-500/40 bg-red-950/20"
-};
+function BuildRow({ build, search }) {
+  const open = { pathname: `/builds/${build.id}`, search };
+  const compare = new URLSearchParams(search);
+  compare.set("tab", "diff");
+  const total = build.tradeable_items + build.bop_items;
+  return <tr role="row">
+    <td role="cell" className="cell-build">
+      <Link className="row-open" to={open} state={{ fromBuildList: true }}>{build.title}</Link>
+      {build.description && <small className="line-clamp-1">{build.description}</small>}
+    </td>
+    <td role="cell" className="cell-class">{build.class === "All" ? "Any class" : build.class}</td>
+    <td role="cell" className="cell-role">{build.role}</td>
+    <td role="cell" className="cell-sets">{build.sets?.join(", ") || "–"}</td>
+    <td role="cell" className="cell-buyable">{total ? `${build.tradeable_items} of ${total}` : "–"}</td>
+    <td role="cell" className="cell-author">{build.is_curated ? "Example" : build.author || "Unknown"}</td>
+    <td role="cell" className="cell-action">
+      <Link className="market-link" to={{ pathname: open.pathname, search: compare.toString() }} state={{ fromBuildList: true }} aria-label={`Compare gear with ${build.title}`}>Compare</Link>
+    </td>
+  </tr>;
+}
 
 export function BuildExplorer() {
-    const { user } = useAuth();
-    const [builds, setBuilds] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [params, setParams] = useSearchParams();
-    const selectedClass = params.get("class") || "All Classes";
-    const selectedRole = params.get("role") || "All Roles";
-    const submittedSearch = params.get("search") || "";
-    const [searchQuery, setSearchQuery] = useState(submittedSearch);
-    useEffect(() => { setSearchQuery(submittedSearch); }, [submittedSearch]);
-    const rawPage = Number(params.get("page"));
-    const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
-    const updateBrowse = (patch, replace = false) => {
-        setParams(current => {
-            const next = new URLSearchParams(current);
-            for (const [key, value] of Object.entries(patch)) {
-                if (!value || (key === "page" && value === 1)) next.delete(key);
-                else next.set(key, String(value));
-            }
-            return next;
-        }, { replace });
-    };
-    const setPage = (value, replace = false) => updateBrowse({ page: value }, replace);
-    const [total, setTotal] = useState(0);
-    const [error, setError] = useState(false);
-    const [revision, setRevision] = useState(0);
-    const pageSize = 24;
-    const loadBuilds = () => setRevision(value => value + 1);
-    
-    // Modal states
-    const location = useLocation();
-    const navigate = useNavigate();
-    const inspectBuildId = useMatch("/builds/:buildId")?.params.buildId;
-    const inspectInitialTab = new URLSearchParams(location.search).get("tab") === "diff" ? "diff" : "gear";
-    const browse = new URLSearchParams(params);
-    browse.delete("tab");
-    const browseLocation = "/builds" + (browse.size ? "?" + browse : "");
-    const closeBuild = () => location.state?.fromBuildList ? navigate(-1) : navigate(browseLocation, { replace: true });
-    const [isCreatorOpen, setIsCreatorOpen] = useState(false);
+  const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const pick = (key, options) => (options.includes(params.get(key)) ? params.get(key) : "");
+  const filters = {
+    search: params.get("search") || "", class: pick("class", CLASSES), role: pick("role", ROLES), from: pick("from", Object.keys(SOURCES)),
+  };
+  const sort = pick("sort", Object.keys(SORTS)) || "newest";
+  const rawPage = Number(params.get("page"));
+  const page = Number.isSafeInteger(rawPage * PAGE_SIZE) && rawPage > 0 ? rawPage : 1;
+  const [draft, setDraft] = useState(filters.search);
+  useEffect(() => { setDraft(filters.search); }, [filters.search]);
+  const [state, setState] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const [creating, setCreating] = useState(false);
 
-    useEffect(() => {
-        let active = true;
-        setLoading(true);
-        setError(false);
-        fetchBuilds({
-            class: selectedClass !== "All Classes" ? selectedClass : undefined,
-            role: selectedRole !== "All Roles" ? selectedRole : undefined,
-            search: submittedSearch || undefined,
-            limit: pageSize, offset: (page - 1) * pageSize,
-        }).then(result => {
-            if (!active) return;
-            if (!result?.success) throw new Error("Build search failed");
-            const total = result.total ?? result.builds.length;
-            const lastPage = Math.max(1, Math.ceil(total / pageSize));
-            if (page > lastPage) { setPage(lastPage, true); return; }
-            setTotal(total);
-            setBuilds(result.builds);
-            setLoading(false);
-        }).catch(() => {
-            if (active) { setError(true); setLoading(false); }
-        });
-        return () => { active = false; };
-    }, [selectedClass, selectedRole, submittedSearch, page, revision]);
+  // Any change other than the page itself starts again at page 1.
+  const update = (patch, options) => setParams(current => {
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries({ page: "", ...patch })) {
+      if (!value || (key === "page" && value === 1) || (key === "sort" && value === "newest")) next.delete(key);
+      else next.set(key, String(value));
+    }
+    return next;
+  }, options);
 
-    const handleSearchSubmit = event => {
-        event.preventDefault();
-        updateBrowse({ search: searchQuery.trim(), page: 1 });
-        if (submittedSearch === searchQuery.trim() && page === 1) loadBuilds();
-    };
+  const query = JSON.stringify({
+    class: filters.class || undefined, role: filters.role || undefined, search: filters.search || undefined,
+    is_curated: filters.from ? Number(filters.from === "examples") : undefined, sort, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
+  });
+  useEffect(() => {
+    let active = true;
+    fetchBuilds(JSON.parse(query)).then(result => {
+      if (!active) return;
+      if (!result?.success) throw new Error("Build search failed");
+      const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+      if (page > lastPage) update({ page: lastPage }, { replace: true });
+      else setState({ query, builds: result.builds, total: result.total });
+    }).catch(() => { if (active) setState({ query, error: true }); });
+    return () => { active = false; };
+  }, [query, page, attempt]);
+  const { builds, total, error } = state.query === query ? state : {};
+  const reload = () => { setState({}); setAttempt(value => value + 1); };
 
-    const handleDeleteBuild = async (e, buildId) => {
-        e.stopPropagation();
-        if (!confirm("Delete this build?")) return;
-        const res = await deleteCustomBuild(buildId);
-        if (res && res.success) {
-            loadBuilds();
-        } else {
-            alert(res?.error || "Couldn’t delete the build.");
-        }
-    };
+  const buildId = useMatch("/builds/:buildId")?.params.buildId;
+  const tab = params.get("tab") === "diff" ? "diff" : "gear";
+  const list = new URLSearchParams(params);
+  list.delete("tab");
+  const search = list.toString();
+  const close = () => (location.state?.fromBuildList ? navigate(-1) : navigate({ pathname: "/builds", search }, { replace: true }));
+  const active = Object.keys(LABELS).filter(key => filters[key]);
+  const clear = () => update({ search: "", class: "", role: "", from: "" });
 
-    const openBuildModal = (buildId, tab = "gear") => {
-        const next = new URLSearchParams(browse);
-        if (tab === "diff") next.set("tab", "diff");
-        navigate({ pathname: `/builds/${buildId}`, search: next.toString() }, { state: { fromBuildList: true } });
-    };
-
-    return (
-        <div className="exchange-page exchange-builds">
-            <Navbar />
-            
-            {/* Header Banner */}
-            <header className="exchange-container">
-                <div className="exchange-page-heading">
-                    <div>
-
-                        <h1>Builds</h1>
-                    </div>
-
-                    {user ? (
-                        <button
-                            onClick={() => setIsCreatorOpen(true)}
-                            className="exchange-primary"
-                        >
-                            <Plus className="size-4" /> Create build
-                        </button>
-                    ) : (
-                        <Link
-                            to="/login" state={{ from: location }}
-                            className="exchange-secondary"
-                        >
-                            Sign in to create a build
-                        </Link>
-                    )}
-                </div>
-            </header>
-
-            {/* Filter Bar */}
-            <main className="exchange-container rb-page-content">
-                <div className="rb-build-filters exchange-panel">
-                    {/* Search Bar */}
-                    <form onSubmit={handleSearchSubmit} className="relative rb-build-search" role="search">
-                        <Search className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                            type="text"
-                            aria-label="Search builds, sets or authors"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Build, set or author"
-                            className="exchange-input"
-                        />
-                        <button
-                            type="submit"
-                            className="exchange-primary"
-                        >
-                            Search
-                        </button>
-                    </form>
-
-                    {/* Class & Role EsoSelect Custom Dropdowns */}
-                    <div className="rb-build-refinements">
-                        {/* Class Dropdown */}
-                        <div className="flex items-center gap-2">
-                            <span>
-                                Class
-                            </span>
-                            <EsoSelect
-                                value={selectedClass}
-                                onChange={val => updateBrowse({ class: val === "All Classes" ? "" : val, page: 1 })}
-                                options={CLASS_OPTIONS}
-                                placeholder="Select Class"
-                                aria-label="Filter builds by class"
-                            />
-                        </div>
-
-                        {/* Role Dropdown */}
-                        <div className="flex items-center gap-2">
-                            <span>
-                                Role
-                            </span>
-                            <EsoSelect
-                                value={selectedRole}
-                                onChange={val => updateBrowse({ role: val === "All Roles" ? "" : val, page: 1 })}
-                                options={ROLE_OPTIONS}
-                                placeholder="Select Role"
-                                aria-label="Filter builds by role"
-                            />
-                        </div>
-                    </div>
-                </div>
-            {/* Build Grid */}
-            <div>
-                {loading ? (
-                    <div className="py-24 text-center text-muted-foreground">
-                        <RefreshCw className="size-8 animate-spin text-primary mx-auto mb-3" />
-                        <p className="text-sm">Loading builds…</p>
-                    </div>
-                ) : error ? (
-                    <div role="alert" className="p-6"><p>Couldn’t load builds.</p>
-                        <button className="exchange-secondary mt-3" onClick={loadBuilds}>Retry</button></div>
-                ) : builds.length === 0 ? (
-                    <div className="py-20 text-center bg-card/50 border border-primary/20 p-8 space-y-3">
-                        <h3 className="text-xl text-foreground">No matching builds</h3>
-                        <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                            Try another name or remove a filter.
-                        </p>
-                        <button
-                            onClick={() => { setSearchQuery(""); updateBrowse({ class: "", role: "", search: "", page: 1 }); }}
-                            className="px-4 py-2 bg-secondary hover:bg-secondary text-primary border border-primary/40 text-sm font-bold transition-all inline-block mt-2 cursor-pointer"
-                        >
-                            Clear filters
-                        </button>
-                    </div>
-                ) : (
-                    <div className="rb-build-grid">
-                        {builds.map((build) => (
-                            <article
-                                key={build.id}
-                                className="rb-build-card group"
-                            >
-                                <div>
-                                    {/* Card Header Badges */}
-                                    <div className="rb-build-meta">
-                                        <div className="flex items-center gap-1.5">
-                                            {build.is_curated ? (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold bg-secondary text-primary border border-primary/40">
-                                                    Example
-                                                </span>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40">
-                                                    Player build
-                                                </span>
-                                            )}
-                                            <span className={`px-2 py-0.5 text-xs font-semibold border ${ROLE_STYLES[build.role] || "text-gray-300 border-gray-700 bg-gray-900/40"}`}>
-                                                {build.role}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs font-bold text-primary">
-                                                {build.class}
-                                            </span>
-                                            {Boolean(user && !build.is_curated && (build.user_id === user.id || user.role === "admin")) && (
-                                                <EsoTooltip content={`Delete custom build "${build.title}"`} side="left">
-                                                    <button
-                                                        onClick={(e) => handleDeleteBuild(e, build.id)}
-                                                        className="p-1 text-muted-foreground hover:text-red-400 hover:bg-red-950/50 border border-transparent hover:border-red-500/30 transition-all cursor-pointer"
-                                                        aria-label={`Delete ${build.title}`}
-                                                    >
-                                                        <Trash2 className="size-3.5" />
-                                                    </button>
-                                                </EsoTooltip>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Title & Author */}
-                                    <h3 className="font-bold text-lg text-foreground group-hover:text-primary-hover transition-colors mb-1">
-                                        <Link to={{ pathname: `/builds/${build.id}`, search: browse.toString() }} state={{ fromBuildList: true }}>{build.title}</Link>
-                                    </h3>
-                                    {build.author && (
-                                        <p className="text-sm text-muted-foreground mb-3">
-                                            By <span className="text-foreground font-medium">{build.author}</span>
-                                        </p>
-                                    )}
-
-                                    {/* Description */}
-                                    {build.description && (
-                                        <p className="rb-build-description line-clamp-2">
-                                            {build.description}
-                                        </p>
-                                    )}
-
-                                    {/* Sets Preview Pills */}
-                                    {build.sets && build.sets.length > 0 && (
-                                        <div className="rb-build-sets">
-                                            <div>
-                                                Key sets
-                                            </div>
-                                            <ul>
-                                                {build.sets.map((s) => (
-                                                    <li
-                                                        key={s} 
-                                                    >
-                                                        {s}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div>
-                                    {/* Market Availability Bar */}
-                                    <div className="rb-build-availability">
-                                        <span className="text-muted-foreground">
-                                            {build.tradeable_items} tradeable
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {build.bop_items} bound
-                                        </span>
-                                    </div>
-
-                                    {/* Action Buttons */}
-                                    <div className="rb-build-actions">
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); openBuildModal(build.id, "gear"); }}
-                                            className="exchange-secondary"
-                                        >
-                                            Gear
-                                        </button>
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); openBuildModal(build.id, "diff"); }}
-                                            className="exchange-secondary"
-                                        >
-                                            Compare
-                                        </button>
-                                    </div>
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                )}
-            </div>
-            {!error && !loading && total > pageSize && <nav aria-label="Build pages" className="flex items-center justify-between gap-2 py-5">
-                <button className="exchange-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-                <span>Page {page} of {Math.ceil(total / pageSize)}</span>
-                <button className="exchange-secondary" disabled={page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
-            </nav>}
-            </main>
-
-            {/* Modals */}
-            {inspectBuildId && (
-                <BuildDetailModal
-                    key={inspectBuildId + inspectInitialTab}
-                    buildId={inspectBuildId}
-                    initialTab={inspectInitialTab}
-                    onClose={closeBuild}
-                    onBuildDeleted={() => {
-                        loadBuilds();
-                        closeBuild();
-                    }}
-                />
-            )}
-
-            {isCreatorOpen && (
-                <BuildCreatorModal
-                    onClose={() => setIsCreatorOpen(false)}
-                    onBuildCreated={(newId) => {
-                        loadBuilds();
-                        openBuildModal(newId, "gear");
-                    }}
-                />
-            )}
-        </div>
-    );
+  return <div className="exchange-page">
+    <Navbar />
+    <main className="exchange-container market-desk">
+      <div className="list-heading">
+        <h1>Builds</h1>
+        {user ? <button className="market-secondary" onClick={() => setCreating(true)}>Create build</button>
+          : <Link to="/login" state={{ from: location }} className="market-secondary">Sign in to create a build</Link>}
+      </div>
+      <section className="market-controls" aria-label="Search builds">
+        <form role="search" className="market-search-form" onSubmit={event => {
+          event.preventDefault();
+          if (draft.trim() === filters.search) reload();
+          else update({ search: draft.trim() });
+        }}>
+          <label htmlFor="build-query">Name, set or author</label>
+          <div className="market-search-line">
+            <input id="build-query" type="search" maxLength={160} value={draft} onChange={event => setDraft(event.target.value)} />
+            <button type="submit">Search</button></div>
+        </form>
+        <MarketSelect label="Class" empty="Any" value={filters.class} options={CLASSES} onChange={value => update({ class: value })} />
+        <MarketSelect label="Role" empty="Any" value={filters.role} options={ROLES} onChange={role => update({ role })} />
+        <MarketSelect label="From" empty="Anyone" value={filters.from} options={SOURCES} onChange={from => update({ from })} />
+        <MarketSelect label="Sort" value={sort} options={SORTS} onChange={sort => update({ sort })} />
+      </section>
+      <div className="market-bar">
+        <p className="market-status" role="status">{builds ? `${total.toLocaleString()} ${total === 1 ? "build" : "builds"}` : error ? "" : "Loading builds…"}</p>
+        {active.length > 0 && <div className="market-chips" aria-label="Active filters">
+          {active.map(key => <button key={key} type="button" aria-label={`Remove ${LABELS[key].toLowerCase()} filter`} onClick={() => update({ [key]: "" })}>
+            {LABELS[key]}: {key === "from" ? SOURCES[filters.from] : filters[key]}<X size={12} /></button>)}
+          <button type="button" className="market-link" onClick={clear}>Clear filters</button>
+        </div>}
+      </div>
+      {error && <div role="alert" className="market-message"><h2>Couldn’t load builds</h2><p>Check your connection and try again.</p>
+        <button className="market-secondary" onClick={reload}>Try again</button></div>}
+      {builds && (builds.length ? <>
+        <table role="table" className="market-table is-builds" aria-label="Builds">
+          <thead role="rowgroup"><tr role="row">{[["build", "Build"], ["class", "Class"], ["role", "Role"], ["sets", "Sets"], ["buyable", "Can buy"], ["author", "By"]].map(([key, title]) =>
+            <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}
+            <th role="columnheader" scope="col" className="cell-action"><span className="sr-only">Compare</span></th></tr></thead>
+          <tbody role="rowgroup">{builds.map(build => <BuildRow key={build.id} build={build} search={search} />)}</tbody>
+        </table>
+        <Pager label="Build pages" page={page} pages={Math.ceil(total / PAGE_SIZE)} onPage={value => update({ page: value })} />
+      </> : <div className="market-message"><h2>{active.length ? "No matching builds" : "No builds yet"}</h2>
+        {active.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
+    </main>
+    {buildId && <BuildDetailModal key={buildId + tab} buildId={buildId} initialTab={tab} onClose={close} onBuildDeleted={() => { reload(); close(); }} />}
+    {creating && <BuildCreatorModal onClose={() => setCreating(false)} onBuildCreated={id => {
+      reload();
+      navigate({ pathname: `/builds/${id}`, search }, { state: { fromBuildList: true } });
+    }} />}
+  </div>;
 }
 
 export default BuildExplorer;

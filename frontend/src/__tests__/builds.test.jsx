@@ -23,7 +23,7 @@ const build = { id: 1, user_id: 1, title: 'Arcanist Fatecarver Beam DPS', author
 
 beforeEach(() => {
   mocks.auth.user = { id: 1, role: 'user' };
-  mocks.fetchBuilds.mockResolvedValue({ success: true, builds: [] });
+  mocks.fetchBuilds.mockResolvedValue({ success: true, builds: [], total: 0 });
   mocks.fetchSets.mockResolvedValue({ success: true, sets: [{ name: "Order's Wrath", category: 'Crafted / Overland', source: 'High Isle', is_tradeable: 1, allowed_weights: ['Light', 'Medium', 'Heavy'], bonuses: [] }] });
   mocks.resolveSetItem.mockResolvedValue({ success: true, item_name: "Order's Wrath Hat", item_icon: 'gear_breton_light_head_d.png', effective_weight: 'Light', game_item_id: 1 });
   mocks.createCustomBuild.mockResolvedValue({ success: true, build_id: 8 });
@@ -37,13 +37,38 @@ describe('build presentation and workflow parity', () => {
   it('keeps build search explicit and the signed-out creation destination', async () => {
     mocks.auth.user = null;
     render(<MemoryRouter><BuildExplorer /></MemoryRouter>);
-    await screen.findByText('No matching builds');
+    await screen.findByText('No builds yet');
     expect(mocks.fetchBuilds).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search builds, sets or authors' }), { target: { value: '  Arcanist  ' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Name, set or author' }), { target: { value: '  Arcanist  ' } });
     expect(mocks.fetchBuilds).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }));
-    await waitFor(() => expect(mocks.fetchBuilds).toHaveBeenLastCalledWith({ class: undefined, role: undefined, search: 'Arcanist', limit: 24, offset: 0 }));
+    await waitFor(() => expect(mocks.fetchBuilds).toHaveBeenLastCalledWith({ search: 'Arcanist', sort: 'newest', limit: 25, offset: 0 }));
+    expect(await screen.findByText('No matching builds')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Sign in to create a build' })).toHaveAttribute('href', '/login');
+  });
+
+  it('lists builds as rows, pages through them and restarts at page 1 when a filter changes', async () => {
+    mocks.fetchBuilds.mockResolvedValue({ success: true, total: 60, builds: [{ ...build, sets: ['Deadly Strike'], tradeable_items: 4, bop_items: 9 }] });
+    render(<MemoryRouter initialEntries={['/builds?page=2']}><BuildExplorer /></MemoryRouter>);
+    const link = await screen.findByRole('link', { name: build.title });
+    expect(link).toHaveAttribute('href', '/builds/1?page=2');
+    expect(link.closest('tr')).toHaveTextContent('Deadly Strike4 of 13Example');
+    expect(screen.getByRole('link', { name: `Compare gear with ${build.title}` })).toHaveAttribute('href', '/builds/1?page=2&tab=diff');
+    expect(screen.getByRole('status')).toHaveTextContent('60 builds');
+    expect(mocks.fetchBuilds.mock.lastCall[0].offset).toBe(25);
+    fireEvent.change(screen.getByRole('combobox', { name: 'From' }), { target: { value: 'players' } });
+    await waitFor(() => expect(mocks.fetchBuilds.mock.lastCall[0]).toMatchObject({ is_curated: 0, offset: 0 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove from filter' }));
+    await waitFor(() => expect(mocks.fetchBuilds.mock.lastCall[0].is_curated).toBeUndefined());
+  });
+
+  it('shows a failed load as an error, not as an empty list', async () => {
+    mocks.fetchBuilds.mockResolvedValueOnce({ success: false, builds: [] });
+    render(<MemoryRouter><BuildExplorer /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load builds');
+    expect(screen.queryByText('No builds yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No builds yet')).toBeVisible();
   });
 
   it('preserves creator validation, all thirteen slots and the exact save contract', async () => {

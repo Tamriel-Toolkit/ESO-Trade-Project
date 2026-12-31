@@ -1,272 +1,115 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { Search, Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { RequestCard } from "../components/requests/RequestCard";
 import { RequestModal } from "../components/requests/RequestModal";
+import { MarketSelect } from "@/components/MarketSelect";
+import { SearchField } from "@/components/SearchField";
+import { Pager } from "@/components/Pager";
 import { useOrderFilters } from "../hooks/useOrderFilters";
 import { useRequestFeed } from "../hooks/useRequestFeed";
+import { useReturnPosition } from "../hooks/useReturnPosition";
+import { getEsoIconUrl } from "@/lib/utils";
+import { STATUS, TYPE, gold, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Navbar from "@/components/ui/navbar";
+import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 
-const CATEGORIES = [
-  "All categories",
-  "Weapons",
-  "Apparel",
-  "Jewelry",
-  "Consumables",
-  "Materials",
-  "Glyphs",
-  "Furnishings",
-  "Miscellaneous"
-];
+const PAGE_SIZE = 25;
+const CATEGORIES = ["Weapons", "Apparel", "Jewelry", "Consumables", "Materials", "Glyphs", "Furnishings", "Miscellaneous"];
+const SERVERS = { NA: "North America", EU: "Europe" };
+const STATUSES = { OPEN: "Open", ACTIVE: "Open, claimed or sent", IN_PROGRESS: "Claimed", COMPLETED: "Sent", FULFILLED: "Done", ALL: "All" };
+export const REQUEST_SORTS = { newest: "Newest", gold_desc: "Highest price each", gold_asc: "Lowest price each", expiring_soon: "Expiring soon" };
+const SORTS = { ...REQUEST_SORTS, quality_desc: "Highest quality" };
+
+function RequestRow({ request, location, onOpen }) {
+  const id = `request-${request.id}`;
+  return <tr role="row">
+    <td role="cell" className="cell-item">
+      <span className="market-art" aria-hidden="true">{request.icon_url && <img src={getEsoIconUrl(request.icon_url)} alt="" loading="lazy" onError={event => { event.target.style.display = "none"; }} />}</span>
+      <Link id={id} className={`row-open quality-${request.quality || 1}`} to={`/requests/${request.id}`} onClick={() => onOpen(id)}
+        state={{ from: { pathname: location.pathname, search: location.search } }}>{request.item_name}</Link>
+      <small>{requestSpecs(request).join(", ")}</small>
+    </td>
+    <td role="cell" className="cell-type">{TYPE[request.request_type]}</td>
+    <td role="cell" className="cell-quantity">{(request.quantity || 1).toLocaleString()}</td>
+    <td role="cell" className="cell-unit">{gold(request.offered_gold_price)}</td>
+    <td role="cell" className="cell-total">{gold(totalOffer(request))}</td>
+    <td role="cell" className="cell-status">{STATUS[request.status] || request.status}</td>
+    <td role="cell" className="cell-seen">{request.status === "OPEN" ? timeLeft(request.expires_at) : "–"}</td>
+  </tr>;
+}
 
 export function RequestBoard() {
   const { user } = useAuth();
-
-  const [{ server, type: selectedType, category: selectedCategory, status: selectedStatus,
-    sort: sortOption, page: currentPage, search: searchQuery }, update] = useOrderFilters({
-      server: ["NA", "EU"], type: ["ALL", "CRAFTING", "WTB"], category: CATEGORIES,
-      status: ["ACTIVE", "OPEN", "IN_PROGRESS", "COMPLETED", "FULFILLED", "ALL"],
-      sort: ["newest", "gold_desc", "gold_asc", "expiring_soon", "quality_desc"],
-    });
-  const pageSize = 12;
-
-  // Modal
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const location = useLocation();
-  const { requests, totalCount, loading, error, notice, refresh, busyId, actions } = useRequestFeed({
-    server, limit: pageSize, offset: (currentPage - 1) * pageSize,
-    status: selectedStatus === "ACTIVE" ? "OPEN,IN_PROGRESS,COMPLETED" : selectedStatus,
-    request_type: selectedType === "ALL" ? undefined : selectedType,
-    category: selectedCategory === "All categories" ? undefined : selectedCategory,
-    search: searchQuery.trim() || undefined, sort: sortOption,
+  const [filters, update] = useOrderFilters({
+    server: Object.keys(SERVERS), type: ["ALL", "CRAFTING", "WTB"], category: ["", ...CATEGORIES],
+    status: Object.keys(STATUSES), sort: Object.keys(SORTS),
+  });
+  const { server, type, category, status, sort, page, search } = filters;
+  const [posting, setPosting] = useState(false);
+  const [more, setMore] = useState(false);
+  const { requests, totalCount, loading, error, refresh } = useRequestFeed({
+    server, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
+    status: status === "ACTIVE" ? "OPEN,IN_PROGRESS,COMPLETED" : status,
+    request_type: type === "ALL" ? undefined : type, category: category || undefined, search: search.trim() || undefined, sort,
   }, user?.id);
-  const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
+  const pages = Math.max(1, Math.ceil((totalCount || 0) / PAGE_SIZE));
   useEffect(() => {
-    if (totalCount !== undefined && currentPage > totalPages) update({ page: totalPages });
-  }, [currentPage, totalCount, totalPages]);
+    if (totalCount !== undefined && page > pages) update({ page: pages });
+  }, [page, totalCount, pages]);
+  const remember = useReturnPosition(!loading && !error);
 
-  const handleResetFilters = () => update({ type: "ALL", category: "All categories", status: "ACTIVE", sort: "newest", search: "" });
+  const chips = [
+    search && ["search", `Search: ${search}`, ""], type !== "ALL" && ["type", `Type: ${TYPE[type]}`, "ALL"],
+    category && ["category", `Category: ${category}`, ""], status !== "OPEN" && ["status", `Status: ${STATUSES[status]}`, "OPEN"],
+  ].filter(Boolean);
 
-  return (
-    <div className="exchange-page exchange-requests">
-      <Navbar />
-
-      {/* Top Banner Header */}
-      <header className="exchange-container">
-        <div className="exchange-page-heading">
-          <div>
-            <h1>Requests</h1>
-          </div>
-
-          {/* Controls: Megaserver & Post Request CTA */}
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-            {/* Server Selector */}
-            <div className="rb-server-toggle" aria-label="Server">
-              <button
-                onClick={() => { update({ server: "NA" }); }}
-                aria-pressed={server === "NA"}
-                className={`px-3 py-1.5 text-sm font-bold transition-all cursor-pointer ${
-                  server === "NA"
-                    ? "bg-primary text-black font-semibold"
-                    : "text-muted-foreground hover:text-white"
-                }`}
-              >
-                NA
-              </button>
-              <button
-                onClick={() => { update({ server: "EU" }); }}
-                aria-pressed={server === "EU"}
-                className={`px-3 py-1.5 text-sm font-bold transition-all cursor-pointer ${
-                  server === "EU"
-                    ? "bg-primary text-black font-semibold"
-                    : "text-muted-foreground hover:text-white"
-                }`}
-              >
-                EU
-              </button>
-            </div>
-
-            {/* Post Request CTA */}
-            {user ? <button
-              onClick={() => setIsModalOpen(true)}
-              className="exchange-primary"
-            >
-              <Plus className="size-4" />
-              <span>Post request</span>
-            </button> : <Link to="/login" state={{ from: location }} className="exchange-primary">Sign in to post</Link>}
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="exchange-container rb-page-content">
-        {/* Feed Header Bar & Link to My Orders */}
-        <div className="rb-section-heading">
-          <div className="flex items-center gap-2">
-            <span className="text-sm tabular-nums text-muted-foreground ">
-              {totalCount !== undefined && `${totalCount} ${totalCount === 1 ? "request" : "requests"}`}
-            </span>
-          </div>
-
-          <Link
-            to="/my-orders"
-            className="exchange-secondary"
-          >
-            <span>My orders</span>
-          </Link>
-        </div>
-
-        {/* Dynamic Filter Controls Bar */}
-        <div className="rb-request-filters exchange-panel" role="search" aria-label="Filter requests">
-          {/* Search Query */}
-          <div className="relative rb-request-search">
-            <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              aria-label="Search requests by item or set"
-              value={searchQuery}
-              onChange={(e) => { update({ search: e.target.value }); }}
-              placeholder="Item or set"
-              className="w-full pl-9 pr-8 py-2 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => { update({ search: "" }); }}
-                aria-label="Clear request search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white cursor-pointer"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Type Filter */}
-          <div>
-            <select
-              value={selectedType}
-              aria-label="Request type"
-              onChange={(e) => { update({ type: e.target.value }); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
-            >
-              <option value="ALL">All types</option>
-              <option value="CRAFTING">Crafted gear</option>
-              <option value="WTB">Items and materials</option>
-            </select>
-          </div>
-
-          {/* Category Filter */}
-          <div>
-            <select
-              value={selectedCategory}
-              aria-label="Request category"
-              onChange={(e) => { update({ category: e.target.value }); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status Filter */}
-          <div>
-            <select
-              value={selectedStatus}
-              aria-label="Request status"
-              onChange={(e) => { update({ status: e.target.value }); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
-            >
-              <option value="ACTIVE">Open and claimed</option>
-              <option value="OPEN">Open</option>
-              <option value="IN_PROGRESS">In progress</option>
-              <option value="COMPLETED">Sent</option>
-              <option value="FULFILLED">Done</option>
-              <option value="ALL">All</option>
-            </select>
-          </div>
-
-          {/* Sort Filter */}
-          <div>
-            <select
-              value={sortOption}
-              aria-label="Sort requests"
-              onChange={(e) => { update({ sort: e.target.value }); }}
-              className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
-            >
-              <option value="newest">Newest</option>
-              <option value="gold_desc">Highest offer</option>
-              <option value="gold_asc">Lowest offer</option>
-              <option value="expiring_soon">Expiring soon</option>
-              <option value="quality_desc">Highest quality</option>
-            </select>
-          </div>
-        </div>
-
-        {notice && <p role="alert">{notice}</p>}
-        {loading ? (
-          <p className="page-message">Loading requests…</p>
-        ) : error ? (
-          <p role="alert">{error} <button className="exchange-secondary" onClick={refresh}>Try again</button></p>
-        ) : requests.length === 0 ? (
-          <div className="page-message">
-            <h2>No requests</h2>
-            <p>Try another name or remove a filter.</p>
-            <button className="exchange-secondary" onClick={handleResetFilters}>Clear filters</button>
-          </div>
-        ) : (
-          <div className="rb-request-grid">
-            {requests.map((req) => (
-              <RequestCard
-                key={req.id}
-                request={req}
-                currentUser={user}
-                {...actions} detailsFrom={location}
-                isClaiming={busyId === req.id} isCanceling={busyId === req.id}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Pagination Bar */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-border pt-4 px-2">
-            <span className="text-sm text-muted-foreground">
-              Page <strong className="text-white tabular-nums">{currentPage}</strong> of {totalPages}
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => update({ page: currentPage - 1 })}
-                aria-label="Previous page"
-                disabled={currentPage === 1}
-                className="p-1.5 bg-card border border-border hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-sm cursor-pointer transition-colors"
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-              <button
-                onClick={() => update({ page: currentPage + 1 })}
-                aria-label="Next page"
-                disabled={currentPage === totalPages}
-                className="p-1.5 bg-card border border-border hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-sm cursor-pointer transition-colors"
-              >
-                <ChevronRight className="size-4" />
-              </button>
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Create Request Modal */}
-      <RequestModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        defaultServer={server}
-        onRequestCreated={refresh}
-      />
-    </div>
-  );
+  return <div className="exchange-page">
+    <Navbar />
+    <main className="exchange-container market-desk">
+      <div className="list-heading">
+        <h1>Requests</h1>
+        <Link to="/my-orders" className="market-link">My orders</Link>
+        {user ? <button onClick={() => setPosting(true)} className="market-secondary">Post request</button>
+          : <Link to="/login" state={{ from: location }} className="market-secondary">Sign in to post</Link>}
+      </div>
+      <section className="market-controls" role="search" aria-label="Filter requests">
+        <SearchField label="Item or set" value={search} onSearch={search => update({ search })} />
+        <MarketSelect label="Server" value={server} options={SERVERS} onChange={server => update({ server })} />
+        <MarketSelect label="Type" value={type} options={{ ALL: "Any", ...TYPE }} onChange={type => update({ type })} />
+        <MarketSelect label="Category" empty="Any" value={category} options={CATEGORIES} onChange={category => update({ category })} />
+        <button type="button" className="market-secondary" aria-expanded={more} aria-controls="request-more" onClick={() => setMore(!more)}>
+          More filters{status !== "OPEN" && " (1)"}</button>
+      </section>
+      {more && <div className="market-advanced" id="request-more">
+        <MarketSelect label="Status" value={status} options={STATUSES} onChange={status => update({ status })} />
+        <MarketSelect label="Sort" value={sort} options={SORTS} onChange={sort => update({ sort })} />
+      </div>}
+      <div className="market-bar">
+        <p className="market-status" role="status">{loading ? "Loading requests…" : error ? "" : `${totalCount.toLocaleString()} ${totalCount === 1 ? "request" : "requests"}`}</p>
+        {chips.length > 0 && <div className="market-chips" aria-label="Active filters">
+          {chips.map(([key, label, empty]) => <button key={key} type="button" aria-label={`Remove ${key} filter`} onClick={() => update({ [key]: empty })}>{label}<X size={12} /></button>)}
+          <button type="button" className="market-link" onClick={() => update({ search: "", type: "ALL", category: "", status: "OPEN" })}>Clear filters</button>
+        </div>}
+      </div>
+      {error && <div role="alert" className="market-message"><h2>Couldn’t load requests</h2><p>{error}</p>
+        <button className="market-secondary" onClick={refresh}>Try again</button></div>}
+      {!loading && !error && (requests.length ? <>
+        <table role="table" className="market-table is-requests" aria-label="Requests">
+          <thead role="rowgroup"><tr role="row">{[["item", "Item"], ["type", "Type"], ["quantity", "Quantity"], ["unit", "Price each"], ["total", "Total offer"], ["status", "Status"], ["seen", "Expires"]].map(([key, title]) =>
+            <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}</tr></thead>
+          <tbody role="rowgroup">{requests.map(request => <RequestRow key={request.id} request={request} location={location} onOpen={remember} />)}</tbody>
+        </table>
+        <Pager label="Request pages" page={page} pages={pages} onPage={page => update({ page })} />
+      </> : <div className="market-message">
+        <h2>{chips.length ? "No matching requests" : `No open requests in ${SERVERS[server]}`}</h2>
+        {chips.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
+    </main>
+    <RequestModal isOpen={posting} onClose={() => setPosting(false)} defaultServer={server} onRequestCreated={refresh} />
+  </div>;
 }
 
 export function RequestDetails() {
@@ -276,12 +119,12 @@ export function RequestDetails() {
   const from = location.state?.from;
   const back = ["/my-orders", "/requests/my-orders", "/requests"].includes(from?.pathname) ? from : "/requests";
   const { requests, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
-  return <div className="exchange-page"><Navbar /><main className="exchange-container rb-page-content">
-    <Link to={back} className="exchange-secondary">Back to requests</Link>
-    <h1>Request details</h1>
+  return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk">
+    <Link to={back} className="market-link">{String(back.pathname || back).includes("orders") ? "Back to my orders" : "Back to requests"}</Link>
+    <div className="list-heading"><h1>Request details</h1></div>
     {notice && <p role="alert">{notice}</p>}
     {loading ? <p role="status">Loading request…</p> : error ?
-      <p role="alert">{error} <button onClick={refresh} className="exchange-secondary">Try again</button></p> :
+      <p role="alert">{error} <button onClick={refresh} className="market-secondary">Try again</button></p> :
       <RequestCard request={requests[0]} currentUser={user} {...actions} loginFrom={location}
         isClaiming={busyId !== null} isCanceling={busyId !== null} />}
   </main></div>;
