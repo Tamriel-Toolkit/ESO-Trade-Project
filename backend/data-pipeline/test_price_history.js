@@ -76,6 +76,7 @@ test('history keeps each listing once, without names, after expiry, purchase and
     await send([listing(70)]);
     await sandbox.stop();
     for (const table of ['listing_price_history', 'listing_price_stats']) await query(sandbox.dbPath, `DELETE FROM ${table}`);
+    await query(sandbox.dbPath, 'DROP TABLE _schema_migrations');
     await sandbox.start();
     assert.deepEqual((await history()).map(row => row.unit_price), [70]);
     assert.deepEqual(await query(sandbox.dbPath, 'SELECT sample_count, median_price FROM listing_price_stats'), [{ sample_count: 1, median_price: 70 }]);

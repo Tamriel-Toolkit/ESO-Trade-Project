@@ -7,8 +7,6 @@ const TIME_REMAINING_DRIFT_SECONDS = 300;
 const statementsFrom = file => fs.readFileSync(path.join(__dirname, file), 'utf8')
     .split('-- @statement').map(sql => sql.trim()).filter(Boolean);
 const priceRefreshStatements = statementsFrom('price_refresh.sql');
-const schemaStatements = [...statementsFrom('listing_lifecycle.sql'), ...statementsFrom('market_offers.sql'),
-    ...statementsFrom('price_history.sql'), ...priceRefreshStatements];
 
 async function refreshPrices(run) {
     for (const sql of priceRefreshStatements) await run(sql);
@@ -181,4 +179,4 @@ async function purgeLifecycle(run) {
     return legacy.changes + native.changes;
 }
 
-module.exports = {schemaStatements, validateLifecycle, applyLifecycle, purgeLifecycle};
+module.exports = {validateLifecycle, applyLifecycle, purgeLifecycle, refreshPrices};

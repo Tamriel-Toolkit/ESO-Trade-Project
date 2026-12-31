@@ -1,5 +1,25 @@
 # Database Schema
 
+## Changing the schema
+
+The API upgrades the database before it accepts requests. `backend/migrations.js` lists the numbered changes and `_schema_migrations` records which ones a database has: version, name, checksum, time, app revision and duration.
+
+1. Add `backend/migrations/NNNN_name.sql` with the next number and list it in `migrations.js`. Plain SQL, triggers included; no `BEGIN` or `COMMIT`.
+2. Never edit a released file. Its checksum is stored in every database, and a changed file stops the API and the importer. That covers `0001_core.sql`, `listing_lifecycle.sql`, `market_offers.sql` and `price_history.sql`. `price_refresh.sql` is a query, not schema, and may change.
+3. Keep the previous release working while a deployment is under way: add new columns and tables first, and remove old ones in a later release once nothing reads them.
+
+An upgrade takes the database's write lock before it checks anything, so two processes can't both apply it. All pending changes and their records commit together or not at all. Afterwards the tables, columns, unique keys, indexes, views and triggers are compared with a new database, and anything missing stops startup with its name.
+
+Databases from before this record existed are checked and brought up to version 1: missing columns are added and outdated indexes, views and triggers are recreated. Older table definitions are kept if every column and unique key the app needs is there.
+
+`APP_REVISION` sets the recorded revision; without it, the backend's package version is used. The item catalog import is separate and never changes this record.
+
+### Backups and going back
+
+Before changing a database that has tables, the upgrade writes a copy beside it named `<database>.before-v<version>-<time>.db`. Allow free disk space for it. Copies are never deleted automatically. A copy from before version 1 can contain old account keys, so delete it once the upgrade is confirmed.
+
+An older app refuses a newer database. To go back, stop the API and the watcher, move the database and its `-wal` and `-shm` files away, put the copy in its place and start the older app. Anything saved after the upgrade is lost.
+
 ## Catalog
 
 ### `items`

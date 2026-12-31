@@ -12,7 +12,7 @@ class ListingExpiryTests(unittest.TestCase):
         # Step 0: Ensure schema exists. Only columns used by the production triggers are needed.
         self.conn.execute("CREATE TABLE guild_trader_listings (id INTEGER PRIMARY KEY, expires_at TEXT)")
         # Step 1: Ensure triggers and indexes exist. Read real SQL, not a second test-only implementation.
-        source = (Path(__file__).resolve().parents[1] / "server.js").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "migrations" / "0001_core.sql").read_text(encoding="utf-8")
         for event in ("insert", "update"):
             match = re.search(
                 rf"CREATE TRIGGER IF NOT EXISTS trg_purge_expired_listings_{event}\b.*?END;",

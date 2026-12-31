@@ -52,7 +52,9 @@ function statements(db) {
     const query = method => (sql, params = []) => new Promise((resolve, reject) => {
         db[method](sql, params, (err, result) => err ? reject(err) : resolve(result));
     });
-    return { run, get: query('get'), all: query('all') };
+    // Runs a whole SQL file. SQLite finds the statement ends, so triggers are safe.
+    const exec = sql => new Promise((resolve, reject) => db.exec(sql, error => error ? reject(error) : resolve()));
+    return { run, get: query('get'), all: query('all'), exec };
 }
 
 async function configureConnection(connection, waitMs = WAIT_MS) {
@@ -68,18 +70,20 @@ async function configureConnection(connection, waitMs = WAIT_MS) {
     }
 }
 
-function withTransaction(dbPath, operation) {
-    return admitWriter(async waitMs => {
+// options.waitMs replaces the usual limit on waiting for another process to finish writing.
+function withTransaction(dbPath, operation, options = {}) {
+    return admitWriter(async remainingMs => {
+        const waitMs = options.waitMs || remainingMs;
         const connection = await new Promise((resolve, reject) => {
             const opened = new sqlite3.Database(dbPath, sqlite3.OPEN_READWRITE, err => err ? reject(err) : resolve(opened));
         });
-        const { run, get, all } = statements(connection);
+        const { run, get, all, exec } = statements(connection);
         let began = false;
         try {
             await configureConnection(connection, waitMs);
             await run('BEGIN IMMEDIATE');
             began = true;
-            const result = await operation(run, get, all);
+            const result = await operation(run, get, all, exec);
             await run('COMMIT');
             return result;
         } catch (error) {
