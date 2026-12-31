@@ -49,6 +49,8 @@ const { verifyCatalog, CATALOG_CATEGORIES } = require("./catalog_verification");
 const { validateLifecycle, applyLifecycle, purgeLifecycle, refreshPrices } = require("./listing_lifecycle");
 const { configureTrustProxy, parseTrustProxyConfig } = require("./proxy_config");
 const { hashPassword, isBcryptHash, verifyPassword } = require("./password_helpers");
+const { createPasswordQueue } = require("./password_queue");
+const { createIconCache } = require("./icon_cache");
 const app = express();
 const PORT = process.env.PORT || 5001;
 let server = null;
@@ -102,43 +104,21 @@ rateLimits.apply(app);
 
 const iconCacheDirectory = path.resolve(process.env.ICON_CACHE_DIR || path.join(__dirname, "exports", "icon-cache"));
 const iconFallbackPath = path.join(__dirname, "assets", "item-icon-fallback.svg");
-const iconDownloads = new Map();
 const safeIconFilename = /^[A-Za-z0-9_-]+\.png$/;
-
-async function cacheCatalogIcon(filename) {
-    const cachedPath = path.join(iconCacheDirectory, filename);
-    try {
-        await fs.promises.access(cachedPath, fs.constants.R_OK);
-        return cachedPath;
-    } catch (_err) {
-        // Download below when the cache does not contain this icon yet.
-    }
-
-    if (!iconDownloads.has(filename)) {
-        const download = (async () => {
-            await fs.promises.mkdir(iconCacheDirectory, { recursive: true });
-            const sourceUrl = `https://esoicons.uesp.net/esoui/art/icons/${filename}`;
-            const response = await fetch(sourceUrl, { signal: AbortSignal.timeout(10000) });
-            const contentType = response.headers.get("content-type") || "";
-            if (!response.ok || !contentType.toLowerCase().startsWith("image/")) {
-                throw new Error(`Icon source returned HTTP ${response.status}.`);
-            }
-
-            const bytes = Buffer.from(await response.arrayBuffer());
-            if (bytes.length === 0 || bytes.length > 2 * 1024 * 1024) {
-                throw new Error("Icon response was empty or exceeded the 2 MB limit.");
-            }
-
-            const temporaryPath = `${cachedPath}.${process.pid}.${Date.now()}.tmp`;
-            await fs.promises.writeFile(temporaryPath, bytes, { flag: "wx" });
-            await fs.promises.rename(temporaryPath, cachedPath);
-            return cachedPath;
-        })().finally(() => iconDownloads.delete(filename));
-        iconDownloads.set(filename, download);
-    }
-
-    return iconDownloads.get(filename);
-}
+const iconCache = createIconCache({
+    directory: iconCacheDirectory,
+    async listKnown() {
+        const rows = await dbAll(`
+            SELECT icon_url AS icon FROM items WHERE icon_url IS NOT NULL
+            UNION SELECT item_icon FROM build_items WHERE item_icon IS NOT NULL
+            UNION SELECT item_icon FROM character_gear WHERE item_icon IS NOT NULL;`);
+        return rows.map(row => row.icon.split(/[?#]/, 1)[0].split("/").pop().replace(/\.dds$/i, ".png"));
+    },
+});
+metrics.gauge("icon_downloads_active", iconCache.active);
+metrics.gauge("icon_downloads_waiting", iconCache.waiting);
+const passwords = createPasswordQueue();
+metrics.gauge("passwords_waiting", passwords.waiting);
 
 app.get("/api/icons/:filename", async (req, res) => {
     const filename = req.params.filename;
@@ -147,16 +127,18 @@ app.get("/api/icons/:filename", async (req, res) => {
     }
 
     try {
-        const cachedPath = await cacheCatalogIcon(filename);
+        const cachedPath = await iconCache.get(filename);
         metrics.count("icons_total", { result: "found" });
         res.set("Cross-Origin-Resource-Policy", "cross-origin");
         res.set("Cache-Control", "public, max-age=2592000, immutable");
         return res.type("png").sendFile(path.basename(cachedPath), { root: iconCacheDirectory });
     } catch (err) {
-        metrics.count("icons_total", { result: "placeholder" });
-        console.warn(`Using the local icon fallback for ${filename}: ${err.message}`);
+        const reason = err.reason || "error";
+        metrics.count("icons_total", { result: reason });
+        // Anyone can ask for made-up names, and a flood must not fill the log.
+        if (reason !== "unknown" && reason !== "busy") console.warn(`Using the local icon fallback for ${filename}: ${err.message}`);
         res.set("Cross-Origin-Resource-Policy", "cross-origin");
-        res.set("Cache-Control", "public, max-age=300");
+        res.set("Cache-Control", reason === "busy" ? "no-store" : "public, max-age=300");
         return res.type("svg").sendFile(path.basename(iconFallbackPath), { root: path.dirname(iconFallbackPath) });
     }
 });
@@ -1737,7 +1719,7 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     try {
-        const pwHash = hashPassword(password);
+        const pwHash = await passwords.hash(password);
         let handle = `@${username}`;
         if (eso_handle && typeof eso_handle === "string") {
             const trimmedHandle = eso_handle.trim();
@@ -1793,7 +1775,7 @@ app.post("/api/auth/login", async (req, res) => {
             return res.status(401).json({ error: "Invalid username/email or password." });
         }
 
-        const isMatch = verifyPassword(password, user.password_hash);
+        const isMatch = await passwords.verify(password, user.password_hash);
         if (!isMatch) {
             return res.status(401).json({ error: "Invalid username/email or password." });
         }

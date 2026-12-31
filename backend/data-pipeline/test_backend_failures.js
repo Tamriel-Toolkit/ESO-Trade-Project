@@ -26,6 +26,9 @@ const post = body => ({ method: 'POST', headers: { 'content-type': 'application/
 test('icons distinguish download, disk cache, fallback, validation, and single-flight', { timeout: 30000 }, async t => {
     const { sandbox, request } = await fixture(t);
     const cache = path.join(sandbox.backend, 'exports', 'icon-cache');
+    const names = ['cached', 'concurrent', 'missing', 'html', 'empty', 'oversized', 'timeout', 'network'];
+    for (const [index, name] of names.entries()) await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, icon_url)
+        VALUES (${900001 + index}, '${name}', 'https://esoicons.uesp.net/esoui/art/icons/${name}.dds')`);
     await t.test('download bytes and cache hit are exact, not a fallback', async () => {
         for (let i = 0; i < 2; i++) {
             const response = await request('/api/icons/cached.png');
@@ -47,11 +50,18 @@ test('icons distinguish download, disk cache, fallback, validation, and single-f
         }
         assert.deepEqual([...sandbox.downloads], before);
     });
+    await t.test('icons no item uses are never downloaded', async () => {
+        const before = [...sandbox.downloads];
+        const response = await request('/api/icons/made_up_name.png');
+        assert.equal(response.status, 200);
+        assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
+        assert.deepEqual([...sandbox.downloads], before);
+    });
     await t.test('upstream failures return local SVG and do not cache corrupt files', async () => {
         const fallback = fs.readFileSync(path.join(sandbox.backend, 'assets', 'item-icon-fallback.svg'));
         for (const name of ['missing', 'html', 'empty', 'oversized', 'timeout', 'network']) {
             const filename = `${name}.png`;
-            // A second attempt proves a rejected single-flight promise is released for retry.
+            // The second request gets the placeholder without asking the source again.
             for (let attempt = 0; attempt < 2; attempt++) {
                 const response = await request(`/api/icons/${filename}`);
                 assert.equal(response.status, 200);
@@ -59,7 +69,7 @@ test('icons distinguish download, disk cache, fallback, validation, and single-f
                 assert.match(response.headers.get('cache-control'), /max-age=300/);
                 assert.deepEqual(Buffer.from(await response.arrayBuffer()), fallback);
             }
-            assert.equal(sandbox.downloads.get(filename), 2);
+            assert.equal(sandbox.downloads.get(filename), 1);
             assert.equal(fs.existsSync(path.join(cache, filename)), false);
         }
         assert.ok(fs.readdirSync(cache).every(name => !name.endsWith('.tmp')));

@@ -128,7 +128,7 @@ Start with `docker compose -f docker-compose.prod.yml ps`, then the log of the p
 
 **Finding one request:** an unexpected error shows the visitor a general message, and the response holds a `request_id`. Search both logs for it. The API's log has the real error. Neither log holds passwords, cookies, keys, search text or full visitor addresses.
 
-**Numbers:** `docker compose -f docker-compose.prod.yml exec api node -e "fetch('http://127.0.0.1:5001/metrics').then(r=>r.text()).then(console.log)"` prints request counts and times, waiting and writing time for the database, icon results, memory and `-wal` size in the Prometheus format. Visitors can't reach `/metrics` or `/health`.
+**Numbers:** `docker compose -f docker-compose.prod.yml exec api node -e "fetch('http://127.0.0.1:5001/metrics').then(r=>r.text()).then(console.log)"` prints request counts and times, waiting and writing time for the database, icon results, sign-ins waiting or turned away (`passwords_waiting`, `passwords_total`), memory and `-wal` size in the Prometheus format. Visitors can't reach `/metrics` or `/health`.
 
 Docker restarts the API if it stops, but not if it is only unhealthy, so a full disk doesn't cause endless restarts.
 
