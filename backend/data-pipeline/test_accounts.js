@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const net = require('node:net');
+const path = require('node:path');
 const test = require('node:test');
+const { reapplyDeletions } = require('../account_data');
 const { createMailer } = require('../mailer');
 const { hashSecret } = require('../sessions');
 const { createSandbox, query } = require('../test-support/sandbox');
@@ -40,6 +43,27 @@ async function until(check, label) {
         await new Promise(resolve => setTimeout(resolve, 25));
     }
     throw new Error(`Never happened: ${label}`);
+}
+
+// Characters, a build and orders for two people. The first asked for three and took two from the second.
+async function fill(sql, first, second) {
+    await sql("INSERT OR IGNORE INTO items (game_item_id, name) VALUES (123456, 'Test Sword')");
+    for (const id of [first, second]) {
+        const [{ username }] = await sql('SELECT username FROM users WHERE id = ?', [id]);
+        const [character] = await sql('INSERT INTO characters (user_id, name) VALUES (?, ?) RETURNING id', [id, `${username} Char`]);
+        await sql("INSERT INTO character_gear (character_id, slot_id, game_item_id, item_name, item_link) VALUES (?, 4, 123456, ?, 'x')", [character.id, `${username} Sword`]);
+        const [build] = await sql("INSERT INTO builds (user_id, title, class, role) VALUES (?, ?, 'Templar', 'Tank') RETURNING id", [id, `${username} Build`]);
+        await sql("INSERT INTO build_items (build_id, slot_id, slot_name, game_item_id, item_name, set_name) VALUES (?, 4, 'Main Hand', 123456, 'Test Sword', 'Test Set')", [build.id]);
+        await sql("INSERT INTO saved_searches (user_id, name, filter_params) VALUES (?, 'Search', '{}')", [id]);
+    }
+    const order = (buyer, name, status, crafter) => sql(`INSERT INTO trade_requests (user_id, request_type, buyer_display_handle, game_item_id, item_name, offered_gold_price,
+        delivery_notes, status, claimed_by_user_id, claimed_by_handle, expires_at) VALUES (?, 'WTB', ?, 123456, ?, 100, ?, ?, ?, ?, datetime('now', '+1 day'))`,
+    [buyer, buyer === first ? '@Me' : '@Other', name, buyer === first ? 'my note' : 'their note', status, crafter, crafter && (crafter === first ? '@Me' : '@Other')]);
+    await order(first, 'open', 'OPEN', null);
+    await order(first, 'claimed', 'IN_PROGRESS', second);
+    await order(first, 'finished', 'FULFILLED', second);
+    await order(second, 'waiting', 'IN_PROGRESS', first);
+    await order(second, 'delivered', 'FULFILLED', first);
 }
 
 async function site(t, { mail = true, refuse } = {}) {
@@ -149,6 +173,75 @@ test('an address changes only when the link sent to it is opened', async t => {
     const stolen = `link_${'a'.repeat(64)}`;
     await sql("UPDATE account_links SET token_hash = ? WHERE email = 'taken@example.test' AND user_id = (SELECT id FROM users WHERE username = 'Mover')", [hashSecret(stolen)]);
     assert.equal((await post('/api/auth/confirm-email', { token: stolen })).status, 409);
+});
+
+test('a download holds everything of yours and nothing secret or of anyone else', async t => {
+    const { post, register, sql } = await site(t);
+    const mine = await register('Packer');
+    const theirs = await register('Neighbour');
+    const [me, other] = (await sql("SELECT id FROM users WHERE username IN ('Packer', 'Neighbour') ORDER BY username DESC")).map(row => row.id);
+    await fill(sql, me, other);
+    assert.equal((await post('/api/auth/export', { password: 'first password' })).status, 401);
+    assert.equal((await post('/api/auth/export', { password: 'wrong' }, mine)).status, 400);
+    const { status, body } = await post('/api/auth/export', { password: 'first password' }, mine);
+    assert.equal(status, 200);
+    assert.equal(body.data.account.email, 'packer@example.test');
+    assert.deepEqual(body.data.characters.map(row => row.name), ['Packer Char']);
+    assert.deepEqual(body.data.gear.map(row => row.item_name), ['Packer Sword']);
+    assert.deepEqual(body.data.builds.map(row => [row.title, row.items.length]), [['Packer Build', 1]]);
+    assert.equal(body.data.requests.length, 3);
+    assert.equal(body.data.claimed_requests.length, 2);
+    const text = JSON.stringify(body);
+    for (const secret of ['$2', 'web_', 'token', 'hash', 'Neighbour', 'neighbour@', 'their note']) assert.ok(!text.includes(secret), secret);
+    assert.ok((await post('/api/auth/export', { password: 'first password' }, theirs)).body.data.characters.every(row => row.name === 'Neighbour Char'));
+});
+
+test('a deleted account is gone, other people keep their records, and a restore does not bring it back', async t => {
+    const { sandbox, post, me, register, login, sql } = await site(t);
+    const mine = await register('Leaver');
+    const theirs = await register('Stayer');
+    const [id, other] = (await sql("SELECT id FROM users WHERE username IN ('Leaver', 'Stayer') ORDER BY username")).map(row => row.id);
+    await fill(sql, id, other);
+    const listings = await sql('SELECT COUNT(*) AS n FROM guild_trader_listings');
+    assert.equal((await post('/api/auth/delete', { password: 'wrong' }, mine)).status, 400);
+    assert.equal((await post('/api/auth/delete', { password: 'first password' })).status, 401);
+    const before = path.join(sandbox.root, 'before.db');
+    await sql('VACUUM INTO ?', [before]);
+
+    const check = async () => {
+        assert.equal(await me(mine), 401);
+        assert.equal((await login('Leaver', 'first password')).status, 401);
+        for (const table of ['characters', 'builds', 'sessions', 'upload_keys', 'saved_searches', 'trade_requests', 'account_links']) {
+            assert.equal((await sql(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, [id]))[0].n, 0, table);
+        }
+        assert.deepEqual(await sql('SELECT item_name FROM character_gear'), [{ item_name: 'Stayer Sword' }]);
+        assert.deepEqual(await sql('SELECT title FROM builds WHERE is_curated = 0'), [{ title: 'Stayer Build' }]);
+        assert.deepEqual(await sql('SELECT item_name, buyer_display_handle, delivery_notes, status, claimed_by_handle FROM trade_requests ORDER BY id'), [
+            { item_name: 'claimed', buyer_display_handle: 'Deleted account', delivery_notes: null, status: 'CANCELLED', claimed_by_handle: '@Other' },
+            { item_name: 'finished', buyer_display_handle: 'Deleted account', delivery_notes: null, status: 'FULFILLED', claimed_by_handle: '@Other' },
+            { item_name: 'waiting', buyer_display_handle: '@Other', delivery_notes: 'their note', status: 'OPEN', claimed_by_handle: null },
+            { item_name: 'delivered', buyer_display_handle: '@Other', delivery_notes: 'their note', status: 'FULFILLED', claimed_by_handle: 'Deleted account' },
+        ]);
+        assert.deepEqual(await sql('SELECT COUNT(*) AS n FROM guild_trader_listings'), listings);
+        assert.deepEqual(await sql('PRAGMA foreign_key_check'), []);
+    };
+    assert.equal((await post('/api/auth/delete', { password: 'first password' }, mine)).status, 200);
+    await check();
+    assert.equal((await me(theirs)).username, 'Stayer');
+    assert.ok(!/Leaver|leaver@/.test(fs.readFileSync(path.join(path.dirname(sandbox.dbPath), 'deleted-accounts.txt'), 'utf8')));
+
+    await sandbox.stop();
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(sandbox.dbPath + suffix, { force: true });
+    fs.copyFileSync(before, sandbox.dbPath);
+    assert.equal((await sql('SELECT COUNT(*) AS n FROM users WHERE id = ?', [id]))[0].n, 1);
+    await reapplyDeletions(sandbox.dbPath);
+    assert.equal((await sql('SELECT COUNT(*) AS n FROM users WHERE id = ?', [id]))[0].n, 0);
+    assert.equal((await sql('SELECT COUNT(*) AS n FROM users WHERE id = ?', [other]))[0].n, 1);
+    assert.equal((await sql('SELECT COUNT(*) AS n FROM characters'))[0].n, 1);
+
+    // A new account that was given the same number is left alone.
+    await sql("INSERT INTO users (id, username, email, password_hash, created_at) VALUES (?, 'New', 'new@example.test', 'x', '2030-01-01 00:00:00')", [id]);
+    assert.equal(await reapplyDeletions(sandbox.dbPath), 0);
 });
 
 test('without a mail service, or when it refuses, nothing claims to have been sent', async t => {

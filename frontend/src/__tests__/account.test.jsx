@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Account, ConfirmEmail, ForgotPassword, ResetPassword } from '../pages/Account';
 
 const auth = vi.hoisted(() => ({ user: null, loading: false, refreshUser: vi.fn() }));
-const api = vi.hoisted(() => ({ changePassword: vi.fn(), confirmEmail: vi.fn(), requestPasswordReset: vi.fn(), resetPassword: vi.fn(), sendEmailLink: vi.fn() }));
+const api = vi.hoisted(() => ({ changePassword: vi.fn(), confirmEmail: vi.fn(), deleteAccount: vi.fn(), exportAccount: vi.fn(), requestPasswordReset: vi.fn(), resetPassword: vi.fn(), sendEmailLink: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../components/ui/navbar', () => ({ default: () => null }));
 vi.mock('../api/api', () => api);
@@ -86,6 +86,37 @@ it('changes the email and password from the account page', async () => {
   expect(api.changePassword).toHaveBeenCalledWith('first password', 'second password');
   expect(await within(password).findByText(/Your other devices were signed out/)).toBeVisible();
   expect(within(password).getByLabelText('Current password')).toHaveValue('');
+});
+
+it('downloads the account as a file', async () => {
+  const user = userEvent.setup();
+  auth.user = { username: 'Ann', email: 'ann@example.test', email_verified: 1 };
+  api.exportAccount.mockResolvedValue({ success: true, data: { account: { username: 'Ann' } } });
+  URL.createObjectURL = vi.fn(() => 'blob:x');
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  open(<Account />);
+  const section = screen.getByRole('region', { name: 'Your data' });
+  await user.type(within(section).getByLabelText('Current password'), 'first password');
+  await user.click(within(section).getByRole('button', { name: 'Download' }));
+  expect(api.exportAccount).toHaveBeenCalledWith('first password');
+  expect(await within(section).findByRole('status')).toHaveTextContent('Your download has started.');
+  expect(click).toHaveBeenCalledTimes(1);
+});
+
+it('deletes the account only after the box is ticked, and says why when it fails', async () => {
+  const user = userEvent.setup();
+  auth.user = { username: 'Ann', email: 'ann@example.test', email_verified: 1 };
+  api.deleteAccount.mockResolvedValue({ success: false, error: 'Your current password is wrong.' });
+  open(<Account />);
+  const section = screen.getByRole('region', { name: 'Delete account' });
+  const button = within(section).getByRole('button', { name: 'Delete account' });
+  await user.type(within(section).getByLabelText('Current password'), 'nope');
+  expect(button).toBeDisabled();
+  await user.click(within(section).getByRole('checkbox'));
+  await user.click(button);
+  expect(api.deleteAccount).toHaveBeenCalledWith('nope');
+  expect(await within(section).findByRole('alert')).toHaveTextContent('password is wrong');
 });
 
 it('asks a signed-out visitor to sign in', () => {

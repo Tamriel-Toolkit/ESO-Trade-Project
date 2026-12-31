@@ -12,6 +12,7 @@ backend/exports/icon-cache/*
 *.db
 *.db-journal
 *.db-wal
+deleted-accounts.txt
 
 # Ignore Node dependencies
 node_modules/

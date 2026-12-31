@@ -110,6 +110,8 @@ docker compose -f docker-compose.prod.yml up --detach --wait
 
 This takes the newest backup. Add an ID from the list to choose another. The copy is checked before it replaces anything, and the old database is kept in a `replaced-…` folder in the volume. Practice this on a spare server before launch and every few months.
 
+Accounts deleted after that backup was made come back with it. The API deletes them again when it starts, using `deleted-accounts.txt` in the data volume, which holds only account numbers and creation times. Keep that file. On a new server, copy it from the old one before starting; if it is lost, accounts deleted since the backup have to be deleted again by hand. Deleted accounts leave the backups themselves as those expire, about four weeks later.
+
 ## Email
 
 Password resets and email confirmation need a mail service. Any that offers SMTP works. Until this is set up, people who forget their password can't get back in, and the site tells them so.

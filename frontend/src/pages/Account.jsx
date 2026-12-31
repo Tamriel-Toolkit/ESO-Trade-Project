@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { Button } from '../components/ui/button';
 import { PasswordField } from '../components/PasswordField';
 import { useAuth } from '../context/AuthContext';
-import { changePassword, confirmEmail, requestPasswordReset, resetPassword, sendEmailLink } from '../api/api';
+import { changePassword, confirmEmail, deleteAccount, exportAccount, requestPasswordReset, resetPassword, sendEmailLink } from '../api/api';
 
 function Page({ title, children }) {
   return <div className="exchange-page exchange-auth">
@@ -162,10 +162,53 @@ function PasswordForm() {
   </section>;
 }
 
+function DownloadForm() {
+  const [password, setPassword] = useState('');
+  const request = useRequest();
+  async function download() {
+    const result = await exportAccount(password);
+    if (!result.success) return result;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(result.data, null, 2)], { type: 'application/json' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'eso-marketplace-account.json' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return result;
+  }
+  return <section aria-labelledby="account-download"><h2 id="account-download">Your data</h2>
+    <p>Download your account details, characters, saved searches, builds and requests.</p>
+    {request.done && <p role="status">Your download has started.</p>}
+    <Failure>{request.error}</Failure>
+    <form onSubmit={async event => { event.preventDefault(); if (await request.run(download)) setPassword(''); }}>
+      <Password label="Current password" name="current password" value={password} onChange={setPassword} autoComplete="current-password" disabled={request.busy} />
+      <Button type="submit" size="lg" variant="outline" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Download'}</Button>
+    </form>
+  </section>;
+}
+
+function DeleteForm() {
+  const { refreshUser } = useAuth();
+  const navigate = useNavigate();
+  const [password, setPassword] = useState('');
+  const [sure, setSure] = useState(false);
+  const request = useRequest();
+  return <section aria-labelledby="account-delete"><h2 id="account-delete">Delete account</h2>
+    <p>This removes your account, characters, saved searches, builds and open requests. It can’t be undone.</p>
+    <p className="auth-note">Orders other players took part in stay, without your name or notes. Trader listings you shared stay too; they aren’t linked to your account.</p>
+    <Failure>{request.error}</Failure>
+    <form onSubmit={event => {
+      event.preventDefault();
+      request.run(() => deleteAccount(password), async () => { navigate('/', { replace: true }); await refreshUser(); });
+    }}>
+      <Password label="Current password" name="current password" value={password} onChange={setPassword} autoComplete="current-password" disabled={request.busy} />
+      <label className="auth-check"><input type="checkbox" checked={sure} onChange={event => setSure(event.target.checked)} disabled={request.busy} /> Delete my account for good</label>
+      <Button type="submit" size="lg" variant="destructive" disabled={request.busy || !sure}>{request.busy ? 'Please wait…' : 'Delete account'}</Button>
+    </form>
+  </section>;
+}
+
 export function Account() {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (!user) return <Page title="Account">{loading ? <p role="status">Loading…</p>
     : <><p>Sign in to change your email or password.</p><Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link></>}</Page>;
-  return <Page title={user.username}><EmailForm user={user} /><PasswordForm /></Page>;
+  return <Page title={user.username}><EmailForm user={user} /><PasswordForm /><DownloadForm /><DeleteForm /></Page>;
 }
