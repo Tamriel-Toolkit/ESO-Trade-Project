@@ -2,6 +2,7 @@
 backend/exports/items.json
 backend/exports/*.db
 backend/exports/*.db*
+backend/exports/scan-backups/
 backend/exports/icon-cache/*
 !backend/exports/icon-cache/.gitkeep
 *.bak

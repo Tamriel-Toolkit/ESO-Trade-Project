@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from contextlib import closing
-from listing_lifecycle import purge_records, deliver_outbox, recover_catalog_records
+from listing_lifecycle import purge_records, deliver_outbox, recover_catalog_records, table_text
 
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -21,6 +21,7 @@ WATCH_PATHS = [
 ]
 PURGE_INTERVAL_SECONDS = 3600
 RETRY_INTERVAL_SECONDS = 30
+MAX_IMPORT_RETRY_SECONDS = 3600
 SERVER_URL = os.environ.get("ESOTRADE_SERVER_URL", "http://localhost:5001")
 
 
@@ -45,29 +46,54 @@ def ingest(path):
     result = subprocess.run([sys.executable, PARSER_PATH, "--file", path, "--server-url", SERVER_URL], check=False)
     if result.returncode != 0:
         print(f"Native parser exited with status {result.returncode}.")
+    return result.returncode == 0
 
 
-def process_saved_variables_change(path, last_mtimes, ingest_func=ingest):
-    """Ingest one external file change and ignore any write made by the parser."""
+def has_records(path):
+    try:
+        with open(path, encoding="utf-8") as saved_variables:
+            content = saved_variables.read()
+        return any(table_text(content, name).strip() for name in ("Scans", "Purchases"))
+    except (OSError, UnicodeError, IndexError):
+        return True  # Still being written: read it again.
+
+
+def process_saved_variables_change(path, last_mtimes, ingest_func=ingest, retries=None, now=None):
+    """Ingest one external file change and ignore any write made by the parser.
+
+    A failed import is tried again with a growing delay, even if the file never changes.
+    """
+    retries = {} if retries is None else retries
+    now = time.time() if now is None else now
     try:
         modified_at = os.stat(path).st_mtime_ns
     except FileNotFoundError:
         last_mtimes.pop(path, None)
+        retries.pop(path, None)
         return False
 
+    attempts, retry_at = retries.get(path, (0, None))
     if last_mtimes.get(path) == modified_at:
-        return False
+        if retry_at is None or now < retry_at:
+            return False
+    else:
+        attempts = 0
 
     last_mtimes[path] = modified_at
+    if ingest_func(path) is False:
+        delay = min(MAX_IMPORT_RETRY_SECONDS, RETRY_INTERVAL_SECONDS * 2 ** min(attempts, 10))
+        retries[path] = (attempts + 1, now + delay)
+        print(f"Import failed. The file was kept; trying again in {delay} seconds.")
+        return True
+    retries.pop(path, None)
+    # The parser clears Scans after a successful import. Record that write so it
+    # cannot trigger a loop, unless the game saved new records in the meantime.
     try:
-        ingest_func(path)
-    finally:
-        # parse_esotrade_addon.py may clear the Scans table after a successful
-        # import. Record that post-ingestion write so it cannot trigger a loop.
-        try:
-            last_mtimes[path] = os.stat(path).st_mtime_ns
-        except FileNotFoundError:
-            last_mtimes.pop(path, None)
+        written_at = os.stat(path).st_mtime_ns
+        if written_at != modified_at and not has_records(path):
+            last_mtimes[path] = written_at
+    except FileNotFoundError:
+        last_mtimes.pop(path, None)
     return True
 
 
@@ -77,6 +103,7 @@ def start_watching(poll_interval=2, purge_interval=PURGE_INTERVAL_SECONDS):
     print("======================================================")
 
     last_mtimes = {}
+    retries = {}
     purge_expired_listings()
     last_purge_time = time.time()
     last_retry_time = 0
@@ -101,7 +128,7 @@ def start_watching(poll_interval=2, purge_interval=PURGE_INTERVAL_SECONDS):
                 last_purge_time = current_time
 
             for saved_variables_path in WATCH_PATHS:
-                process_saved_variables_change(saved_variables_path, last_mtimes)
+                process_saved_variables_change(saved_variables_path, last_mtimes, retries=retries)
 
             time.sleep(poll_interval)
     except KeyboardInterrupt:

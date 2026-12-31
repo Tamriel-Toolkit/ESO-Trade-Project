@@ -220,6 +220,33 @@ class WatcherFeedbackLoopTests(unittest.TestCase):
             self.assertFalse(watcher.process_saved_variables_change(saved_variables, last_mtimes, fake_ingest))
             self.assertEqual([saved_variables, saved_variables], ingested_paths)
 
+    def test_failed_import_is_retried_without_a_file_change(self):
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch("sys.stdout", io.StringIO()):
+            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
+            with open(saved_variables, "w", encoding="utf-8") as handle:
+                handle.write('ESOTradeVars = { ["Scans"] = { [1] = {} } }')
+            results = [False, False, True]
+            ingest = mock.Mock(side_effect=lambda path: results.pop(0))
+            mtimes, retries = {}, {}
+            attempts = [now for now in range(0, 200, 10)
+                        if watcher.process_saved_variables_change(saved_variables, mtimes, ingest, retries, now)]
+            self.assertEqual([0, 30, 90], attempts)
+            self.assertEqual({}, retries)
+
+    def test_records_saved_by_the_game_during_an_import_are_not_missed(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
+            def write(content, mtime):
+                with open(saved_variables, "w", encoding="utf-8") as handle:
+                    handle.write(content)
+                os.utime(saved_variables, (mtime, mtime))
+            write('ESOTradeVars = { ["Scans"] = { [1] = {} } }', 1000)
+            ingest = mock.Mock(side_effect=lambda path: write('ESOTradeVars = { ["Scans"] = { [2] = {} } }', 2000))
+            mtimes = {}
+            self.assertTrue(watcher.process_saved_variables_change(saved_variables, mtimes, ingest))
+            self.assertTrue(watcher.process_saved_variables_change(saved_variables, mtimes, ingest))
+            self.assertFalse(watcher.process_saved_variables_change(saved_variables, mtimes, ingest))
+
     def test_missing_auth_token_does_not_make_api_requests(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
