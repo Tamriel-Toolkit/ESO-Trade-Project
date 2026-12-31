@@ -1,34 +1,34 @@
 :root {
   /* Core Surfaces */
-  --background: #111214;
-  --recess: #0b0c0e;
-  --foreground: #efe5cf;
-  --card: #19191b;
-  --card-foreground: #efe5cf;
-  --popover: #202022;
-  --popover-foreground: #efe5cf;
-  --secondary: #202022;
-  --secondary-foreground: #efe5cf;
-  --muted: #202022;
-  --muted-foreground: #afa797;
-  --surface-elevated: #26241d;
-  --surface-subtle: #171719;
+  --background: #131010;
+  --recess: #0a0a09;
+  --foreground: #e8e3d0;
+  --card: #1a1816;
+  --card-foreground: #e8e3d0;
+  --popover: #201e1a;
+  --popover-foreground: #e8e3d0;
+  --secondary: #25221d;
+  --secondary-foreground: #e8e3d0;
+  --muted: #25221d;
+  --muted-foreground: #b3ad93;
+  --surface-elevated: #2e2620;
+  --surface-subtle: #161513;
 
   /* Brand & Interactive Accents */
-  --primary: #e6c15a;
-  --primary-foreground: #171510;
-  --primary-hover: #f0d07a;
-  --primary-inset: #9e8139;
-  --accent: #e6c15a;
-  --accent-foreground: #171510;
+  --primary: #d8bf86;
+  --primary-foreground: #17130a;
+  --primary-hover: #efdcae;
+  --primary-inset: #8d7848;
+  --accent: #d8bf86;
+  --accent-foreground: #17130a;
 
   /* Borders, Inputs, Focus & Chrome */
-  --border: #403c33;
-  --border-accent: #867044;
-  --border-subtle: #665132;
-  --input: #8c806b;
-  --ring: #e6c15a;
-  --selection-bg: #6b5629;
+  --border: #38342b;
+  --border-accent: #7d6d49;
+  --border-subtle: #574b35;
+  --input: #7f775f;
+  --ring: #efdcae;
+  --selection-bg: #5d4d29;
   --scrollbar-thumb: #625b4d;
   --overlay-backdrop: rgb(0 0 0 / 0.73);
   --overlay-shadow: rgb(0 0 0 / 0.53);
@@ -40,11 +40,11 @@
   --status-info: #7dd3fc;
 
   /* ESO Item Quality Scale (Normal/Trash, Fine, Superior, Epic, Legendary) */
-  --quality-normal: #d1d5db;
-  --quality-fine: #4ade80;
-  --quality-superior: #60a5fa;
-  --quality-epic: #c084fc;
-  --quality-legendary: #e6c15a;
+  --quality-normal: #f2f0e8;
+  --quality-fine: #3fcf22;
+  --quality-superior: #4f9dff;
+  --quality-epic: #bd72fb;
+  --quality-legendary: #eeca2a;
 
   /* ESO Alliance Accents */
   --alliance-ad: #e6c15a;
@@ -71,7 +71,12 @@
   --code-bg: var(--recess);
   --accent-bg: color-mix(in srgb, var(--primary) 10%, transparent);
   --accent-border: color-mix(in srgb, var(--primary) 40%, transparent);
-  --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --coin: #d9b45b;
+  --coin-edge: #6f5420;
+  --sans: 'Sofia Sans Semi Condensed Variable', 'Segoe UI', system-ui, sans-serif;
+  --title: 'Goudy Bookletter 1911', Georgia, serif;
+  /* The rule used in ESO windows: strongest in the middle, gone at both ends. */
+  --rule: linear-gradient(to right, transparent, var(--border-accent) 18%, var(--border-accent) 82%, transparent);
   --mono: ui-monospace, Consolas, monospace;
 }
 

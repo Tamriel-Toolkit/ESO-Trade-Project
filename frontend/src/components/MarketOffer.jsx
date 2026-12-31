@@ -3,11 +3,10 @@ import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, ImageOff, X } from "lucide-react";
 import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "@/lib/utils";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
-import { TRAIT_NAMES } from "@/lib/traits";
+import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
+import Gold from "@/components/Gold";
 
 const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
-const gold = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-const formatGold = value => value == null || !Number.isFinite(Number(value)) ? "Unknown" : gold.format(value) + "g";
 const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "long" });
 const sqlTime = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?$/;
 
@@ -61,9 +60,9 @@ function MarketRow({ item, onOpen, linkFor }) {
         : <button type="button" className={`row-open quality-${item.quality || item.item_rarity}`} aria-label={`Details for ${name}`} onClick={() => onOpen(item)}>{name}</button>}</td>
     <td role="cell" className="cell-trait">{trait || "–"}</td>
     <td role="cell" className="cell-quality">{quality || "–"}</td>
-    <td role="cell" className="cell-unit">{formatGold(unit)}</td>
+    <td role="cell" className="cell-unit"><Gold value={unit} /></td>
     <td role="cell" className="cell-quantity">{item.quantity?.toLocaleString() ?? "–"}{item.active_stacks > 1 && <small> × {item.active_stacks} stacks</small>}</td>
-    <td role="cell" className="cell-total">{formatGold(total)}</td>
+    <td role="cell" className="cell-total"><Gold value={total} /></td>
     <td role="cell" className="cell-guild">{item.guild_name || "Unknown guild"}<small>{item.location || "Unknown location"}</small></td>
     <td role="cell" className="cell-seen">{seenLabel(time)}</td>
   </tr>;
@@ -91,8 +90,8 @@ function TypicalPrice({ item, unit }) {
   const [first, last] = [item.price_first_seen_at, item.price_last_seen_at].map(seconds => day.format(new Date(seconds * 1000)));
   return <section aria-label="Typical price">
     <dl className="market-facts">
-      <div><dt>Typical asking price</dt><dd>{formatGold(item.typical_price)} each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
-      <div><dt>Usual range</dt><dd>{formatGold(item.typical_low_price)} – {formatGold(item.typical_high_price)}</dd></div>
+      <div><dt>Typical asking price</dt><dd><Gold value={item.typical_price} /> each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
+      <div><dt>Usual range</dt><dd><Gold value={item.typical_low_price} /> – <Gold value={item.typical_high_price} /></dd></div>
     </dl>
     <p className="market-detail-note">From {count.toLocaleString()} listings seen {first === last ? `on ${first}` : `from ${first} to ${last}`}. Same quality, trait and level.</p>
   </section>;
@@ -103,6 +102,8 @@ export function MarketOfferDetails({ item, changed, onClose }) {
   const [copyState, setCopyState] = useState("");
   const { name, trait, quality, total, unit, time } = offerFacts(item);
   const meta = item.item_metadata || {};
+  const traitText = item.trait_description || meta.trait_description || traitEffect(trait);
+  const bonuses = Array.isArray(meta.set?.bonuses) ? meta.set.bonuses.slice(0, 5) : [];
   async function copyName() {
     try {
       await navigator.clipboard.writeText(name);
@@ -113,25 +114,26 @@ export function MarketOfferDetails({ item, changed, onClose }) {
   }
   return <div className="market-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="market-dialog" role="dialog" aria-modal="true" aria-labelledby="market-detail-name" ref={ref} tabIndex={-1}>
-      <div className="market-dialog-heading"><span>Listing</span>
+      <div className="market-dialog-heading"><span>{item.item_subcategory || item.item_category || "Listing"}</span>
         <button type="button" className="market-icon-button" aria-label="Close listing" onClick={onClose}><X size={20} /></button></div>
-      <div className="market-detail-item"><ItemArt item={item} /><div><h2 id="market-detail-name">{name}</h2><p>{[quality, trait, item.item_subcategory || item.item_category].filter(Boolean).join(" · ")}</p></div></div>
+      <div className="market-detail-item"><ItemArt item={item} /><div><h2 id="market-detail-name" className={`quality-${item.quality || item.item_rarity}`}>{name}</h2>
+        <p>{[quality, item.level > 0 && `Item level ${item.level}`].filter(Boolean).join(" · ")}</p></div></div>
+      {(meta.description || trait || bonuses.length > 0) && <div className="tooltip-rule" />}
+      <div className="tooltip-text">
+        {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
+        {trait && <><h3>{trait}</h3>{traitText && <p>{renderEsoFormattedText(traitText)}</p>}</>}
+        {meta.set?.name && <h3>Set: {cleanEsoText(meta.set.name)}</h3>}
+        {bonuses.length > 0 && <ul>{bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
+      </div>
       {changed && <p role="status">This listing is no longer in the results.</p>}
       <dl className="market-facts">
-        <div><dt>Price each</dt><dd>{formatGold(unit)}</dd></div>
-        <div><dt>Total</dt><dd>{formatGold(total)} for {item.quantity ?? "unknown quantity"}</dd></div>
+        <div><dt>Price each</dt><dd><Gold value={unit} /></dd></div>
+        <div><dt>Total</dt><dd><Gold value={total} /> for {item.quantity ?? "unknown quantity"}</dd></div>
         {item.active_stacks > 1 && <div><dt>Identical stacks</dt><dd>{item.active_stacks}</dd></div>}
         <div><dt>Guild</dt><dd>{item.guild_name || "Unknown guild"}</dd></div>
         <div><dt>Location</dt><dd>{item.location || "Unknown location"}</dd></div>
         <div><dt>Last seen</dt><dd>{time ? absoluteTime.format(time) : "Unknown"}</dd></div>
-        {item.level > 0 && <div><dt>Item level</dt><dd>{item.level}</dd></div>}
-        {meta.set?.name && <div><dt>Set</dt><dd>{cleanEsoText(meta.set.name)}</dd></div>}
       </dl>
-      {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
-      {trait && (item.trait_description || meta.trait_description) && <p className="market-trait-description"><strong>{trait}</strong> {renderEsoFormattedText(item.trait_description || meta.trait_description)}</p>}
-      {Array.isArray(meta.set?.bonuses) && meta.set.bonuses.length > 0 && <details className="market-extra">
-        <summary>Set bonuses</summary><ul>{meta.set.bonuses.slice(0, 5).map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>
-      </details>}
       <TypicalPrice item={item} unit={unit} />
       <p className="market-detail-note">It may have sold since it was last seen.</p>
       <button type="button" className="market-secondary" onClick={copyName}>Copy item name</button>

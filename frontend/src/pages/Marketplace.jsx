@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
+import CategoryTabs from "@/components/CategoryTabs";
 import { MarketSelect } from "@/components/MarketSelect";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/context/AuthContext";
@@ -152,6 +153,8 @@ export default function Marketplace() {
     <Navbar />
     <main className="exchange-container market-desk">
       <h1 className="sr-only">Marketplace</h1>
+      <CategoryTabs value={filters.category} categories={Object.keys(taxonomy).length ? Object.keys(taxonomy) : MARKET_CATEGORIES}
+        onChange={category => updateFilters({ category, subcategory: "", slot: "", weight: "", weapon: "" })} />
       <section aria-label="Search listings" className="market-controls">
         <form role="search" className="market-search-form" onSubmit={event => {
           event.preventDefault();
@@ -166,8 +169,6 @@ export default function Marketplace() {
         <MarketSelect label="Server" value={filters.platform + "-" + filters.server}
           options={Object.fromEntries(Object.keys(MARKET_NAMES).flatMap(platform => ["NA","EU"].map(server => [platform + "-" + server, displayMarket(platform, server)])))}
           onChange={value => { const [platform, server] = value.split("-"); updateFilters({ platform, server }); }} />
-        <MarketSelect label="Category" value={filters.category} empty="All" options={Object.keys(taxonomy).length ? Object.keys(taxonomy) : MARKET_CATEGORIES}
-          onChange={category => updateFilters({ category, subcategory: "", slot: "", weight: "", weapon: "" })} />
         <MarketSelect label="Sort" value={filters.sort} options={SORTS} onChange={sort => updateFilters({ sort })} />
         <button type="button" aria-expanded={advanced} aria-controls="market-advanced" className="market-secondary market-filter-toggle" onClick={() => setAdvanced(!advanced)}>
           Filters{hiddenFilters > 0 && ` (${hiddenFilters})`}</button>

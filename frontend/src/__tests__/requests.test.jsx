@@ -73,8 +73,8 @@ describe('request-card role and value parity', () => {
     const writeText = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     card({ request: { ...request, quantity: 2 } });
-    expect(screen.getByText('140,000g')).toBeVisible();
-    expect(screen.getByText('70,000g each')).toBeVisible();
+    expect(screen.getByText('140,000')).toHaveTextContent('140,000g');
+    expect(screen.getByText('70,000').parentElement).toHaveTextContent('70,000g each');
     expect(screen.getByText('CP 160')).toBeVisible();
     expect(screen.getByText('Trait: Divines')).toBeVisible();
     expect(new URL(screen.getByRole('img').src).pathname).toBe('/api/icons/gear_breton_light_head_a.png');
@@ -99,7 +99,7 @@ describe('request workflow parity', () => {
     const row = (await screen.findByRole('link', { name: request.item_name })).closest('tr');
     expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ status: 'OPEN', server: 'NA', limit: 25, offset: 0 });
     expect(row).toHaveTextContent('Legendary, Set: Green Pact, Trait: Divines, Style: Any Style, CP 160');
-    expect(within(row).getAllByText('70,000g')).toHaveLength(2);
+    expect(within(row).getAllByText('70,000')).toHaveLength(2);
     expect(within(row).queryByRole('button')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
     for (const [label, value] of [['Type', 'CRAFTING'], ['Category', 'Apparel'], ['Status', 'IN_PROGRESS'], ['Sort', 'gold_desc']]) {

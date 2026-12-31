@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/sofia-sans-semi-condensed/index.css";
+@import "@fontsource/goudy-bookletter-1911/index.css";
 @import "./styles/tokens.css";
 @import "./styles/exchange.css";
 
@@ -27,11 +29,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root { font: 16px/1.5 var(--sans); color-scheme: dark; color: var(--foreground); background: var(--background); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+:root { font: 17px/1.45 var(--sans); color-scheme: dark; color: var(--foreground); background: var(--background); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--sans); }
 #root { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, h4 { line-height: 1.25; }
+h1, h2 { font-family: var(--title); font-weight: 400; }
+.gold { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.coin { flex: none; }
 @layer base { button, input, select, textarea { font: inherit; } }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), [role=button] { cursor: pointer; }
