@@ -1,0 +1,9 @@
+# Nothing is copied unless it is listed here, so databases, .env files and tests stay out.
+*
+!*.js
+!*.json
+!*.sql
+!assets
+!migrations
+!scripts
+test_*.js

@@ -1,0 +1,4 @@
+*
+!data-pipeline/*.py
+!data-pipeline/requirements.txt
+data-pipeline/test_*.py

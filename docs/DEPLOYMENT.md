@@ -1,46 +1,77 @@
-# ESO Trade Platform — Production Deployment Guide
+# Running the site
 
-This guide describes production deployment topology, reverse proxy integration, environment configuration, and client-IP rate limiting controls for the **ESO Trade Project** backend and frontend services.
+The site runs on one Linux server with Docker. `docker-compose.prod.yml` starts two services:
 
----
+- **web** (Caddy): the only one reachable from outside, on ports 80 and 443. It serves the built website, passes `/api` to the API, and gets and renews the HTTPS certificate by itself.
+- **api** (Node.js): one process with the SQLite database and saved icons in the `data` volume. It needs outgoing internet access to fetch item icons.
 
-## 1. System Architecture & Topology
+The scan watcher is not part of this. Players run it on their own computers.
 
-In a production environment, the ESO Trade Express API should run behind an edge reverse proxy (such as **Nginx**, **Caddy**, **Traefik**, or **AWS Application Load Balancer**) with optional CDN/WAF termination (e.g., **Cloudflare**).
+Run exactly one `api`. The database and the request limits belong to a single process.
 
-```
-[ Clients / In-Game Addon Watcher ]
-                │
-                ▼ (HTTPS / Port 443)
-┌─────────────────────────────────────────┐
-│       Edge Reverse Proxy / WAF          │
-│   (Nginx / Caddy / Cloudflare / ALB)    │
-│  - SSL/TLS Termination                  │
-│  - Appends Client IP to X-Forwarded-For │
-│  - Sets X-Forwarded-Proto: https        │
-└───────────────────┬─────────────────────┘
-                    │
-                    ▼ (HTTP / Port 5001)
-┌─────────────────────────────────────────┐
-│           Express API Server            │
-│  - Validated `TRUST_PROXY` config       │
-│  - Per-Client IP Rate Limiting          │
-│  - HttpOnly SameSite=Lax Auth Cookies   │
-│  - SQLite Persistent Storage            │
-└─────────────────────────────────────────┘
+## Before you start
+
+- A Linux server with Docker, a **local** disk (not NFS or a synced folder) and free space of at least three times the database.
+- A domain name pointing at it, with ports 80 and 443 open.
+- A green **CI**, **Deployment** and **Dependency check** for the commit you are putting online.
+
+## First start
+
+```sh
+git clone https://github.com/Tamriel-Toolkit/ESO-Trade-Project.git && cd ESO-Trade-Project
+git checkout COMMIT
+printf 'SITE_DOMAIN=market.example.com\nRELEASE=COMMIT\n' > .env
+docker compose -f docker-compose.prod.yml --profile tools build
 ```
 
----
+The API refuses to start without a verified item catalog. Download one, review what it reports, then import it with the digest it printed ([details](../backend/data-pipeline/README.md)):
 
-## 2. Express Proxy Trust (`TRUST_PROXY`)
+```sh
+docker compose -f docker-compose.prod.yml run --rm catalog fetch_and_ingest.py --output /releases/items.json
+docker compose -f docker-compose.prod.yml run --rm catalog populate_sqlite.py --input /releases/items.json --manifest-sha256 DIGEST
+docker compose -f docker-compose.prod.yml up --detach --wait
+```
 
-Express defaults to `trust proxy: false`. When exposed directly to the internet, this protects against spoofed `X-Forwarded-For` request headers. However, when deployed behind a reverse proxy, leaving `trust proxy: false` causes all incoming connections to appear from the proxy's IP address (e.g., `127.0.0.1`), resulting in:
-1. **False-Positive Global Throttling**: Every user shares the same rate-limit bucket (`generalLimiter`: 100 req/min, `authLimiter`: 10 req/min). If a single user or scanner triggers the limit, all users worldwide are locked out.
-2. **Loss of Audit Trails**: Server logs and authentication records cannot distinguish distinct users.
+Then open the site, sign up, reload the page and check that you are still signed in.
 
-### Supported `TRUST_PROXY` Values
+## Updating
 
-Configure `TRUST_PROXY` in `backend/.env` according to your specific network topology:
+```sh
+git fetch && git checkout NEW_COMMIT
+sed -i 's/^RELEASE=.*/RELEASE=NEW_COMMIT/' .env
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up --detach --wait
+```
+
+The website is briefly unavailable while the API restarts. It finishes requests in progress first. Both images carry the same release, so always update them together.
+
+If the database needs changing, the API copies it first and logs where. See [Changing the schema](DatabaseSchema.md#changing-the-schema).
+
+## Going back
+
+Set `RELEASE` in `.env` to the previous commit and run `up --detach --wait` again. Its images are still on the server.
+
+If the newer release changed the database, the older one stops with "This database is at schema version…". Then put back the copy made before the upgrade, which loses anything saved since:
+
+```sh
+docker compose -f docker-compose.prod.yml stop api
+docker compose -f docker-compose.prod.yml run --rm --no-deps api sh -c 'ls /data && mkdir /data/replaced && mv /data/eso_catalog.db /data/eso_catalog.db-* /data/replaced/; cp /data/COPY.db /data/eso_catalog.db'
+docker compose -f docker-compose.prod.yml up --detach --wait
+```
+
+## What the setup limits
+
+- Both services run without root, with a read-only filesystem and limits on memory, processor use, processes and log size.
+- The API's port is not published.
+- Only listed files enter the images. Databases, `.env` files and tests never do.
+- Visitor addresses are shortened in the web log, and request headers are left out.
+- `docker compose down --volumes` deletes the database. Never use it on the real server.
+
+Off-server backups are not set up yet (#171). Don't open the site to the public without them.
+
+## Another web server in front
+
+The API needs `FRONTEND_URL` set to the exact https address, and `/api` must be on that same address. `TRUST_PROXY` tells it which proxies may report a visitor's address. If it is wrong, all visitors share one request limit, or visitors can avoid it. The setup above uses `1`. If Cloudflare or a load balancer goes in front, use `2` and configure Caddy's `trusted_proxies` too.
 
 | Topology | `TRUST_PROXY` Setting | How It Works |
 |---|---|---|
@@ -51,69 +82,9 @@ Configure `TRUST_PROXY` in `backend/.env` according to your specific network top
 | **Container Subnets** (Docker Bridge / Kubernetes Pods) | `loopback, 10.0.0.0/8, 172.16.0.0/12` | Express trusts forwarded headers only when arriving from private subnet addresses. |
 | **Fully Isolated Private Network** | `true` | Trusts all hops. **WARNING**: Use only in air-gapped or strictly firewall-isolated networks. |
 
-> [!IMPORTANT]
-> Invalid or malformed `TRUST_PROXY` values (such as non-numeric strings, negative hop counts, or unparsable IP ranges) **fail fast** and terminate server initialization immediately with a fatal error to prevent running with insecure defaults.
+An invalid value stops the API at startup.
 
----
-
-## 3. Reverse Proxy Configuration Examples
-
-### Nginx Configuration
-
-```nginx
-server {
-    listen 443 ssl http2;
-    server_name api.esomarketplace.example.com;
-
-    ssl_certificate /etc/letsencrypt/live/api.esomarketplace.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.esomarketplace.example.com/privkey.pem;
-
-    location / {
-        proxy_pass http://127.0.0.1:5001;
-        proxy_http_version 1.1;
-
-        # WebSocket & connection upgrade support
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-
-        # Forwarded identity headers
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        proxy_cache_bypass $http_upgrade;
-        proxy_read_timeout 60s;
-    }
-}
-```
-
-With the Nginx configuration above, set:
-```ini
-TRUST_PROXY=1
-```
-
-### Caddy Configuration
-
-```caddy
-api.esomarketplace.example.com {
-    reverse_proxy 127.0.0.1:5001 {
-        header_up Host {host}
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
-    }
-}
-```
-
-With Caddy, set:
-```ini
-TRUST_PROXY=1
-```
-
----
-
-## 4. Rate Limiting Specifications
+## Request limits
 
 The backend applies multi-tier IP rate limits via `express-rate-limit` based on `req.ip`:
 
@@ -128,17 +99,3 @@ The backend applies multi-tier IP rate limits via `express-rate-limit` based on 
    - Purpose: Protects SQLite transactional write pipelines from ingestion storms.
 
 When `TRUST_PROXY` is configured correctly, rate limits apply to the genuine client's IP address rather than the reverse proxy's address.
-
----
-
-## 5. Deployment Verification Checklist
-
-Before opening the API to production traffic, verify:
-
-- [ ] `NODE_ENV=production` is set in `backend/.env`.
-- [ ] `FRONTEND_URL` is the website's exact https address (e.g. `https://esomarketplace.example.com`), and `/api` is served from it too.
-- [ ] `TRUST_PROXY` is set to `1` (or matching hop count / subnet).
-- [ ] `ENABLE_DEV_ENDPOINTS` is absent or set to `false`.
-- [ ] The server runs Node.js 24, the version CI tests. Install with `npm ci`, never `npm install`.
-- [ ] CI passed on the commit being deployed, and the latest **Dependency check** run has no failures.
-- [ ] A test request through the proxy sends `X-Forwarded-For` and logs the correct client IP.
