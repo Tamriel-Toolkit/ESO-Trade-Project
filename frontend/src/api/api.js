@@ -193,6 +193,8 @@ export const requestPasswordReset = email => accountRequest('forgot-password', {
 export const resetPassword = (token, new_password) => accountRequest('reset-password', { token, new_password });
 export const changePassword = (password, new_password) => accountRequest('password', { password, new_password });
 export const sendEmailLink = (password, email) => accountRequest('email', { password, email });
+export const exportAccount = password => accountRequest('export', { password });
+export const deleteAccount = password => accountRequest('delete', { password });
 export const confirmEmail = token => accountRequest('confirm-email', { token });
 
 export async function fetchCurrentUser() {

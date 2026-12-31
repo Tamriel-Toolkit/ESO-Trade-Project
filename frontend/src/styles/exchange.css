@@ -43,6 +43,8 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .exchange-auth h2 { font-size: 25px; margin-bottom: 10px; }
 .exchange-auth main > p, .exchange-auth section > p { margin-bottom: 14px; }
 .exchange-auth .auth-note { color: var(--muted-foreground); font-size: 16px; }
+.auth-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 12px; }
+.auth-check input { width: 18px; height: 18px; accent-color: var(--primary); }
 .exchange-auth p.auth-note { margin-bottom: 16px; }
 .auth-dev { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 32px; font-size: 15px; color: var(--muted-foreground); }
 .auth-dev button { text-decoration: underline; }

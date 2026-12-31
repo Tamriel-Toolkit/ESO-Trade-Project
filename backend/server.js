@@ -52,6 +52,7 @@ const { hashPassword, isBcryptHash, verifyPassword } = require("./password_helpe
 const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
+const { reapplyDeletions } = require("./account_data");
 const { createMailer } = require("./mailer");
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -221,6 +222,7 @@ async function seedDevelopmentUsers(run) {
 /** Upgrade the schema and refresh stored data. Requests are only served once all of it has worked. */
 async function prepareDatabase() {
     await migrate(dbPath);
+    await reapplyDeletions(dbPath);
     await withTransaction(dbPath, async (run, get, all) => {
         if (isDevMode) await seedDevelopmentUsers(run);
         await remediateLegacyPasswords(run, all);
@@ -1692,9 +1694,10 @@ function ownCharacterFromBody(req, res, next) {
 
 const mailer = createMailer({ url: process.env.SMTP_URL, from: process.env.MAIL_FROM });
 const accounts = createAccounts({
-    dbPath, dbGet, passwords, mailer, browserUserId, createSession,
+    dbPath, dbGet, dbAll, passwords, mailer, browserUserId, createSession,
     siteUrl: process.env.FRONTEND_URL || "http://localhost:5173",
     setSessionCookie: (res, session) => res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions()),
+    clearSessionCookie: res => res.clearCookie(AUTH_COOKIE_NAME, authCookie),
 });
 accounts.addRoutes(app);
 

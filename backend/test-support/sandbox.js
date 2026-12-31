@@ -14,6 +14,7 @@ const SANDBOX_FILES = [
     'password_worker.js',
     'icon_cache.js',
     'accounts.js',
+    'account_data.js',
     'mailer.js',
     'marketplace_filters.js',
     'database_helpers.js',

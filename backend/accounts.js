@@ -1,5 +1,6 @@
 const { hashSecret, newSecret } = require("./sessions");
 const { withTransaction } = require("./sqlite_writer");
+const { eraseAccount, exportAccount, noteDeletion } = require("./account_data");
 
 const RESET_SECONDS = 60 * 60;
 const EMAIL_SECONDS = 24 * 60 * 60;
@@ -15,8 +16,8 @@ function newPassword(value) {
     return value;
 }
 
-/** Changing a password, resetting a forgotten one, and confirming or changing an email address. */
-function createAccounts({ dbPath, dbGet, passwords, mailer, siteUrl, browserUserId, createSession, setSessionCookie }) {
+/** Password and email changes, and downloading or deleting everything in an account. */
+function createAccounts({ dbPath, dbGet, dbAll, passwords, mailer, siteUrl, browserUserId, createSession, setSessionCookie, clearSessionCookie }) {
     // The secret follows a #, which browsers never send to a server, so it stays out of every log.
     const link = (page, secret) => `${siteUrl}/${page}#${secret}`;
 
@@ -87,7 +88,7 @@ function createAccounts({ dbPath, dbGet, passwords, mailer, siteUrl, browserUser
 
     async function signedInWithPassword(req, password) {
         const userId = await browserUserId(req);
-        const user = userId && await dbGet("SELECT id, username, email, password_hash, email_verified_at FROM users WHERE id = ?", [userId]);
+        const user = userId && await dbGet("SELECT id, username, email, password_hash, email_verified_at, created_at FROM users WHERE id = ?", [userId]);
         if (!user) throw refuse(401, "Sign in first.");
         if (typeof password !== "string" || password.length > 128 || !await passwords.verify(password, user.password_hash)) {
             throw refuse(400, "Your current password is wrong.");
@@ -169,6 +170,26 @@ function createAccounts({ dbPath, dbGet, passwords, mailer, siteUrl, browserUser
                 return { before, email: found.email };
             });
             if (before.email !== email) notify(before, "Your account now uses a different email address.");
+            res.json({ success: true });
+        }));
+
+        app.post("/api/auth/export", route(async (req, res) => {
+            const user = await signedInWithPassword(req, req.body?.password);
+            res.json({ success: true, data: await exportAccount({ dbGet, dbAll }, user.id) });
+        }));
+
+        app.post("/api/auth/delete", route(async (req, res) => {
+            const user = await signedInWithPassword(req, req.body?.password);
+            await withTransaction(dbPath, async (run, get) => {
+                if (!await get("SELECT 1 FROM users WHERE id = ? AND password_hash = ?", [user.id, user.password_hash])) throw refuse(409, "Your account was just changed somewhere else. Sign in again.");
+                await eraseAccount(run, user.id);
+            });
+            try {
+                noteDeletion(dbPath, user);
+            } catch (error) {
+                console.error(`Account ${user.id} was deleted but not noted for restores:`, error.message);
+            }
+            clearSessionCookie(res);
             res.json({ success: true });
         }));
     }
