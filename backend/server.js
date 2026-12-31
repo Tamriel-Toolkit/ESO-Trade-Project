@@ -2,7 +2,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const dotenv = require("dotenv");
-const { appendEquipmentFilters } = require('./marketplace_filters');
+const { appendEquipmentFilters, offersSql, nameMatch, searchWords } = require('./marketplace_filters');
 
 const isTestSandboxChild = Boolean(
     process.env.ESO_TEST_SERVER && path.resolve(process.env.ESO_TEST_SERVER) === __filename
@@ -825,8 +825,9 @@ app.get("/api/items", (req, res) => {
     const params = [];
 
     if (search) {
-        conditions.push("name LIKE ?");
-        params.push(`%${search}%`);
+        const match = nameMatch("name", searchWords(search));
+        conditions.push(match.sql);
+        params.push(...match.params);
     }
     if (category) {
         buildCategoryCondition("", category, conditions, params);
@@ -942,7 +943,7 @@ const TTL_PURGE_INTERVAL_MS = 60 * 60 * 1000;
  */
 app.get("/api/status", async (req, res) => {
     try {
-        const listingRow = await dbGet("SELECT COUNT(*) as count, MAX(discovered_at) as latest_scan FROM guild_trader_active_listings WHERE server = 'NA'");
+        const listingRow = await dbGet("SELECT COUNT(*) as count, datetime(MAX(seen_at), 'unixepoch') as latest_scan FROM (" + offersSql("NA") + ")");
         const catalogRow = await dbGet(`SELECT COUNT(*) as count FROM ${catalogIdentityTable}`);
 
         
@@ -1789,6 +1790,12 @@ const TRAIT_NAME_TO_IDS = {
     "vigorous": [42, 51, 60]
 };
 
+// Older listings may lack a trait; gear then uses the trait from the catalog.
+const OFFER_TRAIT = "COALESCE(NULLIF(o.trait_id, 0), it.trait_id, 0)";
+// Prices are comparable only between offers with the same quality, trait and level.
+const sameKindOfOffer = (prices, offer, trait) => `${prices}.server = ${offer}.server AND ${prices}.game_item_id = ${offer}.game_item_id
+                AND ${prices}.quality = ${offer}.quality AND ${prices}.trait_id = ${offer}.${trait} AND ${prices}.level = ${offer}.level`;
+
 /**
  * GET /api/market/listings
  * Query native guild trader observations joined with item metadata.
@@ -1812,69 +1819,73 @@ app.get("/api/market/listings", async (req, res) => {
     limit = Number(limit ?? 20);
     offset = Number(offset ?? 0);
 
-    const conditions = ["gtl.server = ?"];
-    const params = [targetServer];
+    // Item conditions pick matching items first. Offer conditions then apply to
+    // the offers for those items, so item metadata is never read once per listing.
+    const itemConditions = [];
+    const itemParams = [];
+    const conditions = ["1=1"];
+    const params = [];
 
     try {
-        appendEquipmentFilters(req.query, conditions, params);
+        appendEquipmentFilters(req.query, itemConditions, itemParams);
     } catch (error) {
         return res.status(400).json({ error: error.message });
     }
 
     if (search) {
-        conditions.push("(i.name LIKE ? OR gtl.item_name LIKE ?)");
-        params.push(`%${search}%`, `%${search}%`);
+        const words = searchWords(search);
+        const catalogName = nameMatch("i.name", words);
+        const listedName = nameMatch("ln.item_name", words);
+        itemConditions.push(`(${catalogName.sql} OR EXISTS (SELECT 1 FROM listing_names ln WHERE ln.game_item_id = i.game_item_id AND ${listedName.sql}))`);
+        itemParams.push(...catalogName.params, ...listedName.params);
     }
     if (category) {
-        buildCategoryCondition("i", category, conditions, params);
+        buildCategoryCondition("i", category, itemConditions, itemParams);
     }
     if (subcategory) {
-        buildSubcategoryCondition("i", subcategory, conditions, params);
+        buildSubcategoryCondition("i", subcategory, itemConditions, itemParams);
     }
+    const itemFilter = itemConditions.length ? `SELECT i.game_item_id FROM items i
+        WHERE i.game_item_id IN (SELECT game_item_id FROM listing_names) AND ${itemConditions.join(" AND ")}` : "";
     if (rarity) {
-        conditions.push("COALESCE(gtl.quality, i.rarity) = ?");
+        conditions.push("COALESCE(o.quality, (SELECT rarity FROM items WHERE game_item_id = o.game_item_id)) = ?");
         params.push(parseInt(rarity, 10));
     }
+    let needsTrait = false;
     if (trait) {
         const traitStr = trait.toString().trim();
         const traitKey = traitStr.toLowerCase();
         const matchedIds = TRAIT_NAME_TO_IDS[traitKey] || (!isNaN(parseInt(traitStr, 10)) ? [parseInt(traitStr, 10)] : []);
         if (matchedIds.length > 0) {
-            const placeholders = matchedIds.map(() => '?').join(', ');
-            conditions.push(`COALESCE(NULLIF(gtl.trait_id, 0), CASE WHEN i.category IN ('Apparel', 'Armor', 'Weapons', 'Jewelry') THEN CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER) ELSE 0 END, 0) IN (${placeholders})`);
+            needsTrait = true;
+            conditions.push(`${OFFER_TRAIT} IN (${matchedIds.map(() => '?').join(', ')})`);
             params.push(...matchedIds);
         }
     }
     if (location) {
-        conditions.push("gtl.location LIKE ?");
+        conditions.push("o.location LIKE ?");
         params.push(`%${location}%`);
     }
     if (min_price) {
-        conditions.push("gtl.price >= ?");
+        conditions.push("o.price >= ?");
         params.push(parseInt(min_price, 10));
     }
     if (max_price) {
-        conditions.push("gtl.price <= ?");
+        conditions.push("o.price <= ?");
         params.push(parseInt(max_price, 10));
     }
     if (min_value_index) {
-        conditions.push("tp.typical_price / NULLIF(gtl.price, 0) >= ?");
+        conditions.push("tp.typical_price / NULLIF(o.price, 0) >= ?");
         params.push(parseFloat(min_value_index));
     }
-    if (max_age) {
-        const ageDays = parseInt(max_age, 10);
-        if (!isNaN(ageDays) && ageDays > 0) {
-            conditions.push("datetime(gtl.discovered_at) >= datetime('now', ?)");
-            params.push(`-${ageDays} days`);
-        }
-    } else if (hide_stale === "true" || hide_stale === "1" || hide_stale === true) {
-        conditions.push("datetime(gtl.discovered_at) >= datetime('now', '-7 days')");
+    const ageDays = max_age ? parseInt(max_age, 10) : (hide_stale === "true" || hide_stale === "1" ? 7 : 0);
+    if (ageDays > 0) {
+        conditions.push("o.seen_at >= CAST(strftime('%s', 'now') AS INTEGER) - ?");
+        params.push(ageDays * 86400);
     }
 
-    const whereClause = " WHERE " + conditions.join(" AND ");
-
     const sortOrders = {
-        newest: "discovered_at DESC",
+        newest: "seen_at DESC",
         price_asc: "price ASC",
         price_desc: "price DESC",
         stack_asc: "total_price ASC",
@@ -1889,33 +1900,51 @@ app.get("/api/market/listings", async (req, res) => {
         return res.status(400).json({ error: "Unknown Marketplace sort order." });
     }
     const orderBy = sortOrders[sort ?? "newest"] + ", listing_id ASC";
+    const pageOrder = orderBy.replace(/\b(?=[a-z_]+ (?:ASC|DESC))/g, "page.");
 
     try {
         // The page and its true total share one SQLite read snapshot, even if
         // the requested page becomes empty while another process ingests data.
+        const order = sort ?? "newest";
+        const needsTypical = Boolean(min_value_index) || sortOrders[order].includes("value_index");
+        needsTrait ||= order.startsWith("trait_");
         const query = `
-            WITH matched AS (
-            SELECT 
-                gtl.id AS listing_id,
-                gtl.game_item_id,
-                gtl.server,
-                gtl.seller_name,
-                CASE WHEN gtl.total_price IS NOT NULL AND gtl.quantity > 0 THEN CAST(gtl.total_price AS REAL) / gtl.quantity ELSE gtl.price END AS price,
-                COALESCE(gtl.total_price, ROUND(gtl.price * gtl.quantity)) AS total_price,
-                gtl.quantity,
-                gtl.active_stacks,
-                gtl.guild_name,
-                gtl.location,
-                gtl.level,
-                gtl.quality,
-                COALESCE(NULLIF(gtl.trait_id, 0), CASE WHEN i.category IN ('Apparel', 'Armor', 'Weapons', 'Jewelry') THEN CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER) ELSE 0 END, 0) AS trait_id,
-                gtl.expires_at,
-                gtl.discovered_at,
-                COALESCE(gtl.item_name, i.name) AS item_name,
+            WITH item_traits AS MATERIALIZED (
+                SELECT game_item_id, CAST(json_extract(metadata, '$.trait_id') AS INTEGER) AS trait_id FROM items
+                WHERE ${needsTrait ? "" : "0 AND"} category IN ('Apparel', 'Armor', 'Weapons', 'Jewelry')
+                  AND game_item_id IN (SELECT game_item_id FROM listing_names)
+            ), matched AS MATERIALIZED (
+                SELECT o.id AS listing_id, o.game_item_id, o.server,
+                    o.price, o.total_price, o.quantity, o.active_stacks, o.level, o.quality, o.expires_at, o.seen_at,
+                    o.trait_id AS listed_trait_id,
+                    ${needsTrait ? OFFER_TRAIT : "o.trait_id"} AS trait_id,
+                    o.quality AS item_rarity,
+                    ${needsTypical ? "tp.typical_price / NULLIF(o.price, 0)" : "NULL"} AS value_index
+                FROM (${offersSql(targetServer, itemFilter)}) o
+                ${needsTrait ? "LEFT JOIN item_traits it ON it.game_item_id = o.game_item_id" : ""}
+                ${needsTypical ? `LEFT JOIN listing_typical_prices tp ON ${sameKindOfOffer("tp", "o", "trait_id")}` : ""}
+                WHERE ${conditions.join(" AND ")}
+            ), page_ids AS MATERIALIZED (
+                -- Sorting only IDs keeps deep pages in memory.
+                SELECT listing_id FROM matched ORDER BY ${orderBy} LIMIT ? OFFSET ?
+            ), page AS MATERIALIZED (
+                SELECT * FROM matched WHERE listing_id IN (SELECT listing_id FROM page_ids)
+            ), tally AS (
+                SELECT COUNT(*) AS matched_count FROM matched
+            )
+            SELECT tally.matched_count, page.listing_id, page.game_item_id, page.server,
+                COALESCE(n.seller_name, l.seller_name) AS seller_name,
+                page.price, page.total_price, page.quantity, page.active_stacks,
+                COALESCE(n.guild_name, l.guild_name) AS guild_name, COALESCE(n.location, l.location) AS location,
+                page.level, page.quality,
+                COALESCE(NULLIF(page.trait_id, 0), CASE WHEN i.category IN ('Apparel', 'Armor', 'Weapons', 'Jewelry') THEN CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER) END, 0) AS trait_id,
+                datetime(page.expires_at, 'unixepoch') AS expires_at,
+                datetime(page.seen_at, 'unixepoch') AS discovered_at,
+                COALESCE(n.item_name, l.item_name, i.name) AS item_name,
                 i.icon_url AS item_icon,
                 i.category AS item_category,
                 i.subcategory AS item_subcategory,
-                COALESCE(gtl.quality, i.rarity, 1) AS item_rarity,
+                COALESCE(page.quality, i.rarity, 1) AS item_rarity,
                 i.metadata AS item_metadata,
                 tp.typical_price,
                 tp.low_price AS typical_low_price,
@@ -1923,20 +1952,16 @@ app.get("/api/market/listings", async (req, res) => {
                 COALESCE(tp.sample_count, 0) AS price_sample_count,
                 tp.first_observed_at AS price_first_seen_at,
                 tp.last_observed_at AS price_last_seen_at,
-                tp.typical_price / NULLIF(gtl.price, 0) AS value_index
-            FROM guild_trader_active_listings gtl
-            JOIN items i ON gtl.game_item_id = i.game_item_id
-            LEFT JOIN listing_typical_prices tp ON tp.server = gtl.server AND tp.game_item_id = gtl.game_item_id
-                AND tp.quality = gtl.quality AND tp.trait_id = gtl.trait_id AND tp.level = gtl.level
-            ${whereClause}
-            ), page AS (
-                SELECT * FROM matched ORDER BY ${orderBy} LIMIT ? OFFSET ?
-            ), tally AS (
-                SELECT COUNT(*) AS matched_count FROM matched
-            )
-            SELECT page.*, tally.matched_count FROM tally LEFT JOIN page ON 1=1 ORDER BY ${orderBy};
+                tp.typical_price / NULLIF(page.price, 0) AS value_index
+            FROM tally LEFT JOIN page ON 1=1
+            LEFT JOIN items i ON i.game_item_id = page.game_item_id
+            LEFT JOIN native_listing_observations n ON n.id = -page.listing_id
+            LEFT JOIN guild_trader_listings l ON l.id = page.listing_id
+            LEFT JOIN listing_typical_prices tp ON ${sameKindOfOffer("tp", "page", "listed_trait_id")}
+            ORDER BY ${pageOrder};
         `;
-        const snapshot = await dbAll(query, [...params, limit, offset]);
+        // The item filter appears once in each half of offersSql.
+        const snapshot = await dbAll(query, [...(itemFilter ? [...itemParams, ...itemParams] : []), ...params, limit, offset]);
         const total = snapshot[0].matched_count;
         const rows = snapshot.filter(row => row.listing_id !== null);
         const listings = rows.map(({ matched_count, ...row }) => {

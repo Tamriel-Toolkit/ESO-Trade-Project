@@ -20,4 +20,54 @@ function appendEquipmentFilters(query, conditions, params) {
     }
 }
 
-module.exports = { appendEquipmentFilters, SLOT_IDS, WEIGHT_IDS, WEAPON_IDS };
+// "mothers sorrow" and "Sorrow, Mother's" both find "Mother's Sorrow": apostrophes
+// and accents are ignored, and every word has to appear somewhere in the name.
+function searchWords(search) {
+    return String(search).normalize('NFD').replace(/[\u0300-\u036f'\u2018\u2019`]/g, '')
+        .split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 12);
+}
+const plainName = column => `REPLACE(REPLACE(REPLACE(${column}, '''', ''), '\u2019', ''), '\u00e2', 'a')`;
+
+function nameMatch(column, words) {
+    if (!words.length) return { sql: '0', params: [] };
+    return { sql: `(${words.map(() => `${plainName(column)} LIKE ?`).join(' AND ')})`, params: words.map(word => `%${word}%`) };
+}
+
+// One row per offer: identical stacks from one seller. Same rules as the
+// guild_trader_active_listings view. SQLite does not push an item filter into a
+// view, so it is placed inside both halves here. The first half is answered from
+// idx_native_listing_offers alone; keep its columns and that index in step.
+function offersSql(server, itemFilter = '') {
+    const only = alias => itemFilter && `AND ${alias}.game_item_id IN (${itemFilter})`;
+    return `
+        SELECT -MIN(n.id) AS id, n.server, n.game_item_id, MAX(n.location) AS location,
+            n.total_price * 1.0 / n.quantity AS price, n.total_price, n.quantity, COUNT(*) AS active_stacks,
+            n.level, n.quality, n.trait_id, MIN(n.expires_at) AS expires_at, MAX(n.observed_at) AS seen_at
+        FROM native_listing_observations n
+        WHERE n.server = '${server}' ${only('n')}
+          AND n.observed_at >= CAST(strftime('%s', 'now') AS INTEGER) - 2592000
+          AND (n.expires_at IS NULL OR n.expires_at > CAST(strftime('%s', 'now') AS INTEGER))
+          AND NOT EXISTS (SELECT 1 FROM native_listing_tombstones t WHERE t.server = n.server AND t.uid = n.uid)
+        GROUP BY n.server, n.game_item_id, n.guild_id, n.guild_name, n.seller_name,
+            n.total_price, n.quantity, n.level, n.quality, n.trait_id
+        UNION ALL
+        SELECT l.id, l.server, l.game_item_id, l.location,
+            CASE WHEN l.total_price IS NOT NULL AND l.quantity > 0 THEN l.total_price * 1.0 / l.quantity ELSE l.price END,
+            COALESCE(l.total_price, ROUND(l.price * l.quantity)), l.quantity, l.active_stacks,
+            l.level, l.quality, l.trait_id, CAST(strftime('%s', l.expires_at) AS INTEGER), CAST(strftime('%s', l.discovered_at) AS INTEGER)
+        FROM guild_trader_listings l
+        WHERE l.server = '${server}' ${only('l')}
+          AND (l.expires_at IS NULL OR datetime(l.expires_at) > datetime('now'))
+          AND datetime(l.discovered_at) >= datetime('now', '-30 days')
+          AND NOT EXISTS (
+              SELECT 1 FROM native_listing_groups g
+              WHERE g.server = l.server AND g.game_item_id = l.game_item_id
+                AND g.guild_name = l.guild_name AND g.seller_name = l.seller_name
+                AND g.quantity = l.quantity AND g.level = l.level AND g.quality = l.quality
+                AND (g.trait_id = l.trait_id OR l.trait_id = 0)
+                AND (g.total_price = COALESCE(l.total_price, ROUND(l.price * l.quantity))
+                     OR ABS(g.total_price * 1.0 / g.quantity - l.price) <= 0.005)
+          )`;
+}
+
+module.exports = { offersSql, searchWords, nameMatch, appendEquipmentFilters, SLOT_IDS, WEIGHT_IDS, WEAPON_IDS };
