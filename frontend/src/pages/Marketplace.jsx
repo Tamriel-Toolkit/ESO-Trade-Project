@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import RecoveryBoundary from "@/components/RecoveryBoundary";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
 import CategoryTabs from "@/components/CategoryTabs";
@@ -214,7 +215,8 @@ export default function Marketplace() {
           <p>{filterChips.length || filters.deals ? "Try another name or remove a filter." : "Listings show up here after a player shares a guild trader visit."}</p></div>)}
       </section>}
     </main>
-    {selected && <MarketOfferDetails item={latestSelection || selected} changed={!latestSelection} onClose={() => setSelection(null)} />}
+    {selected && <RecoveryBoundary onClose={() => setSelection(null)}>
+      <MarketOfferDetails item={latestSelection || selected} changed={!latestSelection} onClose={() => setSelection(null)} /></RecoveryBoundary>}
     {savedPanel && userId && <div className="market-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setSavedPanel(""); }}>
       <section className="market-dialog" role="dialog" aria-modal="true" aria-label={savedPanel === "save" ? "Save this search" : "Saved searches"} ref={savedRef} tabIndex={-1}>
         <SavedSearchesCard mode={savedPanel} user={user} searches={savedForUser.list} isLoading={savedForUser.loading} isMutating={mutating} error={savedForUser.error}

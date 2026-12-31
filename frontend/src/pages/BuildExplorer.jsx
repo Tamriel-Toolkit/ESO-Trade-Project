@@ -3,6 +3,7 @@ import { Link, useLocation, useMatch, useNavigate, useSearchParams } from "react
 import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
+import RecoveryBoundary from "@/components/RecoveryBoundary";
 import Navbar from "@/components/ui/navbar";
 import { MarketSelect } from "@/components/MarketSelect";
 import { Pager } from "@/components/Pager";
@@ -139,11 +140,11 @@ export function BuildExplorer() {
       </> : <div className="market-message"><h2>{active.length ? "No matching builds" : "No builds yet"}</h2>
         {active.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
-    {buildId && <BuildDetailModal key={buildId + tab} buildId={buildId} initialTab={tab} onClose={close} onBuildDeleted={() => { reload(); close(); }} />}
-    {creating && <BuildCreatorModal onClose={() => setCreating(false)} onBuildCreated={id => {
+    {buildId && <RecoveryBoundary onClose={close} resetKey={buildId + tab}><BuildDetailModal key={buildId + tab} buildId={buildId} initialTab={tab} onClose={close} onBuildDeleted={() => { reload(); close(); }} /></RecoveryBoundary>}
+    {creating && <RecoveryBoundary onClose={() => setCreating(false)}><BuildCreatorModal onClose={() => setCreating(false)} onBuildCreated={id => {
       reload();
       navigate({ pathname: `/builds/${id}`, search }, { state: { fromBuildList: true } });
-    }} />}
+    }} /></RecoveryBoundary>}
   </div>;
 }
 
