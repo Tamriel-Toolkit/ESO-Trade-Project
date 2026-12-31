@@ -10,7 +10,7 @@ work=$(mktemp -d)
 compose() { docker compose -f docker-compose.prod.yml -f "$work/test.yml" "$@"; }
 finish() {
     status=$?
-    [ $status -eq 0 ] || compose logs --tail 60
+    [ $status -eq 0 ] || { compose logs --tail 60; echo 'Using ports 80 and 443:'; sudo ss -tunap '( sport = :80 or sport = :443 )'; }
     compose --profile tools --profile backup down --volumes --timeout 20
     exit $status
 }
