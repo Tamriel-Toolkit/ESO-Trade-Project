@@ -58,6 +58,31 @@ def get_item_type(type_id):
     }
     return mapping.get(type_id, "Unknown")
 
+# Game item types that belong to exactly one category. These come before any
+# guess from the name, or "Pondwater Tea" becomes alchemy and "Dwemer Shields"
+# (a motif) becomes a shield.
+TYPE_CATEGORIES = {
+    4: ("Consumables", "Food"), 12: ("Consumables", "Drink"), 7: ("Consumables", "Potion"), 30: ("Consumables", "Poison"),
+    8: ("Consumables", "Motif"), 29: ("Consumables", "Recipe / Plan"), 18: ("Consumables", "Container"),
+    56: ("Consumables", "Trophy & Scroll"), 57: ("Consumables", "Trophy & Scroll"), 59: ("Consumables", "Trophy & Scroll"),
+    60: ("Consumables", "Master Writ"), 75: ("Consumables", "Master Writ"),
+    73: ("Consumables", "Scribing / Script"), 74: ("Consumables", "Scribing / Script"), 76: ("Consumables", "Scribing / Script"),
+    20: ("Glyphs", "Weapon Glyph"), 21: ("Glyphs", "Armor Glyph"), 26: ("Glyphs", "Jewelry Glyph"),
+    61: ("Furnishings", "Furnishings"), 62: ("Materials", "Furnishing Material"),
+    35: ("Materials", "Blacksmithing"), 36: ("Materials", "Blacksmithing"), 37: ("Materials", "Woodworking"), 38: ("Materials", "Woodworking"),
+    39: ("Materials", "Clothier"), 40: ("Materials", "Clothier"), 63: ("Materials", "Jewelry Crafting"), 64: ("Materials", "Jewelry Crafting"),
+    41: ("Materials", "Upgrade Temper"), 42: ("Materials", "Upgrade Temper"), 43: ("Materials", "Upgrade Temper"), 65: ("Materials", "Upgrade Temper"),
+    44: ("Materials", "Style Material"), 45: ("Materials", "Trait Material"), 46: ("Materials", "Trait Material"),
+    66: ("Materials", "Trait Material"), 68: ("Materials", "Trait Material"), 31: ("Materials", "Alchemy"), 33: ("Materials", "Alchemy"),
+    51: ("Materials", "Enchanting"), 52: ("Materials", "Enchanting"), 53: ("Materials", "Enchanting"), 10: ("Materials", "Provisioning"),
+    6: ("Miscellaneous", "Siege & Repair"), 47: ("Miscellaneous", "Siege & Repair"), 16: ("Miscellaneous", "Bait"),
+    19: ("Miscellaneous", "Soul Gem"), 22: ("Miscellaneous", "Lockpick"), 48: ("Miscellaneous", "General"),
+    9: ("Miscellaneous", "Repair Kit"), 71: ("Miscellaneous", "Repair Kit"), 14: ("Miscellaneous", "Disguise & Tabard"),
+    17: ("Materials", "Style Material"), 58: ("Materials", "Alchemy"),
+    70: ("Consumables", "Container"), 72: ("Consumables", "Scribing / Script"),
+}
+
+
 def get_category_subcategory(name, raw_type, raw_equip, raw_weapon, raw_armor, raw_craft):
     name_lower = (name or "").lower()
 
@@ -74,6 +99,19 @@ def get_category_subcategory(name, raw_type, raw_equip, raw_weapon, raw_armor, r
         elif raw_weapon > 0 or "bow" in name_lower or "staff" in name_lower or "sword" in name_lower:
             return "Companion Equipment", "Companion Weapon"
         return "Companion Equipment", "Companion Equipment"
+
+    if raw_type in TYPE_CATEGORIES:
+        return TYPE_CATEGORIES[raw_type]
+    if raw_type == 34:  # Collectible: style pages and rare fish
+        return ("Consumables", "Motif") if "style page" in name_lower else ("Materials", "Provisioning")
+    if raw_type == 5:  # Trophy: maps, surveys, scrolls and keepsakes
+        if "treasure map" in name_lower or "survey:" in name_lower:
+            return "Miscellaneous", "Treasure Map & Survey"
+        if "recipe:" in name_lower:
+            return "Consumables", "Recipe / Plan"
+        if "scroll" in name_lower or "trophy" in name_lower:
+            return "Consumables", "Trophy & Scroll"
+        return "Miscellaneous", "General"
 
     # 2. Weapons
     if raw_type == 1:
