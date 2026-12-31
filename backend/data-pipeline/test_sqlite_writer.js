@@ -68,3 +68,28 @@ test('WAL readers only see commits and ambiguous writes are never replayed', asy
     assert.deepEqual(await withTransaction(filename, (_run, _get, readAll) =>
         readAll('SELECT * FROM example ORDER BY rowid')), [{ uid }, { uid: 'paid' }]);
 });
+
+test('time spent queueing counts toward the wait for a database locked elsewhere', async t => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'eso-writer-'));
+    const filename = path.join(root, 'fixture.db');
+    const external = new sqlite3.Database(filename);
+    t.after(async () => {
+        await new Promise((resolve, reject) => external.close(err => err ? reject(err) : resolve()));
+        await fs.rm(root, { recursive: true, force: true });
+    });
+    const { run } = statements(external);
+    await configureConnection(external);
+    await run('CREATE TABLE example (uid TEXT)');
+    await run('BEGIN IMMEDIATE');
+    try {
+        const write = () => withTransaction(filename, insert => insert("INSERT INTO example VALUES ('x')"));
+        const first = assert.rejects(write(), { status: 503 });
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const started = Date.now();
+        await assert.rejects(write(), { status: 503 });
+        assert.ok(Date.now() - started < 7500, `waited ${Date.now() - started} ms`);
+        await first;
+    } finally {
+        await run('ROLLBACK');
+    }
+});
