@@ -36,6 +36,7 @@ services:
     environment:
       FRONTEND_URL: https://${SITE_DOMAIN}
       TRUST_PROXY: '1'
+      HEALTH_PING_URL: ${HEALTH_PING_URL:-}
     # Not published: only the web service can reach it.
     expose: ['5001']
     volumes: ['data:/data']

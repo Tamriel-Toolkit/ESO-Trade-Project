@@ -10,6 +10,7 @@ on:
       - 'backend/*'
       - 'backend/migrations/**'
       - 'backend/backup/**'
+      - 'backend/observability/**'
       - 'backend/scripts/**'
       - 'frontend/*'
       - '.github/workflows/deployment.yml'

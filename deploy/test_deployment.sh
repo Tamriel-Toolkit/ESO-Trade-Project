@@ -59,6 +59,14 @@ contains 'built files are kept by browsers' "$headers" '^cache-control: .*immuta
 contains 'built files are compressed' "$headers" '^content-encoding: gzip'
 expect 'a missing built file is an error' "$(status $base/assets/missing.js)" 404
 
+contains 'the API is healthy' "$(compose exec -T api node -e "fetch('http://127.0.0.1:5001/health/ready').then(r=>r.text()).then(console.log)")" '"ok":true'
+for private in health/ready metrics; do
+    grep -qE 'http_requests|"ok"' <<<"$(site $base/$private)" && fail "visitors can read /$private" || pass "visitors can't read /$private"
+done
+id=$(site -D - -o /dev/null $base/api/builds | tr -d '\r' | sed -n 's/^x-request-id: //Ip')
+for name in api web; do contains "the $name log has the request's ID" "$(compose logs --no-log-prefix $name | grep -F "${id:-none}")" 'request_id'; done
+contains 'visitor addresses are shortened in the web log' "$(compose logs --no-log-prefix web | grep -F "$id")" '"(remote|client)_ip":"[0-9.]+\.0"'
+
 icon=$(site -D - -o /dev/null $base/api/icons/gear_breton_ring_a.png)
 contains 'icons come from this site' "$icon" '^content-type: image/(png|svg)'
 

@@ -6,5 +6,6 @@
 !assets
 !backup
 !migrations
+!observability
 !scripts
 test_*.js

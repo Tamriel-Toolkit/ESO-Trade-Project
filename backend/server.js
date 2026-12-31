@@ -37,6 +37,9 @@ const cookieParser = require("cookie-parser");
 const { allowedOrigins, createUploadKeys, guardWrites, hashSecret, newSecret } = require("./sessions");
 const crypto = require("crypto");
 const { createRateLimits } = require("./rate_limits");
+const { createHealth } = require("./observability/health");
+const metrics = require("./observability/metrics");
+const { requestLog, useJsonLogs } = require("./observability/requests");
 const sqlite3 = require("sqlite3").verbose();
 const { seedCuratedMetaBuilds } = require("./curated_builds");
 const { resolveDatabasePath } = require("./database_path");
@@ -67,6 +70,8 @@ const catalogIdentityTable = nodeEnv === "production" ? "catalog_members" : "ite
 const isDevMode = (nodeEnv === "development" || nodeEnv === "test" || process.env.ENABLE_DEV_ENDPOINTS === "true") && process.env.NODE_ENV !== "production";
 
 const production = nodeEnv === "production";
+if (production) useJsonLogs();
+app.use(requestLog(production));
 const SESSION_TTL_HOURS = Number(process.env.SESSION_TTL_HOURS || 168);
 if (!(SESSION_TTL_HOURS >= 1 && SESSION_TTL_HOURS <= 720)) throw new Error("SESSION_TTL_HOURS must be between 1 and 720.");
 // Browsers only accept a __Host- cookie over https, from this exact host.
@@ -143,10 +148,12 @@ app.get("/api/icons/:filename", async (req, res) => {
 
     try {
         const cachedPath = await cacheCatalogIcon(filename);
+        metrics.count("icons_total", { result: "found" });
         res.set("Cross-Origin-Resource-Policy", "cross-origin");
         res.set("Cache-Control", "public, max-age=2592000, immutable");
         return res.type("png").sendFile(path.basename(cachedPath), { root: iconCacheDirectory });
     } catch (err) {
+        metrics.count("icons_total", { result: "placeholder" });
         console.warn(`Using the local icon fallback for ${filename}: ${err.message}`);
         res.set("Cross-Origin-Resource-Policy", "cross-origin");
         res.set("Cache-Control", "public, max-age=300");
@@ -156,6 +163,8 @@ app.get("/api/icons/:filename", async (req, res) => {
 
 // Database connection
 const dbPath = resolveDatabasePath(isTestEnvironment);
+const health = createHealth({ dbPath, iconDirectory: iconCacheDirectory });
+health.routes(app);
 const db = new sqlite3.Database(dbPath, async (err) => {
     if (err) {
         console.error("Error connecting to the database:", err.message);
@@ -3605,6 +3614,7 @@ function startServer() {
     cleanupTradeRequests();
     setInterval(cleanupTradeRequests, 60_000).unref();
     server = app.listen(PORT, () => {
+        health.start(process.env.HEALTH_PING_URL);
         console.log(`Server is running on port ${PORT}`);
     });
     return server;
@@ -3612,6 +3622,7 @@ function startServer() {
 
 const gracefulShutdown = (signal) => {
     console.log(`\n[API SERVER] Received ${signal}. Starting graceful shutdown...`);
+    health.stop();
     const closeDatabase = () => {
         if (db) {
             db.close((err) => {
@@ -3637,11 +3648,11 @@ const gracefulShutdown = (signal) => {
         closeDatabase();
     }
 
-    // Fallback if shutdown hangs after 5 seconds
+    // Docker allows 15 seconds, enough for a write that has started.
     setTimeout(() => {
         console.error("[API SERVER] Graceful shutdown timed out. Terminating process immediately.");
         process.exit(1);
-    }, 5000).unref();
+    }, 12000).unref();
 };
 
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));

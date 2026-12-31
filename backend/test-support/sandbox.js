@@ -15,6 +15,7 @@ const SANDBOX_FILES = [
     'database_path.js',
     'migrations.js',
     'migrations',
+    'observability',
     'package.json',
     'sqlite_writer.js',
     'listing_lifecycle.js',
