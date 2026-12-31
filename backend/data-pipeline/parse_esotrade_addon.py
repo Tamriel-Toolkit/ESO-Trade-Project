@@ -6,18 +6,22 @@ Parses `ESOTrade.lua` SavedVariables logged by our custom `ESOTrade` in-game add
 Sends JSON scan payloads to the central backend endpoint (`POST /api/market/upload-scans`).
 """
 
+import gzip
+import hashlib
 import os
 import sys
 import re
 import sqlite3
+from sqlite_policy import connect_database
 import json
 import time
 import tempfile
+from collections import Counter
 import urllib.error
 import urllib.request
 import ssl
 from savedvariables_validation import validate_savedvariables_structure
-from listing_lifecycle import ensure_schema, parse_records, apply_records, queue_records, deliver_outbox, purge_records, defer_catalog_records
+from listing_lifecycle import table_text, ensure_schema, parse_records, apply_records, queue_records, deliver_outbox, purge_records, defer_catalog_records, separate_conflicts, set_aside
 
 sys.stdout.reconfigure(encoding='utf-8')
 
@@ -157,6 +161,29 @@ def find_esotrade_savedvars():
             return p
     return None
 
+def backup_savedvariables(content):
+    """Keep a compressed copy of a file before its scans are cleared from it."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(DEFAULT_DB_PATH)), "scan-backups")
+    os.makedirs(folder, exist_ok=True)
+    data = content.encode("utf-8")
+    path = os.path.join(folder, f"ESOTrade-{hashlib.sha256(data).hexdigest()[:16]}.lua.gz")
+    if os.path.exists(path):
+        return path
+    staged_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".staged-", delete=False) as f:
+            staged_path = f.name
+            f.write(gzip.compress(data))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(staged_path, path)
+        staged_path = None
+    finally:
+        if staged_path is not None:
+            os.unlink(staged_path)
+    return path
+
+
 def reset_esotrade_scans_on_disk(file_path, expected_content=None):
     """
     Safely and cleanly resets ["Scans"] = {} inside ESOTrade.lua on disk
@@ -295,21 +322,12 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
     item_blocks = list(re.finditer(r'\{([^}]+)\}', scans_text)) if scans_text.strip() else []
     print(f"Discovered {len(item_blocks)} custom ESOTrade in-game scanned items!")
 
-    # Validate price/quantity before opening SQLite, so malformed records cannot
-    # partially synchronize or get cleared as if they had been imported.
-    for block in item_blocks:
-        for field, required in (("Price", True), ("Qty", False)):
-            field_key = f'["{field}"]'
-            match = re.search(r'\["' + field + r'"\]\s*=\s*(\d+)\s*(?=[,}]|$)', block.group(1))
-            if (required or field_key in block.group(1)) and (not match or int(match.group(1)) <= 0):
-                raise RuntimeError(f"Invalid scan {field}; Scans were retained for retry.")
-
     listings = []
     server = "NA"
     if '["Server"] = "EU"' in content:
         server = "EU"
 
-    conn = sqlite3.connect(DEFAULT_DB_PATH)
+    conn = connect_database(DEFAULT_DB_PATH)
     try:
         cursor = conn.cursor()
         local_sync_messages = []
@@ -320,8 +338,8 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
 
         try:
             ensure_schema(conn)
-            observations, purchases = parse_records(content)
-            conn.execute("PRAGMA foreign_keys = ON")
+            rejected = []
+            observations, purchases = parse_records(content, rejected)
             conn.execute("BEGIN IMMEDIATE")
             imported_observations, deferred_count = [], 0
             metadata = {
@@ -332,12 +350,15 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
             for target_server in ("NA", "EU"):
                 regional_observations = [item for item in observations if item["server"] == target_server]
                 regional_purchases = [item for item in purchases if item["server"] == target_server]
+                regional_observations, regional_purchases = separate_conflicts(
+                    conn, target_server, regional_observations, regional_purchases, rejected)
                 regional_observations, deferred = defer_catalog_records(
                     conn, target_server, regional_observations, regional_purchases, valid_ids, metadata)
                 imported_observations.extend(regional_observations)
                 deferred_count += deferred
                 apply_records(conn, target_server, regional_observations, regional_purchases)
                 queue_records(conn, target_server, regional_observations, regional_purchases, metadata)
+            set_aside(conn, "file", rejected)
             purge_records(conn)
         except (ValueError, sqlite3.Error) as error:
             conn.rollback()
@@ -674,6 +695,10 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
             f"(listings={len(listings)}, characters={1 if player_name else 0}, "
             f"gear_items={synced_gear_count}, trait_records={synced_traits_count})."
         )
+        if rejected:
+            print(f"[Set aside] {len(rejected)} record(s) could not be imported and are kept in native_listing_rejected:")
+            for reason, count in Counter(reason for _, reason, _ in rejected).most_common():
+                print(f"  {count} x {reason}")
         if deferred_count:
             print(f"[Catalog] {deferred_count} observations referenced missing catalog items. "
                   "Unexpired, unpurchased observations are saved in the local catalog-recovery queue. "
@@ -683,6 +708,12 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
         deliver_outbox(DEFAULT_DB_PATH, server_url, auth_token)
 
         # Only clear native scans after local records AND the remote outbox commit.
+        try:
+            if any(table_text(content, name).strip() for name in ("Scans", "Purchases")):
+                print(f"[Backup] Scan file saved to {backup_savedvariables(content)}.")
+        except OSError as error:
+            print(f"[Backup] Could not save a copy ({error}); scans were left in the SavedVariables file.")
+            return len(listings)
         reset_esotrade_scans_on_disk(sv_file, expected_content=content)
 
         return len(listings)

@@ -110,8 +110,8 @@ for (const mode of ['production', 'development', 'test']) {
             }
         });
 
-        await t.test('empty, invalid and mixed native batches leave metadata and listings untouched', async () => {
-            for (const observations of [[], [{}], [null], [observation('101'), {}]]) {
+        await t.test('empty and fully invalid native batches leave metadata and listings untouched', async () => {
+            for (const observations of [[], [{}], [null], [{}, null]]) {
                 const result = await upload({ ...native, player_class: 'Arcanist', observations });
                 assert.equal(result.status, 400);
                 assert.deepEqual(await snapshot(), baseline);

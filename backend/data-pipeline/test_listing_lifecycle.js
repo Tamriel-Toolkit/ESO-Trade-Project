@@ -87,6 +87,26 @@ test('failed batch rolls back all records; UID scopes and precision are validate
     assert.equal((await query(sandbox.dbPath, "SELECT * FROM native_listing_observations WHERE server = 'NA'")).length, 1);
 });
 
+test('one bad record is refused by position while the rest of the batch is stored', async t => {
+    const {send, sandbox} = await fixture(t);
+    assert.equal((await send([observation('101')])).status, 200);
+    const result = await send([
+        observation('102'), observation('103', {quality: 26580}), observation('104', {time_remaining: 2592026}),
+        observation('101', {quantity: 1}), observation('105'), observation('105', {total_price: 1}),
+    ], [{uid: '102', guild_id: '99', purchased_at: now()}, {uid: '106', guild_id: '88', purchased_at: now()}]);
+    assert.equal(result.status, 200);
+    assert.equal(result.body.accepted, 2);
+    assert.deepEqual(result.body.rejected.map(r => `${r.kind}:${r.index}`).sort(),
+        ['observation:0', 'observation:1', 'observation:3', 'observation:4', 'observation:5', 'purchase:0']);
+    const stored = await query(sandbox.dbPath, 'SELECT uid, quantity, observed_at, expires_at FROM native_listing_observations ORDER BY uid');
+    assert.deepEqual(stored.map(r => r.uid), ['101', '104']);
+    assert.equal(stored[0].quantity, 200);
+    assert.equal(stored[1].expires_at - stored[1].observed_at, 2592000);
+    const none = await send([observation('107', {quality: 6})]);
+    assert.equal(none.status, 400);
+    assert.deepEqual(none.body.rejected, [{kind: 'observation', index: 0, error: 'Invalid quality.'}]);
+});
+
 test('actual observation/remaining time controls expiry; delayed uploads never reset freshness', async t => {
     const {send, listings, sandbox} = await fixture(t);
     const captured = now() - 3600;

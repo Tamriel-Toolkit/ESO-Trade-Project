@@ -7,8 +7,10 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import time
 
 from catalog_manifest import BASELINE, load_export, utc_now
+from sqlite_policy import connect_database
 
 EXPORTS = Path(__file__).resolve().parent.parent / "exports"
 DEFAULT_JSON_PATH = EXPORTS / "items.json"
@@ -21,6 +23,9 @@ UPSERT = f"""
         rarity=excluded.rarity, type=excluded.type, set_name=excluded.set_name, icon=excluded.icon,
         metadata=excluded.metadata, icon_url=excluded.icon_url
 """
+
+
+MAX_REFRESH_WRITE_SECONDS = 60
 
 
 def catalog_row(item):
@@ -68,17 +73,19 @@ def populate_database(json_path=DEFAULT_JSON_PATH, db_path=DEFAULT_DB_PATH, *, m
     items.sort(key=lambda item: item["game_item_id"])
     projection = digest_rows(catalog_row(item) for item in items)
     Path(db_path).resolve().parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path, timeout=5)) as conn:
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA synchronous = FULL")
+    with closing(connect_database(db_path)) as conn:
         # Stage and validate the candidate before taking the application writer lock.
         conn.execute(f"CREATE TEMP TABLE incoming ({COLUMNS}, PRIMARY KEY(game_item_id))")
         conn.executemany("INSERT INTO incoming VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          (catalog_row(item) for item in items))
         conn.commit()
         del items
-        with conn:
-            conn.execute("BEGIN IMMEDIATE")
+        # Keep the publication atomic. Interrupt and roll back a slow one so it
+        # cannot monopolize the writer.
+        conn.execute("BEGIN IMMEDIATE")
+        deadline = time.monotonic() + MAX_REFRESH_WRITE_SECONDS
+        conn.set_progress_handler(lambda: time.monotonic() >= deadline, 1000)
+        try:
             setup_catalog(conn)
             changed = conn.execute("""
                 INSERT OR IGNORE INTO catalog_name_changes
@@ -112,6 +119,16 @@ def populate_database(json_path=DEFAULT_JSON_PATH, db_path=DEFAULT_DB_PATH, *, m
                  source["retrieval_id"], source["retrieved_at"], utc_now(), source["artifact_sha256"],
                  projection, source["item_count"], json.dumps(source["category_counts"], sort_keys=True),
                  manifest_sha256, proof))
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Catalog refresh exceeded its writer time budget")
+            conn.set_progress_handler(None, 0)
+            conn.commit()
+        except Exception as error:
+            conn.set_progress_handler(None, 0)
+            conn.rollback()
+            if isinstance(error, sqlite3.OperationalError) and time.monotonic() >= deadline:
+                raise TimeoutError("Catalog refresh exceeded its writer time budget") from error
+            raise
     print(json.dumps({"result": "verified", "source_manifest_sha256": manifest_sha256,
                       "catalog_sha256": projection, "verified_items": source["item_count"],
                       "delta_from_historical_baseline": source["item_count"] - BASELINE,

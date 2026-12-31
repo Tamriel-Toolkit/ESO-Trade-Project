@@ -45,20 +45,23 @@ class ParserFailureTests(unittest.TestCase):
         self.connect.assert_not_called()
         self.network.assert_not_called()
 
-    def test_invalid_prices_and_quantities_preserve_whole_batch(self):
+    def test_invalid_prices_and_quantities_are_set_aside_with_their_text(self):
         for fields in ('["Price"] = 100, ["Qty"] = 0', '["Price"] = -1',
                        '["Price"] = "broken"', '["Price"] = 12oops',
                        '["Qty"] = 1', '["Price"] = 100, ["Qty"] = -2'):
             with self.subTest(fields=fields):
+                shared = ('["UID"] = "%s", ["GuildId"] = "88", ["Time"] = 1000, ["ItemId"] = 123, '
+                          '["Name"] = "Test Item", ["Seller"] = "@Test", ["Guild"] = "Test Guild", ')
                 content = ('ESOTrade_SavedVariables = { ["Scans"] = { '
-                           '[1] = { ["ItemId"] = 123, ["Price"] = 100 }, '
-                           '[2] = { ["ItemId"] = 123, ' + fields + ' } } }')
-                self.saved.write_text(content, encoding="utf-8")
-                with self.assertRaisesRegex(RuntimeError, "Scans were retained"):
-                    parser.parse_and_sync_esotrade(str(self.saved))
-                self.assertEqual(content, self.saved.read_text(encoding="utf-8"))
-        self.connect.assert_not_called()
-        self.network.assert_not_called()
+                           '[1] = { ' + shared % 1 + '["Price"] = 100 }, '
+                           '[2] = { ' + shared % 2 + fields + ' } } }')
+                rejected = []
+                observations, purchases = parser.parse_records(content, rejected)
+                self.assertEqual(["1"], [item["uid"] for item in observations])
+                self.assertEqual([], purchases)
+                self.assertEqual(1, len(rejected))
+                self.assertRegex(rejected[0][1], "Price|Qty")
+                self.assertIn(fields, rejected[0][2])
 
     def test_reset_refuses_truncated_table_and_missing_marker(self):
         for content in ('ESOTrade_SavedVariables = { ["Scans"] = { [1] = {}',

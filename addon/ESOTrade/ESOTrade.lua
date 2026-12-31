@@ -1,5 +1,5 @@
 -- ============================================================================
--- ESO Trade Addon v1.7.0 (UID observations, expiry & confirmed purchases)
+-- ESO Trade Addon v1.7.1 (UID observations, expiry & confirmed purchases)
 -- Captures 100% real Item ID, Level, Quality, Trait, Guild, Location, and Equipped Gear.
 -- ============================================================================
 
@@ -40,14 +40,14 @@ local function GetDynamicLocationName()
     end
 end
 
--- Parse raw item ID, Level, Quality, Trait from ESO ItemLink
+-- Parse raw item ID, Level, Trait from ESO ItemLink. The field after the level is
+-- the enchantment ID, not the quality: always take quality from the game API.
 local function ParseItemLinkAttributes(itemLink)
-    if not itemLink then return 0, 1, 1, 0, "" end
-    local linkStyle, linkType, text, itemId, subType, level, quality = ZO_LinkHandler_ParseLink(itemLink)
+    if not itemLink then return 0, 1, 0, "" end
+    local linkStyle, linkType, text, itemId, subType, level = ZO_LinkHandler_ParseLink(itemLink)
     
     local parsedId = tonumber(itemId) or 0
     local parsedLevel = tonumber(level) or 1
-    local parsedQuality = tonumber(quality) or 1
     local parsedTrait = 0
     local traitName = ""
 
@@ -61,7 +61,7 @@ local function ParseItemLinkAttributes(itemLink)
         end
     end
 
-    return parsedId, parsedLevel, parsedQuality, parsedTrait, traitName
+    return parsedId, parsedLevel, parsedTrait, traitName
 end
 
 -- Preserve ESO's stable per-listing identity so repeated trading-house response
@@ -229,7 +229,7 @@ local function ExportEquippedGear()
             if itemLink and itemLink ~= "" then
                 local icon, stack, sellPrice, meetsUsageRequirement, locked, equipType, itemStyle, quality = GetItemInfo(BAG_WORN, slotId)
                 local itemName = GetItemLinkName(itemLink)
-                local itemId, itemLevel, itemQuality, itemTrait, itemTraitName = ParseItemLinkAttributes(itemLink)
+                local itemId, itemLevel, itemTrait, itemTraitName = ParseItemLinkAttributes(itemLink)
                 local hasSet, setName, numBonuses, numEquipped, maxEquipped, setId = GetItemLinkSetInfo(itemLink)
                 local hasEnchant, enchantHeader, enchantDescription = GetItemLinkEnchantInfo(itemLink)
                 local traitType, traitDesc = GetItemLinkTraitInfo(itemLink)
@@ -242,7 +242,7 @@ local function ExportEquippedGear()
                     ItemId = itemId,
                     Name = itemName,
                     Link = itemLink,
-                    Quality = (quality and quality > 0) and quality or itemQuality,
+                    Quality = quality or 1,
                     TraitId = (traitType and traitType > 0) and traitType or itemTrait,
                     TraitName = traitName,
                     TraitDesc = traitDesc or "",
@@ -362,10 +362,7 @@ local function OnTradingHouseResponse(eventCode, responseType, result)
         local icon, name, quality, stackCount, sellerName, timeRemaining, totalPrice, _, uid = GetTradingHouseSearchResultItemInfo(i)
         
         if itemLink and totalPrice and totalPrice > 0 then
-            local itemId, itemLevel, itemQuality, itemTrait, traitName = ParseItemLinkAttributes(itemLink)
-            if not itemQuality or itemQuality <= 0 then
-                itemQuality = quality or 1
-            end
+            local itemId, itemLevel, itemTrait, traitName = ParseItemLinkAttributes(itemLink)
             
             local scan = {
                 UID       = NormalizeTradingHouseUid(uid),
@@ -377,7 +374,7 @@ local function OnTradingHouseResponse(eventCode, responseType, result)
                 Price     = totalPrice,
                 Qty       = stackCount or 1,
                 Level     = itemLevel,
-                Quality   = itemQuality,
+                Quality   = quality or 1,
                 Trait     = itemTrait,
                 TraitName = traitName,
                 Seller    = sellerName or "@Unknown",
