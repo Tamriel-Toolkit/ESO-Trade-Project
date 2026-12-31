@@ -90,6 +90,15 @@ a.row-open { display: inline-flex; align-items: center; }
 .settings-row { display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: 12px; padding-block: 6px; font-size: 14px; }
 .settings-row select { min-height: 42px; min-width: 0; padding: 6px 8px; border: 1px solid var(--input); background: var(--recess); color: var(--foreground); }
 .market-dialog > .settings-status { font-size: 13px; margin-top: 14px; }
+.upload-keys { margin-block: 16px 12px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.upload-keys h3 { font-weight: 600; }
+.upload-keys p { margin-block: 4px 10px; font-size: 13px; color: var(--muted-foreground); }
+.upload-keys p[role="alert"] { color: var(--foreground); }
+.upload-keys li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding-block: 6px; border-top: 1px solid var(--border); }
+.upload-keys ul { margin-bottom: 10px; border-bottom: 1px solid var(--border); }
+.upload-keys small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.upload-key-new > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
+.upload-key-new input { min-height: 42px; padding: 6px 8px; border: 1px solid var(--input); background: var(--recess); font-family: monospace; font-size: 13px; }
 
 @media (max-width: 1000px) {
   .market-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }

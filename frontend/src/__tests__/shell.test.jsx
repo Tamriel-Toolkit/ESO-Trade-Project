@@ -32,7 +32,7 @@ beforeEach(() => {
   Object.assign(doubles.theme, { platform: 'PC', serverLocation: 'NA', theme: 'dark' });
   doubles.api.fetchSystemStatus.mockResolvedValue({ success: false });
   doubles.api.fetchDevUsers.mockResolvedValue({ users: [] });
-  doubles.auth.logout.mockResolvedValue(undefined);
+  doubles.auth.logout.mockResolvedValue({ success: true });
 });
 
 describe('navigation and product identity', () => {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchDevUsers, devUpdateUser, devDeleteUser, registerUser, clearAllListings } from '../../api/api';
 import { useAuth } from '../../context/AuthContext';
-import { Shield, Zap, Edit2, Trash2, X, Plus, Key, Users } from 'lucide-react';
+import { Shield, Zap, Edit2, Trash2, X, Plus, Users } from 'lucide-react';
 import { EsoTooltip } from '../ui/tooltip';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 
@@ -297,12 +297,6 @@ export default function DevAccountModal({ isOpen, onClose }) {
                                                     <span>•</span>
                                                     <span>Characters: <strong className="text-muted-foreground">{u.character_count || 0}</strong></span>
                                                 </div>
-                                                {u.api_token && (
-                                                    <div className="text-xs text-muted-foreground font-mono flex items-start gap-1 min-w-0">
-                                                        <Key className="w-3 h-3 text-primary shrink-0 mt-1" />
-                                                        <span className="break-all">API Token: {u.api_token}</span>
-                                                    </div>
-                                                )}
                                             </div>
 
                                             {/* Action Buttons */}

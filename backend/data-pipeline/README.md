@@ -52,8 +52,8 @@ Or continuously watch the standard ESO SavedVariables locations:
 python3 data-pipeline/watcher.py
 ```
 
-Set `ESOTRADE_AUTH_TOKEN` to the current API token before starting the watcher
-when remote API synchronization is required. Without it, native data is still
+Set `ESOTRADE_AUTH_TOKEN` to an upload key (Settings on the website) before starting
+the watcher when remote API synchronization is required. Without it, native data is still
 written to the local SQLite database, but authenticated API pushes are skipped.
 The watcher records the parser's post-import auto-clear write and waits for the
 next genuine ESO SavedVariables update instead of processing its own write.

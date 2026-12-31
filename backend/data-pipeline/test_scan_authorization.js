@@ -1,8 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
 const { prepareProductionCatalog } = require('../test-support/production-catalog');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 
 // All accounts, credentials and market rows below exist only in the owned sandbox.
 async function fixture(t, mode) {
@@ -18,13 +18,8 @@ async function fixture(t, mode) {
     }
     const accounts = [];
     for (const name of ['ScanOwner', 'OtherOwner']) {
-        const response = await request('/api/auth/register', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: name, email: `${name}@example.test`, password: randomBytes(24).toString('hex') }),
-        });
-        assert.equal(response.status, 200);
-        const { user, token } = await response.json();
-        accounts.push({ id: user.id, name, token, cookie: response.headers.get('set-cookie').split(';')[0] });
+        const { user, secret, session } = await signIn(`http://127.0.0.1:${port}`, { username: name });
+        accounts.push({ id: user.id, name, secret, cookie: session.Cookie });
         await query(sandbox.dbPath, `INSERT INTO characters (user_id, name, class, level, alliance, master_crafter_unlocked)
             VALUES (?, ?, 'Templar', 25, 2, 0)`, [user.id, name]);
     }
@@ -32,12 +27,12 @@ async function fixture(t, mode) {
         (game_item_id, server, item_name, guild_name, seller_name, price, total_price, quantity, level, quality, trait_id)
         VALUES (1129, 'NA', 'Lockpicks', 'Historical fixture', '@HistoricalFixture', 10, 10, 1, 1, 1, 0)`);
     let uploadCount = 0;
-    const upload = async (body, account = accounts[0], cookie = false) => {
+    const upload = async (body, account = accounts[0], cookieOnly = false) => {
         // Exercise real production middleware through a loopback-only trusted proxy.
         // Separate simulated clients stay below the real 10-upload/minute limit.
-        const headers = { 'Content-Type': 'application/json',
+        const headers = { 'Content-Type': 'application/json', 'X-ESO-CSRF': '1',
             'X-Forwarded-For': `192.0.2.${Math.floor(uploadCount++ / 8) + 1}` };
-        if (account) Object.assign(headers, cookie ? { Cookie: account.cookie } : { Authorization: `Bearer ${account.token}` });
+        if (account) Object.assign(headers, cookieOnly ? { Cookie: account.cookie } : { Authorization: `Bearer ${account.secret}` });
         const response = await request('/api/market/upload-scans', { method: 'POST', headers, body: JSON.stringify(body) });
         return { status: response.status, body: await response.json() };
     };
@@ -72,14 +67,15 @@ for (const mode of ['production', 'development', 'test']) {
         await t.test('authentication precedes protocol handling', async () => {
             for (const body of [native, { server: 'NA', player_name: owner.name, listings: [{}] }]) {
                 assert.equal((await upload(body, null)).status, 401);
+                assert.equal((await upload(body, owner, true)).status, 401, 'a website session cannot upload scans');
             }
             assert.deepEqual(await snapshot(), baseline);
         });
 
         await t.test('all legacy/unsupported payloads fail before character or listing writes', async () => {
             for (const listings of [undefined, [], [{}], [null], [legacyRow, {}], [legacyRow]]) {
-                for (const [account, name, cookie] of [[other, owner.name, false], [owner, other.name, true], [owner, 'UncreatedScanner', false]]) {
-                    const result = await upload({ server: 'NA', player_name: name, listings }, account, cookie);
+                for (const [account, name] of [[other, owner.name], [owner, other.name], [owner, 'UncreatedScanner']]) {
+                    const result = await upload({ server: 'NA', player_name: name, listings }, account);
                     assert.equal(result.status, 400);
                     assert.equal(result.body.code, 'UNSUPPORTED_SCAN_PROTOCOL');
                     assert.equal(result.body.supported_lifecycle_version, 1);
@@ -95,17 +91,15 @@ for (const mode of ['production', 'development', 'test']) {
             }
         });
 
-        await t.test('native ownership checks protect both accounts with bearer and cookie auth', async () => {
+        await t.test('native ownership checks protect both accounts', async () => {
             for (const [account, target] of [[other, owner], [owner, other]]) {
-                for (const cookie of [false, true]) {
-                    for (const records of [{ observations: native.observations }, {
-                        purchases: [{ uid: '9007199254740993', guild_id: '88', purchased_at: Math.floor(Date.now() / 1000) }],
-                    }]) {
-                        const result = await upload({ lifecycle_version: 1, server: 'NA', player_name: target.name,
-                            player_class: 'Arcanist', player_level: 50, ...records }, account, cookie);
-                        assert.equal(result.status, 403);
-                        assert.deepEqual(await snapshot(), baseline);
-                    }
+                for (const records of [{ observations: native.observations }, {
+                    purchases: [{ uid: '9007199254740993', guild_id: '88', purchased_at: Math.floor(Date.now() / 1000) }],
+                }]) {
+                    const result = await upload({ lifecycle_version: 1, server: 'NA', player_name: target.name,
+                        player_class: 'Arcanist', player_level: 50, ...records }, account);
+                    assert.equal(result.status, 403);
+                    assert.deepEqual(await snapshot(), baseline);
                 }
             }
         });
@@ -127,8 +121,8 @@ for (const mode of ['production', 'development', 'test']) {
         });
 
         await t.test('owner metadata, exact UIDs, replay, search and purchase-only batches work', async () => {
-            for (const cookie of [false, true]) {
-                const result = await upload({ ...native, player_class: 'Arcanist', player_level: 50 }, owner, cookie);
+            for (let i = 0; i < 2; i++) {
+                const result = await upload({ ...native, player_class: 'Arcanist', player_level: 50 }, owner);
                 assert.equal(result.status, 200);
                 assert.equal(result.body.accepted, 1);
             }
@@ -149,7 +143,7 @@ for (const mode of ['production', 'development', 'test']) {
             assert.ok(rows.some(row => row.seller_name === '@HistoricalFixture'));
             const purchased = await upload({ lifecycle_version: 1, server: 'NA', purchases: [
                 { uid: '9007199254740993', guild_id: '88', purchased_at: Math.floor(Date.now() / 1000) },
-            ] }, owner, true);
+            ] }, owner);
             assert.equal(purchased.status, 200);
             assert.equal((await market()).some(row => row.seller_name === '@ScanFixture'), false);
             await upload(native);

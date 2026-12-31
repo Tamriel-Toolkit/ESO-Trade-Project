@@ -1,52 +1,10 @@
 import { API_ORIGIN } from './origin';
 
-// In-memory token store with localStorage fallback for multi-tab/client resilience
-let inMemoryToken = '';
-
-// Token Management Helpers
-export function getAuthToken() {
-    return inMemoryToken || localStorage.getItem('eso_trade_token') || '';
-}
-
-export function setAuthToken(token) {
-    inMemoryToken = token || '';
-    if (token) {
-        localStorage.setItem('eso_trade_token', token);
-    } else {
-        localStorage.removeItem('eso_trade_token');
-    }
-}
-
-function getHeaders(customHeaders = {}) {
-    const headers = { 'Content-Type': 'application/json', ...customHeaders };
-    const token = getAuthToken();
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
-    return headers;
-}
-
-/**
- * Universal fetch wrapper enforcing credentials: 'include' for HttpOnly SameSite cookies
- */
+// The session is a cookie this code can't read. The header tells the server a change came from our own page.
 export async function apiFetch(path, options = {}) {
-    const url = `${API_ORIGIN}${path}`;
-    const headers = getHeaders(options.headers);
-    const config = {
-        credentials: 'include',
-        ...options,
-        headers
-    };
-    const response = await fetch(url, config);
-
-    // If session expired on protected routes (excluding login/register), broadcast auth:unauthorized
-    if (response.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
-        setAuthToken('');
-        if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-        }
-    }
-
+    const headers = { 'Content-Type': 'application/json', 'X-ESO-CSRF': '1', ...options.headers };
+    const response = await fetch(`${API_ORIGIN}${path}`, { credentials: 'include', ...options, headers });
+    if (response.status === 401 && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event('auth:unauthorized'));
     return response;
 }
 
@@ -194,7 +152,6 @@ export async function loginUser(usernameOrEmail, password) {
             body: JSON.stringify({ usernameOrEmail, password })
         });
         const data = await response.json();
-        if (data.token) setAuthToken(data.token);
         return data;
     } catch (error) {
         return { success: false, error: error.message };
@@ -208,7 +165,6 @@ export async function registerUser(username, email, password, eso_handle) {
             body: JSON.stringify({ username, email, password, eso_handle })
         });
         const data = await response.json();
-        if (data.token) setAuthToken(data.token);
         return data;
     } catch (error) {
         return { success: false, error: error.message };
@@ -217,13 +173,9 @@ export async function registerUser(username, email, password, eso_handle) {
 
 export async function logoutUser() {
     try {
-        const response = await apiFetch('/api/auth/logout', {
-            method: 'POST'
-        });
-        setAuthToken('');
-        return await response.json();
+        const response = await apiFetch('/api/auth/logout', { method: 'POST' });
+        return { success: response.ok };
     } catch (error) {
-        setAuthToken('');
         return { success: false, error: error.message };
     }
 }
@@ -231,7 +183,7 @@ export async function logoutUser() {
 export async function fetchCurrentUser() {
     try {
         const response = await apiFetch('/api/auth/me');
-        if (!response.ok) return { success: false };
+        if (!response.ok) return { success: false, status: response.status };
         return await response.json();
     } catch (error) {
         return { success: false, error: error.message };
@@ -254,7 +206,6 @@ export async function devBypassLogin(user_id) {
             body: JSON.stringify({ user_id })
         });
         const data = await response.json();
-        if (data.token) setAuthToken(data.token);
         return data;
     } catch (error) {
         return { success: false, error: error.message };
@@ -585,5 +536,19 @@ export async function cancelTradeRequest(requestId) {
         return { success: false, error: error.message };
     }
 }
+
+async function uploadKeyRequest(path = '', method = 'GET') {
+    try {
+        const response = await apiFetch(`/api/upload-keys${path}`, { method });
+        const data = await response.json();
+        return response.ok ? data : { success: false, error: data.error };
+    } catch {
+        return { success: false, error: 'Check your connection and try again.' };
+    }
+}
+export const fetchUploadKeys = () => uploadKeyRequest();
+export const createUploadKey = () => uploadKeyRequest('', 'POST');
+export const replaceUploadKey = id => uploadKeyRequest(`/${id}/replace`, 'POST');
+export const removeUploadKey = id => uploadKeyRequest(`/${id}`, 'DELETE');
 
 export default fetchTaxonomy;

@@ -112,9 +112,6 @@ Optimized for high performance and mobile usability in filter control bars.
 </NativeSelect>
 ```
 
-### `EsoSelect` (`@/components/ui/eso-select`)
-Custom searchable combo-box dropdown styled with the ESO frame.
-
 ---
 
 ## 4. Cards, Badges & Interactive Matrix Elements

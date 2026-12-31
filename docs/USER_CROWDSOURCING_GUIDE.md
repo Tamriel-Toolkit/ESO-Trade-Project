@@ -59,17 +59,19 @@ that names another account's character returns HTTP 403 and rolls back the whole
 batch. Valid owner updates, exact-ID purchases, and repeat deliveries retain their
 existing behavior.
 
-`ESOTRADE_AUTH_TOKEN` is required when uploading to a separate central API. Set
+`ESOTRADE_AUTH_TOKEN` is required when uploading to a separate central API. It is an
+upload key: sign in on the website, open Settings and choose **New key**. Keys last 90
+days and can only upload scans, gear and research. Set
 `ESOTRADE_SERVER_URL` for the watcher, or pass `--server-url` to the importer.
 Use HTTPS for a remote deployment; plain HTTP is intended for localhost testing.
-Without a token, local SQLite synchronization still works and market deliveries
+Without a key, local SQLite synchronization still works and market deliveries
 remain queued on disk. SavedVariables are cleared only after local market records
 and that queue are committed; an offline API cannot lose a confirmed purchase.
 
 The watcher retries queued market batches every 30 seconds when due, even if the
 file does not change. Temporary failures use increasing delays, rate limits
-respect `Retry-After`, and rejected authentication stops retries for that token.
-Configure a current token and restart the watcher to resume. Do not delete the
+respect `Retry-After`, and a refused key stops retries for that key.
+Set a new one and restart the watcher to resume. Do not delete the
 local database/outbox while it contains undelivered work. Replaying a delivery
 after a lost acknowledgement does not duplicate stacks or decrement twice.
 Gear/research uploads retain their existing behavior; the durable outbox in this
