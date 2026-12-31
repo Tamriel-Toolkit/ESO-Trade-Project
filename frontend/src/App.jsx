@@ -36,6 +36,7 @@ function AppRoutes() {
         <Route path="/builds/:buildId" element={<BuildExplorer />} />
         <Route path="/traits" element={<TraitTracker />} />
         <Route path="/characters" element={<CharacterManager />} />
+        <Route path="/characters/:characterId" element={<CharacterManager />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

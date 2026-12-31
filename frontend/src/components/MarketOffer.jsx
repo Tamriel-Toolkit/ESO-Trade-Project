@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, ImageOff, X } from "lucide-react";
 import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "@/lib/utils";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { TRAIT_NAMES } from "@/lib/traits";
 
 const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
-const TRAIT_NAMES = ["", "Powered", "Charged", "Precise", "Infused", "Defending", "Training", "Sharpened", "Decisive", "Intricate", "Ornate", "Sturdy", "Impenetrable", "Reinforced", "Well-Fitted", "Training", "Infused", "Invigorating", "Divines", "Ornate", "Intricate", "Healthy", "Arcane", "Robust", "Ornate", "Nirnhoned", "Nirnhoned", "Intricate", "Swift", "Harmony", "Triune", "Bloodthirsty", "Protective", "Infused", ...Array(3).fill(["Quickened", "Prolific", "Focused", "Shattering", "Aggressive", "Soothing", "Augmented", "Bolstered", "Vigorous"]).flat()];
 const gold = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const formatGold = value => value == null || !Number.isFinite(Number(value)) ? "Unknown" : gold.format(value) + "g";
 const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "long" });

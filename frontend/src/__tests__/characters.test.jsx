@@ -1,44 +1,165 @@
 import React, { useState } from 'react';
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AnatomicalEquipmentDiagram } from '../components/character/AnatomicalEquipmentDiagram';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import { getMarketplaceUrlForTrait } from '../pages/TraitTracker';
+import { countSets, gearQuality, gearTrait } from '../lib/gear';
+import { researchMarketplaceUrl as getMarketplaceUrlForTrait } from '../lib/marketplaceFilters';
+import CharacterManager from '../pages/CharacterManager';
+import TraitTracker from '../pages/TraitTracker';
 
-describe('character presentation parity', () => {
-  it('keeps every empty equipment slot and both bars available to keyboard users', () => {
-    const { rerender } = render(<AnatomicalEquipmentDiagram />);
-    expect(screen.getAllByRole('button', { name: /^Inspect / })).toHaveLength(14);
-    expect(screen.getByRole('button', { name: 'Inspect Front Bar Main: Empty slot, active bar' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Inspect Back Bar Main: Empty slot' })).toBeVisible();
-    expect(screen.getAllByText('Empty Slot')).toHaveLength(14);
-    rerender(<AnatomicalEquipmentDiagram activeBar="back" />);
-    expect(screen.getAllByRole('button', { name: /^Inspect / })).toHaveLength(14);
-    expect(screen.getByRole('button', { name: 'Inspect Front Bar Main: Empty slot' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Inspect Back Bar Main: Empty slot, active bar' })).toBeVisible();
+const mocks = vi.hoisted(() => ({
+  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), createCharacter: vi.fn(), deleteCharacter: vi.fn(),
+  fetchCharacterTraits: vi.fn(), fetchTraitMarketMatches: vi.fn(),
+}));
+vi.mock('../api/api', async importOriginal => ({ ...await importOriginal(), ...mocks }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: mocks.user, loading: false }) }));
+vi.mock('@/components/ui/navbar', () => ({ default: () => <nav /> }));
+
+const CHARACTERS = [
+  { id: 1, name: 'First Hero', class: 'Templar', level: 50, alliance: 2, master_crafter_unlocked: 1, last_sync_at: '2030-01-02 23:30:00' },
+  { id: 2, name: 'Second Hero', class: 'Warden', level: 12, alliance: 1, master_crafter_unlocked: 0, last_sync_at: null },
+];
+const HAT = { item_name: 'Order Hat', set_name: "Order's Wrath", trait_name: 'Divines', quality: 5, equip_type: 1, item_icon: 'hat.png', enchantment_description: 'Adds 800 Magicka' };
+const BOW = { item_name: 'Order Bow', set_name: "Order's Wrath", trait_id: 3, quality: 4, equip_type: 6 };
+const SLOTS = [{ slot: 'head', name: 'Head', item: HAT }, { slot: 'chest', name: 'Chest', item: null }, { slot: 'main', name: 'Front bar', item: null }, { slot: 'back-main', name: 'Back bar', item: BOW }];
+const trait = (trait_id, trait_name, research_status, completes_at) => ({ trait_id, trait_name, research_status, completes_at });
+const RESEARCH = { success: true, total_researched: 1, total_researching: 1, total_traits: 6, completion_percentage: 16.7, disciplines: [
+  { crafting_type: 'Blacksmithing', lines: [
+    { equipment_type: 'Axe', traits: [trait(1, 'Powered', 'COMPLETED'), trait(2, 'Charged', 'UNKNOWN'), trait(3, 'Precise', 'UNKNOWN')] },
+    { equipment_type: 'Sword', traits: [trait(3, 'Precise', 'UNKNOWN'), trait(1, 'Powered', 'RESEARCHING', '2099-01-01 00:00:00'), trait(2, 'Charged', 'UNKNOWN')] }] }] };
+const MARKET = { success: true, available_matches_count: 1, matches: [
+  { crafting_type: 'Blacksmithing', equipment_type: 'Axe', trait_id: 2, trait_name: 'Charged', cheapest_listing: { item_name: 'Charged Axe', price: 1200, guild_name: 'Test Guild', location: 'Vivec City' } },
+  { crafting_type: 'Blacksmithing', equipment_type: 'Axe', trait_id: 3, trait_name: 'Precise', cheapest_listing: null }] };
+
+function Address() { const { pathname, search } = useLocation(); return <output aria-label="Address">{pathname + search}</output>; }
+const open = path => render(<MemoryRouter initialEntries={[path]}><Routes>
+  <Route path="/characters" element={<CharacterManager />} /><Route path="/characters/:characterId" element={<CharacterManager />} />
+  <Route path="/traits" element={<TraitTracker />} /></Routes><Address /></MemoryRouter>);
+
+beforeEach(() => {
+  mocks.user = { id: 1 };
+  mocks.fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: CHARACTERS });
+  mocks.fetchCharacterProfile.mockReset().mockResolvedValue({ success: true, character: CHARACTERS[0], slots: SLOTS });
+  mocks.createCharacter.mockReset().mockResolvedValue({ success: true });
+  mocks.deleteCharacter.mockReset().mockResolvedValue({ success: true });
+  mocks.fetchCharacterTraits.mockReset().mockResolvedValue(RESEARCH);
+  mocks.fetchTraitMarketMatches.mockReset().mockResolvedValue(MARKET);
+});
+
+describe('characters', () => {
+  it('lists characters and filters them', async () => {
+    open('/characters');
+    expect(await screen.findByRole('row', { name: /First Hero.*Templar.*50.*Ebonheart Pact/ })).toBeVisible();
+    expect(screen.getByRole('row', { name: /Second Hero.*Never/ })).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'Warden' } });
+    expect(screen.queryByText('First Hero')).not.toBeInTheDocument();
+    expect(screen.getByText('1 character')).toBeVisible();
   });
 
-  it('exposes original item details on focus and tap, retaining cached icon delivery and fallback', async () => {
-    // Existing saved profile, recorded in docs/design/issue-132/fixtures.js and icon-manifest.json.
-    const gear = { 0: { item_name: "Bright-Throat's Boast Hat", item_icon: 'gear_elderarg_light_head_a.png', quality: 3, trait_name: 'Training', set_name: "Bright-Throat's Boast" } };
-    render(<AnatomicalEquipmentDiagram gearBySlot={gear} />);
-    const slot = screen.getByRole('button', { name: "Inspect Head: Bright-Throat's Boast Hat" });
-    const icon = within(slot).getByRole('img');
-    expect(new URL(icon.getAttribute('src'), 'http://localhost').pathname).toBe('/api/icons/gear_elderarg_light_head_a.png');
-    await userEvent.tab();
-    expect(slot).toHaveFocus();
-    const inspector = document.getElementById(slot.getAttribute('aria-controls'));
-    expect(within(inspector).getByText("Set: Bright-Throat's Boast")).toBeVisible();
-    await userEvent.click(slot);
-    fireEvent.mouseLeave(slot);
-    fireEvent.blur(slot);
-    expect(within(inspector).getByText("Bright-Throat's Boast Hat")).toBeVisible();
-    fireEvent.error(icon);
-    expect(within(slot).queryByRole('img')).not.toBeInTheDocument();
-    expect(slot).toHaveTextContent("Bright-Throat's Boast Hat");
+  it('opens gear from the row, shows details by keyboard, and returns to the list', async () => {
+    const user = userEvent.setup();
+    open('/characters');
+    await user.click(await screen.findByRole('link', { name: 'First Hero' }));
+    expect(screen.getByLabelText('Address')).toHaveTextContent('/characters/1');
+    const dialog = await screen.findByRole('dialog', { name: 'First Hero, gear' });
+    expect(within(dialog).getByRole('row', { name: 'Chest Empty' })).toBeVisible();
+    const hat = within(dialog).getByRole('button', { name: 'Order Hat' });
+    expect(hat).toHaveAttribute('aria-expanded', 'false');
+    expect(within(dialog).getByText('Adds 800 Magicka')).not.toBeVisible();
+    hat.focus();
+    await user.keyboard('{Enter}');
+    expect(hat).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByText('Adds 800 Magicka')).toBeVisible();
+    expect(within(dialog).getByRole('row', { name: "Order's Wrath 1 3" })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent(/^\/characters$/));
   });
 
+  it('adds a character, shows why it failed, and removes one only after confirming', async () => {
+    const user = userEvent.setup();
+    mocks.createCharacter.mockResolvedValueOnce({ error: 'Another account already has a character with this name.' });
+    open('/characters');
+    await user.click(screen.getByRole('button', { name: 'Add character' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), ' New Hero ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Another account already has');
+    expect(mocks.createCharacter).toHaveBeenLastCalledWith({ name: 'New Hero', class: 'Arcanist', alliance: 1, level: 50 });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await user.click(await screen.findByRole('button', { name: 'Remove Second Hero' }));
+    expect(mocks.deleteCharacter).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Remove Second Hero' }));
+    expect(mocks.deleteCharacter).toHaveBeenCalledExactlyOnceWith(2);
+    confirm.mockRestore();
+  });
+
+  it('tells signed-out, empty and failed apart', async () => {
+    mocks.user = null;
+    const view = open('/characters');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    expect(mocks.fetchCharacters).not.toHaveBeenCalled();
+    view.unmount();
+    mocks.user = { id: 1 };
+    mocks.fetchCharacters.mockResolvedValueOnce({ success: false, characters: [] });
+    open('/characters');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByText('No characters yet')).not.toBeInTheDocument();
+    mocks.fetchCharacters.mockResolvedValueOnce({ success: true, characters: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No characters yet')).toBeVisible();
+  });
+});
+
+describe('gear facts', () => {
+  it('counts two-handed weapons twice and only on their own bar', () => {
+    expect(countSets(SLOTS)).toEqual([{ name: "Order's Wrath", front: 1, back: 3 }]);
+  });
+  it('never invents a quality or trait', () => {
+    expect(gearQuality({ quality: 26848, item_link: '' }).name).toBe('');
+    expect(gearQuality({ item_link: 'a:b:c:d:e:4' }).name).toBe('Epic');
+    expect([gearTrait({ trait_id: 3 }), gearTrait({ trait_id: 370 }), gearTrait({ trait_name: 'None' })]).toEqual(['Precise', '', '']);
+  });
+});
+
+describe('trait research', () => {
+  it('states each trait in words, puts it under the right column, and links missing ones', async () => {
+    open('/traits');
+    const axe = await screen.findByRole('row', { name: /^Axe/ });
+    expect(within(axe).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Known', 'Not known1,200g', 'Not known']);
+    const sword = screen.getByRole('row', { name: /^Sword/ });
+    expect(within(sword).getAllByRole('cell')[0]).toHaveTextContent(/^Researching\d+ days left$/);
+    const link = within(axe).getByRole('link', { name: 'Axe, Charged: not known, from 1,200g' });
+    expect(Object.fromEntries(new URL(link.href).searchParams)).toMatchObject({ server: 'NA', weapon: 'axe', trait: 'Charged' });
+    expect(screen.getByText('1 of 6 traits known (16.7%), 1 in progress')).toBeVisible();
+  });
+
+  it('keeps the character, server and tab in the address and lists items to research', async () => {
+    const user = userEvent.setup();
+    open('/traits?character=2');
+    await user.click(await screen.findByRole('button', { name: 'Items to research (1)' }));
+    expect(mocks.fetchCharacterTraits).toHaveBeenLastCalledWith(2);
+    expect(screen.getByRole('row', { name: /Charged Axe.*Axe, Charged.*1,200g.*Vivec City/ })).toBeVisible();
+    await user.type(screen.getByRole('searchbox'), 'summerset');
+    expect(await screen.findByText('No matches')).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'EU' } });
+    await waitFor(() => expect(mocks.fetchTraitMarketMatches).toHaveBeenLastCalledWith(2, { server: 'EU', limitPerTrait: 1 }));
+    expect(screen.getByLabelText('Address')).toHaveTextContent('character=2');
+  });
+
+  it('still shows research when prices fail to load', async () => {
+    mocks.fetchTraitMarketMatches.mockResolvedValue({ success: false });
+    open('/traits');
+    expect(await screen.findByRole('row', { name: /^Axe/ })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Items to research' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load prices');
+  });
+});
+
+describe('research links', () => {
   it('preserves structured market destinations without changing category/trait contracts', () => {
     const weapon = new URL(getMarketplaceUrlForTrait('Blacksmithing', 'Axe', 'Precise'), 'https://example.test');
     expect(Object.fromEntries(weapon.searchParams)).toEqual({ server: 'NA', platform: 'PC', weapon: 'axe', trait: 'Precise', category: 'Weapons', subcategory: 'One-Handed Axe' });

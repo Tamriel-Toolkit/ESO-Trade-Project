@@ -3,7 +3,7 @@ const os = require("os");
 const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
-const { CHARACTER_GEAR_SQL, compareGear, matchingItems, traitIds, traitName } = require('./build_gear');
+const { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchingItems, traitIds, traitName } = require('./build_gear');
 const { dropUnmentionedRows, ensureResearchRows, findResearchListings } = require('./trait_research');
 
 const isTestSandboxChild = Boolean(
@@ -1086,6 +1086,8 @@ app.get("/api/characters/:id/profile", ownCharacterFromPath, async (req, res) =>
             } catch (e) {
                 row.item_metadata = {};
             }
+            const { equip_type, weapon_type } = row.item_metadata.raw || {};
+            Object.assign(row, { equip_type, weapon_type });
             gearBySlot[row.slot_id] = row;
         });
 
@@ -1105,6 +1107,7 @@ app.get("/api/characters/:id/profile", ownCharacterFromPath, async (req, res) =>
             success: true,
             character,
             gear: gearBySlot,
+            slots: gearSlots(gearRows),
             active_sets: setCounts,
             active_traits: traitCounts
         });
