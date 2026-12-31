@@ -87,7 +87,8 @@ describe('build presentation and workflow parity', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save build' }));
     await waitFor(() => expect(mocks.createCustomBuild).toHaveBeenCalledOnce());
     const payload = mocks.createCustomBuild.mock.lastCall[0];
-    expect(payload).toMatchObject({ title: 'My equipment plan', description: 'Rotation notes', class: 'Necromancer', role: 'Magicka DPS', author: undefined, source_url: undefined });
+    expect(payload).toMatchObject({ title: 'My equipment plan', description: 'Rotation notes', class: 'Necromancer', role: 'Magicka DPS' });
+    expect(payload).not.toHaveProperty('author');
     expect(payload.items).toHaveLength(13);
     expect(payload.items[0]).toMatchObject({ slot_id: 0, set_name: 'Stormfist', trait_name: 'Infused', enchantment: 'Max Magicka', is_tradeable: 0 });
     expect(onBuildCreated).toHaveBeenCalledExactlyOnceWith(8);

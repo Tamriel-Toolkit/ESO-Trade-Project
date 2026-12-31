@@ -56,8 +56,6 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
     const [description, setDescription] = useState("");
     const [buildClass, setBuildClass] = useState("Arcanist");
     const [role, setRole] = useState("Stamina DPS");
-    const [author, setAuthor] = useState("");
-    const [sourceUrl, setSourceUrl] = useState("");
     const [slots, setSlots] = useState(DEFAULT_SLOTS);
     const [editingSlotIndex, setEditingSlotIndex] = useState(null);
     const [saving, setSaving] = useState(false);
@@ -205,8 +203,6 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
             description: description.trim(),
             class: buildClass,
             role,
-            author: author.trim() || undefined,
-            source_url: sourceUrl.trim() || undefined,
             items: slots
         };
 
@@ -302,6 +298,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                 id="build-title"
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
+                                maxLength={100}
                                 placeholder="Stamina Arcanist"
                                 className="w-full px-3.5 py-2 bg-card border border-border text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:border-primary"
                             />
@@ -347,6 +344,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                 value={description}
                                 aria-label="Notes"
                                 onChange={(e) => setDescription(e.target.value)}
+                                maxLength={2000}
                                 rows={2}
                                 placeholder="Skills, rotation or anything else"
                                 className="w-full px-3.5 py-2 bg-card border border-border text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:border-primary"

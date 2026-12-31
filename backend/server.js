@@ -2671,6 +2671,16 @@ app.get("/api/builds/:id", async (req, res) => {
     }
 });
 
+/** Checks text that other visitors will see. Takes { name: [value, longest] } and returns what is wrong, if anything. */
+function tooLongText(fields) {
+    for (const [name, [value, longest]] of Object.entries(fields)) {
+        if (value == null) continue;
+        if (typeof value !== "string") return `${name} must be text.`;
+        if (value.length > longest) return `${name} can be up to ${longest} characters.`;
+    }
+    return null;
+}
+
 /**
  * POST /api/builds
  * Creates a custom user build with automatic in-game name & authentic icon resolution.
@@ -2681,15 +2691,25 @@ app.post("/api/builds", async (req, res) => {
         return res.status(401).json({ error: "Authentication required to create custom builds. Please sign in or switch accounts in the top-right menu." });
     }
 
-    const { title, description, class: buildClass, role, author, source_url, items = [] } = req.body;
+    const { title, description, class: buildClass, role, source_url, items = [] } = req.body;
     if (!title || !buildClass || !role) {
         return res.status(400).json({ error: "Title, class, and role are required." });
+    }
+    const tooLong = tooLongText({ Title: [title, 100], Description: [description, 2000], Class: [buildClass, 40], Role: [role, 40], Link: [source_url, 500] });
+    if (tooLong) return res.status(400).json({ error: tooLong });
+    // Other visitors click this link.
+    if (source_url && (!URL.canParse(source_url) || new URL(source_url).protocol !== "https:")) return res.status(400).json({ error: "The link must start with https://." });
+    if (!Array.isArray(items) || items.length > 20) return res.status(400).json({ error: "A build can have up to 20 items." });
+    for (const item of items) {
+        const names = item && typeof item === "object" ? Object.entries(item).filter(([, value]) => value != null && typeof value !== "number" && typeof value !== "boolean") : [["Item", item ?? []]];
+        const problem = tooLongText(Object.fromEntries(names.map(([name, value]) => [name, [value, 300]])));
+        if (problem) return res.status(400).json({ error: problem });
     }
 
     try {
         const buildId = await withTransaction(dbPath, async (run, get, all) => {
             const user = await get(`SELECT username FROM users WHERE id = ?;`, [userId]);
-            const authorName = author || (user ? `@${user.username}` : "Custom Builder");
+            const authorName = user ? `@${user.username}` : "Unknown";
 
             const { lastID: buildId } = await run(`
                 INSERT INTO builds (user_id, title, description, class, role, author, source_url, is_curated)
@@ -3371,6 +3391,9 @@ app.post("/api/requests", async (req, res) => {
             || (delivery_notes != null && typeof delivery_notes !== 'string')) {
         return res.status(400).json({ error: "Check the requested item and delivery details." });
     }
+    const tooLong = tooLongText({ Item: [item_name, 200], Name: [buyer_display_handle, 60], Notes: [delivery_notes, 500], Category: [category, 100],
+        Subcategory: [subcategory, 100], Trait: [trait_name, 100], Style: [style_name, 100], Set: [set_name, 200] });
+    if (tooLong) return res.status(400).json({ error: tooLong });
     if (buyer_character_id != null && (!isPositiveInteger(buyer_character_id) ||
             !await dbGet("SELECT id FROM characters WHERE id=? AND user_id=?", [Number(buyer_character_id), userId]))) {
         return res.status(400).json({ error: "Choose one of your characters." });
