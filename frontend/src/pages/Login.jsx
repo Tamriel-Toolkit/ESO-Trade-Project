@@ -1,21 +1,9 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
-import { Eye, EyeOff } from 'lucide-react';
-
-function PasswordField({ id, label, name, visible, onToggle, ...input }) {
-  return <div className="auth-field">
-    <label htmlFor={id}>{label}</label>
-    <div className="auth-password">
-      <input id={id} type={visible ? 'text' : 'password'} required {...input} />
-      <button type="button" onClick={onToggle} aria-label={`${visible ? 'Hide' : 'Show'} ${name}`}>
-        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-      </button>
-    </div>
-  </div>;
-}
+import { PasswordField } from '../components/PasswordField';
 
 export default function Login() {
   const { user, login, register, devBypass } = useAuth();
@@ -197,6 +185,7 @@ export default function Login() {
         <Button type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting ? 'Please wait…' : tab === 'login' ? 'Sign in' : 'Create account'}
         </Button>
+        {tab === 'login' && <Link to="/forgot-password" className="auth-link">Forgot your password?</Link>}
       </form>
       {import.meta.env.DEV && <div className="auth-dev">
         <span>Development only:</span>

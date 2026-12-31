@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const { installSnapshot, takeSnapshot, verifySnapshot } = require('../backup/snapshot');
-const { migrate } = require('../migrations');
+const { MIGRATIONS, migrate } = require('../migrations');
 const { withTransaction } = require('../sqlite_writer');
 const { createSandbox, query } = require('../test-support/sandbox');
 
@@ -30,7 +30,7 @@ test('a snapshot is complete while the site keeps writing', async t => {
     await writer;
     const manifest = await verifySnapshot(directory);
     assert.deepEqual(manifest, manifests[2]);
-    assert.equal(manifest.schema_version, 1);
+    assert.equal(manifest.schema_version, MIGRATIONS.length);
     assert.equal(manifest.broken_references, 0);
     const copied = await users(path.join(directory, 'eso_catalog.db'));
     assert.equal(copied.length, manifest.counts.users);

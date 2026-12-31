@@ -15,7 +15,7 @@
     "test:failures": "node --test data-pipeline/test_backend_failures.js data-pipeline/test_sqlite_writer.js data-pipeline/test_migrations.js data-pipeline/test_backup.js data-pipeline/test_health.js data-pipeline/test_load_limits.js",
     "start": "node server.js",
     "migrate": "node scripts/migrate.js",
-    "test:auth": "node --test data-pipeline/test_password_verification.js data-pipeline/test_sessions.js"
+    "test:auth": "node --test data-pipeline/test_password_verification.js data-pipeline/test_sessions.js data-pipeline/test_accounts.js"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +29,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.3.0",
+    "nodemailer": "^11.4.1",
     "sqlite3": "^6.0.1"
   },
   "overrides": {

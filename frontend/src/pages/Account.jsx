@@ -1,0 +1,171 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import Navbar from '../components/ui/navbar';
+import { Button } from '../components/ui/button';
+import { PasswordField } from '../components/PasswordField';
+import { useAuth } from '../context/AuthContext';
+import { changePassword, confirmEmail, requestPasswordReset, resetPassword, sendEmailLink } from '../api/api';
+
+function Page({ title, children }) {
+  return <div className="exchange-page exchange-auth">
+    <Navbar />
+    <main className="exchange-container auth-page"><h1>{title}</h1>{children}</main>
+  </div>;
+}
+
+/** Runs one request at a time and keeps its result. */
+function useRequest() {
+  const [state, setState] = useState({});
+  async function run(request, done) {
+    setState({ busy: true });
+    const result = await request();
+    if (result.success) await done?.();
+    setState(result.success ? { done: true } : { error: result.error || 'Something went wrong. Try again.' });
+    return result.success;
+  }
+  return { ...state, run, fail: error => setState({ error }) };
+}
+
+function Password({ label, name, value, onChange, ...input }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return <PasswordField id={id} label={label} name={name} visible={visible} onToggle={() => setVisible(!visible)}
+    value={value} onChange={event => onChange(event.target.value)} maxLength={128} {...input} />;
+}
+
+function Email({ label, value, onChange, ...input }) {
+  const id = useId();
+  return <div className="auth-field"><label htmlFor={id}>{label}</label>
+    <input id={id} type="email" autoComplete="email" maxLength={255} value={value} onChange={event => onChange(event.target.value)} {...input} /></div>;
+}
+
+const Failure = ({ children }) => children ? <p role="alert" className="auth-error">{children}</p> : null;
+const problemWith = (password, repeat) => password.length < 8 ? 'Password must be at least 8 characters.' : password !== repeat ? 'Passwords do not match.' : '';
+
+// Links carry their secret after the #. It is read once and then removed from the address bar and history.
+function useLinkSecret() {
+  const { hash, pathname } = useLocation();
+  const [secret] = useState(() => hash.slice(1));
+  useEffect(() => { if (hash) window.history.replaceState(window.history.state, '', pathname); }, [hash, pathname]);
+  return secret;
+}
+
+export function ForgotPassword() {
+  const [email, setEmail] = useState('');
+  const request = useRequest();
+  if (request.done) return <Page title="Check your email">
+    <p role="status">If an account uses {email.trim()}, a link to choose a new password is on its way. It works for one hour.</p>
+    <p className="auth-note">Nothing after a few minutes? Check your spam folder, then try again.</p>
+    <Link to="/login" className="exchange-secondary">Back to sign in</Link>
+  </Page>;
+  return <Page title="Forgot your password?">
+    <p>Enter your email and we’ll send you a link to choose a new one.</p>
+    <Failure>{request.error}</Failure>
+    <form onSubmit={event => { event.preventDefault(); request.run(() => requestPasswordReset(email.trim())); }}>
+      <Email label="Email" value={email} onChange={setEmail} required autoFocus disabled={request.busy} />
+      <Button type="submit" size="lg" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Send link'}</Button>
+      <Link to="/login" className="auth-link">Back to sign in</Link>
+    </form>
+  </Page>;
+}
+
+export function ResetPassword() {
+  const secret = useLinkSecret();
+  const { refreshUser } = useAuth();
+  const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const request = useRequest();
+  if (!secret) return <Page title="This link isn’t complete">
+    <p>Open the whole link from the email, or ask for a new one.</p>
+    <Link to="/forgot-password" className="exchange-secondary">Send a new link</Link>
+  </Page>;
+  if (request.done) return <Page title="Password changed">
+    <p role="status">Sign in with your new password. If you use the uploader, make a new upload key in Settings.</p>
+    <Link to="/login" className="exchange-primary">Sign in</Link>
+  </Page>;
+  return <Page title="Choose a new password">
+    <Failure>{request.error}</Failure>
+    <form onSubmit={event => {
+      event.preventDefault();
+      const problem = problemWith(password, repeat);
+      if (problem) request.fail(problem); else request.run(() => resetPassword(secret, password), refreshUser);
+    }}>
+      <Password label="New password" name="new password" value={password} onChange={setPassword} autoComplete="new-password" disabled={request.busy} />
+      <Password label="Repeat new password" name="repeated password" value={repeat} onChange={setRepeat} autoComplete="new-password" disabled={request.busy} />
+      <p className="auth-note">This signs you out everywhere and removes your upload keys.</p>
+      <Button type="submit" size="lg" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Change password'}</Button>
+      <Link to="/forgot-password" className="auth-link">Send a new link</Link>
+    </form>
+  </Page>;
+}
+
+export function ConfirmEmail() {
+  const secret = useLinkSecret();
+  const { refreshUser } = useAuth();
+  const [result, setResult] = useState(secret ? null : { success: false, error: 'Open the whole link from the email.' });
+  // The link works once, so it must not be sent twice when React runs effects twice in development.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!secret || sent.current) return;
+    sent.current = true;
+    confirmEmail(secret).then(async answer => { if (answer.success) await refreshUser(); setResult(answer); });
+  }, [secret, refreshUser]);
+  if (!result) return <Page title="Confirming your email"><p role="status">Please wait…</p></Page>;
+  if (result.success) return <Page title="Email confirmed"><p role="status">You can use this address to reset your password.</p>
+    <Link to="/marketplace" className="exchange-primary">Go to the marketplace</Link></Page>;
+  return <Page title="Couldn’t confirm your email"><Failure>{result.error}</Failure>
+    <Link to="/account" className="exchange-secondary">Go to your account</Link></Page>;
+}
+
+function EmailForm({ user }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const request = useRequest();
+  const confirmed = Boolean(user.email_verified);
+  return <section aria-labelledby="account-email"><h2 id="account-email">Email</h2>
+    <p>{user.email} <span className="auth-note">{confirmed ? '(confirmed)' : '(not confirmed)'}</span></p>
+    {request.done && <p role="status">We sent a link to {sentTo}. {sentTo === user.email ? 'Open it to confirm your address.' : 'Your address changes when you open it.'}</p>}
+    <Failure>{request.error}</Failure>
+    <form onSubmit={async event => {
+      event.preventDefault();
+      const address = email.trim().toLowerCase() || user.email;
+      if (await request.run(() => sendEmailLink(password, address))) { setSentTo(address); setPassword(''); setEmail(''); }
+    }}>
+      <Email label={confirmed ? 'New email' : 'New email (leave empty to confirm the current one)'} value={email} onChange={setEmail} required={confirmed} disabled={request.busy} />
+      <Password label="Current password" name="current password" value={password} onChange={setPassword} autoComplete="current-password" disabled={request.busy} />
+      <Button type="submit" size="lg" variant="outline" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Send link'}</Button>
+    </form>
+  </section>;
+}
+
+function PasswordForm() {
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const request = useRequest();
+  return <section aria-labelledby="account-password"><h2 id="account-password">Password</h2>
+    {request.done && <p role="status">Password changed. Your other devices were signed out and your upload keys were removed.</p>}
+    <Failure>{request.error}</Failure>
+    <form onSubmit={async event => {
+      event.preventDefault();
+      const problem = problemWith(password, repeat);
+      if (problem) { request.fail(problem); return; }
+      if (await request.run(() => changePassword(current, password))) { setCurrent(''); setPassword(''); setRepeat(''); }
+    }}>
+      <Password label="Current password" name="current password" value={current} onChange={setCurrent} autoComplete="current-password" disabled={request.busy} />
+      <Password label="New password" name="new password" value={password} onChange={setPassword} autoComplete="new-password" disabled={request.busy} />
+      <Password label="Repeat new password" name="repeated password" value={repeat} onChange={setRepeat} autoComplete="new-password" disabled={request.busy} />
+      <p className="auth-note">This signs out your other devices and removes your upload keys.</p>
+      <Button type="submit" size="lg" variant="outline" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Change password'}</Button>
+    </form>
+  </section>;
+}
+
+export function Account() {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (!user) return <Page title="Account">{loading ? <p role="status">Loading…</p>
+    : <><p>Sign in to change your email or password.</p><Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link></>}</Page>;
+  return <Page title={user.username}><EmailForm user={user} /><PasswordForm /></Page>;
+}

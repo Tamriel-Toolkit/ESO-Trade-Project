@@ -110,6 +110,25 @@ docker compose -f docker-compose.prod.yml up --detach --wait
 
 This takes the newest backup. Add an ID from the list to choose another. The copy is checked before it replaces anything, and the old database is kept in a `replaced-…` folder in the volume. Practice this on a spare server before launch and every few months.
 
+## Email
+
+Password resets and email confirmation need a mail service. Any that offers SMTP works. Until this is set up, people who forget their password can't get back in, and the site tells them so.
+
+1. Get an account at a mail service and verify your domain there, including its SPF, DKIM and DMARC records. Without them, most mail lands in spam.
+2. Create `mail.env` next to the compose file and run `chmod 600 mail.env`:
+
+   ```ini
+   SMTP_URL=smtps://user:password@smtp.example.com:465
+   MAIL_FROM=ESO Marketplace <no-reply@market.example.com>
+   ```
+
+   Characters such as `@`, `:` and `/` in the user or password must be written as `%40`, `%3A` and `%2F`, and `$` as `%24`. For port 587, use `smtp://`; the connection is still encrypted.
+3. Start the site again, create an account with your own address and open the link. Then try "Forgot your password?".
+
+Links work once: one hour for passwords, a day for addresses. A new link can be requested every five minutes, and the whole site sends at most 200 emails an hour. Changing or resetting a password signs out every other device and removes the account's upload keys. Changing the address needs the current password and a link opened from the new inbox.
+
+A failed email is tried three times, then logged as `Email not sent` with the mail server's code, never the address. Bounces are listed at the mail service.
+
 ## When something is wrong
 
 Set `HEALTH_PING_URL` in `.env` to a second check at your alert service, expected every minute. The API reports there after checking that it can write to the database, that at least 200 MB of disk is free and that icons can be saved. The service alerts you when a check fails or the messages stop.
@@ -123,6 +142,7 @@ Start with `docker compose -f docker-compose.prod.yml ps`, then the log of the p
 | `icons` check failed | Check the owner and space of `/data/icons`. The site still works, with placeholder icons. |
 | `Database writer is busy` (many) | Look for a catalog import or restore still running. Uploads retry by themselves. |
 | `This database is at schema version…` | An older release is running on a newer database. See [Going back](#going-back). |
+| `Email not sent` | `EAUTH` means the user or password in `mail.env` is wrong. A 5xx code is a refusal; the mail service's own log says why. |
 | Certificate errors in the web log | Check that the domain points here and port 80 is open. |
 | `[BACKUP] Failed` | The message names the cause. Earlier backups are safe. |
 
