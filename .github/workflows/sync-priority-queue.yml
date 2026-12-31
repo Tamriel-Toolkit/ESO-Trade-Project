@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
       - name: Reconcile live roadmap and update one generated mirror PR
         env:
           GITHUB_TOKEN: ${{ secrets.QUEUE_PR_TOKEN || github.token }}

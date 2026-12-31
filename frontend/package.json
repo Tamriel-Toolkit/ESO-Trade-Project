@@ -2,6 +2,9 @@
   "name": "eso-trade-project",
   "private": true,
   "version": "0.0.0",
+  "engines": {
+    "node": ">=22.12"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

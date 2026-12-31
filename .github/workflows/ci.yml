@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
       - run: node --test .agents/scripts/test_*.js
       - name: Validate generated queue PR boundary
         if: github.event_name == 'pull_request' && github.head_ref == 'automation/priority-queue'
@@ -51,10 +51,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: 'backend/package-lock.json'
 
@@ -63,40 +63,28 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
-          cache-dependency-path: 'backend/data-pipeline/requirements.txt'
+          cache-dependency-path: 'backend/data-pipeline/*requirements.txt'
 
       - name: Install Backend Dependencies
         working-directory: backend
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm ci
 
       - name: Install Python Dependencies
         working-directory: backend/data-pipeline
-        run: |
-          python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
-          pip install -r test-requirements.txt
+        run: pip install --require-hashes -r requirements.txt -r test-requirements.txt
 
       - name: Run Backend Integration Test Suite
         working-directory: backend
         env:
           NODE_ENV: test
           DB_PATH: ${{ runner.temp }}/eso-ci-sentinel.db
-          BLAKE_API_TOKEN: ci_ambient_blake_token
-          DEMO_API_TOKEN: ci_ambient_demo_token
           ESOTRADE_AUTH_TOKEN: ci_ambient_sync_token
         run: |
           mkdir -p exports
           printf 'CI-SENTINEL-DB-BYTES-DO-NOT-OPEN' > "$DB_PATH"
           printf 'CI-WORKSPACE-CATALOG-SENTINEL-DO-NOT-OPEN' > exports/eso_catalog.db
           touch -d "2025-01-15T12:00:00Z" "$DB_PATH" exports/eso_catalog.db
-          printf 'DB_PATH=%s\nBLAKE_API_TOKEN=ci_dotenv_blake_token\nESOTRADE_AUTH_TOKEN=ci_dotenv_sync_token\n' "$DB_PATH" > .env
+          printf 'DB_PATH=%s\nESOTRADE_AUTH_TOKEN=ci_dotenv_sync_token\n' "$DB_PATH" > .env
           SENTINEL_STATE_BEFORE="$(sha256sum "$DB_PATH" exports/eso_catalog.db && stat -c '%n:%Y:%y' "$DB_PATH" exports/eso_catalog.db)"
           npm test
           SENTINEL_STATE_AFTER="$(sha256sum "$DB_PATH" exports/eso_catalog.db && stat -c '%n:%Y:%y' "$DB_PATH" exports/eso_catalog.db)"
@@ -117,6 +105,7 @@ jobs:
   frontend-build:
     name: Frontend Production Build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout Repository
@@ -133,12 +122,7 @@ jobs:
 
       - name: Install Frontend Dependencies
         working-directory: frontend
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm ci
 
       - name: Run Frontend Regression Tests
         working-directory: frontend
