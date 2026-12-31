@@ -225,7 +225,7 @@ describe('marketplace preference behavior', () => {
     api.fetchMarketListings.mockImplementationOnce(() => new Promise(resolve => { finishOldQuery = resolve; }));
     await act(() => vi.advanceTimersByTimeAsync(30000));
     api.fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });
-    await act(async () => fireEvent.change(screen.getByRole('combobox', { name: 'Category' }), { target: { value: 'Materials' } }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Materials' })));
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'Materials' }));
     await act(async () => finishOldQuery({ total: 278, listings: [ring] }));
     expect(screen.queryByRole('button', { name: 'Details for Coup De Grâce Ring' })).not.toBeInTheDocument();
@@ -279,7 +279,7 @@ describe('marketplace presentation parity', () => {
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Close listing' })).toHaveFocus();
-    expect(within(dialog).getByText('1,999g for 1')).toBeVisible();
+    expect(within(dialog).getByText('Total').parentElement).toHaveTextContent('1,999g for 1');
     await user.click(within(dialog).getByRole('button', { name: 'Copy item name' }));
     expect(await navigator.clipboard.readText()).toBe('Coup De Grâce Ring');
     expect(within(dialog).getByRole('status')).toHaveTextContent('Copied');
@@ -294,7 +294,7 @@ describe('marketplace presentation parity', () => {
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', sort: 'price_asc' });
     await user.click(screen.getByLabelText('Go to next page'));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 20 })));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'Materials');
+    await user.click(screen.getByRole('button', { name: 'Materials' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'Materials', offset: 0 })));
     expect(api.fetchMarketListings.mock.lastCall[0]).not.toHaveProperty('subcategory');
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
@@ -556,9 +556,9 @@ describe('marketplace presentation parity', () => {
 
     await user.click(offer);
     const detail = screen.getByRole('dialog');
-    expect(within(detail).getByText('3.72g')).toBeVisible();
-    expect(within(detail).getByText('744g for 200')).toBeVisible();
-    expect(within(detail).queryByText('800g')).not.toBeInTheDocument();
+    expect(within(detail).getByText('Price each').parentElement).toHaveTextContent('3.72g');
+    expect(within(detail).getByText('Total').parentElement).toHaveTextContent('744g for 200');
+    expect(detail).not.toHaveTextContent('800g');
   });
 });
 

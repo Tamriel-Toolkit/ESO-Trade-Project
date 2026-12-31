@@ -2,14 +2,14 @@
 .character-filters { grid-template-columns: repeat(2, minmax(0, 260px)); }
 .character-sign-in { display: inline-flex; }
 .character-form { display: grid; gap: 14px; }
-.character-form p { font-size: 14px; color: var(--muted-foreground); }
+.character-form p { font-size: 16px; color: var(--muted-foreground); }
 .market-table.is-characters td { padding-block: 8px; }
 .market-table .cell-name { width: 30%; }
 .market-table .cell-level { width: 10%; }
 .market-table.is-characters .cell-class { width: 16%; }
 .market-table.is-characters .cell-seen { width: 13%; }
 .character-dialog { max-width: 980px; }
-.character-dialog .exchange-modal-heading p { margin-top: 2px; font-size: 14px; color: var(--muted-foreground); }
+.character-dialog .exchange-modal-heading p { margin-top: 2px; font-size: 16px; color: var(--muted-foreground); }
 .character-body { padding: 12px 24px 24px; }
 .market-table .cell-slot { width: 15%; }
 .market-table tbody th.cell-slot { font-weight: 400; vertical-align: middle; border-bottom: 1px solid var(--border); }
@@ -22,28 +22,28 @@
 .market-table .row-name { font-weight: 550; }
 .market-table .gear-details:hover { background: none; }
 .gear-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 24px; padding: 8px 0 12px; }
-.gear-details dt { font-size: 12px; color: var(--muted-foreground); }
-.character-sets { margin-top: 20px; border-collapse: collapse; font-size: 14px; }
+.gear-details dt { font-size: 14px; color: var(--muted-foreground); }
+.character-sets { margin-top: 20px; border-collapse: collapse; font-size: 16px; }
 .character-sets caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
 .character-sets :is(th, td) { padding: 6px 24px 6px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--border); }
-.character-sets thead th { font-size: 13px; color: var(--muted-foreground); }
-.character-traits { margin-top: 16px; font-size: 14px; }
-.research-total { margin-block: 12px 4px; font-size: 14px; }
+.character-sets thead th { font-size: 15px; color: var(--muted-foreground); }
+.character-traits { margin-top: 16px; font-size: 16px; }
+.research-total { margin-block: 12px 4px; font-size: 16px; }
 .research-scroll { overflow-x: auto; margin-top: 12px; }
 .research-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.research-grid { width: 100%; min-width: 1040px; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.research-grid { width: 100%; min-width: 1040px; table-layout: fixed; border-collapse: collapse; font-size: 15px; }
 .research-grid :is(th, td) { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
 .research-grid thead th { font-weight: 500; color: var(--muted-foreground); border-color: var(--input); }
-.research-grid :is(tr > th:first-child) { position: sticky; left: 0; z-index: 1; width: 124px; background: var(--background); font-size: 14px; }
+.research-grid :is(tr > th:first-child) { position: sticky; left: 0; z-index: 1; width: 124px; background: var(--background); font-size: 16px; }
 .research-grid tbody th { font-weight: 550; }
-.research-grid small { display: block; font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.research-grid small { display: block; font-size: 14px; font-weight: 400; color: var(--muted-foreground); }
 .research-grid td { color: var(--muted-foreground); }
 .research-grid td a { display: block; min-height: 28px; }
 .research-grid td a small { color: var(--primary); }
 .research-grid td a:hover { text-decoration: underline; }
 .research-grid .is-known { color: var(--status-success); }
 .research-grid .is-active { color: var(--status-warning); }
-.research-grid caption { text-align: left; padding: 14px 8px 4px; font-size: 14px; font-weight: 600; }
+.research-grid caption { text-align: left; padding: 14px 8px 4px; font-size: 16px; font-weight: 600; }
 .research-grid caption span { position: sticky; left: 8px; }
 .trait-effects { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 24px; padding-block: 6px; }
 .trait-effects dt { font-weight: 550; }
@@ -56,19 +56,19 @@
   .market-table.is-characters tbody td:is(.cell-name, .cell-class, .cell-level, .cell-seen, .cell-action) { display: block; width: auto; padding: 0; }
   .market-table.is-characters tbody td.cell-name { grid-column: 1; }
   .market-table.is-characters tbody td.cell-action { grid-area: 1 / 2 / span 2; }
-  .market-table.is-characters tbody td:is(.cell-class, .cell-level, .cell-seen) { grid-column: 1; font-size: 13px; color: var(--muted-foreground); }
+  .market-table.is-characters tbody td:is(.cell-class, .cell-level, .cell-seen) { grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-characters tbody .cell-level::before { content: 'Level '; }
   .market-table.is-characters tbody .cell-seen::before { content: 'Last sync '; }
   .character-body { padding: 8px 16px 20px; }
   .market-table.is-gear tbody tr { grid-template-columns: minmax(0, 1fr); }
   .market-table.is-gear tbody tr[hidden] { display: none; }
-  .market-table.is-gear tbody th.cell-slot { width: auto; padding: 0; border: 0; font-size: 12px; }
+  .market-table.is-gear tbody th.cell-slot { width: auto; padding: 0; border: 0; font-size: 14px; }
   .market-table.is-gear tbody tr { position: relative; }
   .market-table.is-gear tbody td[class]:is(.cell-item, .cell-set, .cell-trait) { display: block; position: static; width: auto; padding: 0; height: auto; }
-  .market-table.is-gear tbody td:is(.cell-set, .cell-trait) { font-size: 13px; color: var(--muted-foreground); }
+  .market-table.is-gear tbody td:is(.cell-set, .cell-trait) { font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-gear .gear-details td { display: block; padding: 0; border: 0; }
   .market-table.is-research tbody td[class] { width: auto; }
-  .market-table.is-research tbody td.cell-trait { display: block; padding: 0; grid-column: 1; font-size: 13px; color: var(--muted-foreground); }
+  .market-table.is-research tbody td.cell-trait { display: block; padding: 0; grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-research tbody .cell-unit::after { content: none; }
   .market-table.is-research tbody .cell-guild { grid-row: 3; grid-column: 1 / -1; }
 }

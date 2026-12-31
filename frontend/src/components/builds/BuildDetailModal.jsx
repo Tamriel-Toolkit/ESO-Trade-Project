@@ -5,6 +5,7 @@ import { fetchBuildById, fetchBuildGearDiff, fetchBuildDeals, fetchCharacters, d
 import { useAuth } from "@/context/AuthContext";
 import { GearList } from "@/components/character/GearList";
 import { getEsoIconUrl } from "@/lib/utils";
+import Gold from "@/components/Gold";
 import { EsoTooltip } from "@/components/ui/tooltip";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { buildMarketplaceUrl } from '@/lib/marketplaceFilters';
@@ -310,7 +311,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                     <span>Estimated cost:</span>
                                                     {dealsData.total_estimated_gold > 0 ? (
                                                         <span className="text-primary-hover tabular-nums text-base">
-                                                            {dealsData.total_estimated_gold.toLocaleString()}g
+                                                            <Gold value={dealsData.total_estimated_gold} />
                                                         </span>
                                                     ) : diffData?.missing_count > 0 && build?.items?.some(i => i.is_tradeable) ? (
                                                         <span className="text-muted-foreground text-sm font-normal italic">
@@ -442,7 +443,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                                                     <div className="flex items-center gap-1.5">
                                                                         {slotDeal?.cheapest_price ? (
                                                                             <span className="text-xs font-bold text-primary bg-recess px-2 py-1 border border-primary/30">
-                                                                                {slotDeal.cheapest_price.toLocaleString()}g
+                                                                                <Gold value={slotDeal.cheapest_price} />
                                                                                 {slotDeal.trait_matches === false && (
                                                                                     <span className="block font-normal text-amber-400">
                                                                                         {slotDeal.cheapest_trait || "Unknown trait"}

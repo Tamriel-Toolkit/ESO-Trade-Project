@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@fontsource-variable/sofia-sans-semi-condensed": "^6.0.1",
+    "@fontsource/goudy-bookletter-1911": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

@@ -11,6 +11,7 @@ import { researchMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { gold, timeLeft } from "@/lib/requests";
 import { traitEffect } from "@/lib/traits";
 import { getEsoIconUrl } from "@/lib/utils";
+import Gold from "@/components/Gold";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/characters.css";
@@ -39,7 +40,7 @@ function ResearchCell({ craft, line, trait, match, server }) {
   }
   const price = match?.cheapest_listing?.price;
   return <td><Link to={researchMarketplaceUrl(craft, line, trait.trait_name, server)}
-    aria-label={`${line}, ${trait.trait_name}: not known, ${price ? `from ${gold(price)}` : "search listings"}`}>Not known{price && <small>{gold(price)}</small>}</Link></td>;
+    aria-label={`${line}, ${trait.trait_name}: not known, ${price ? `from ${gold(price)}` : "search listings"}`}>Not known{price && <small><Gold value={price} /></small>}</Link></td>;
 }
 
 function ResearchGrid({ craft, lines, matches, server }) {
@@ -82,7 +83,7 @@ function ResearchItems({ matches, search, onSearch, server }) {
           <img src={getEsoIconUrl(listing.icon_url)} alt="" loading="lazy" onError={event => { event.target.style.display = "none"; }} />}</span>
           <Link className={`row-open quality-${listing.quality || 1}`} to={researchMarketplaceUrl(match.crafting_type, match.equipment_type, match.trait_name, server)}>{listing.item_name}</Link></td>
         <td role="cell" className="cell-trait">{match.equipment_type}, {match.trait_name}</td>
-        <td role="cell" className="cell-unit">{gold(listing.price)}</td>
+        <td role="cell" className="cell-unit"><Gold value={listing.price} /></td>
         <td role="cell" className="cell-guild">{listing.guild_name || "Unknown guild"}<small>{listing.location || "Unknown location"}</small></td>
       </tr>)}</tbody>
     </table> : <div className="market-message"><h2>{search ? "No matches" : "Nothing for sale"}</h2>

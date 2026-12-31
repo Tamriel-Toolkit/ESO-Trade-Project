@@ -11,7 +11,8 @@ import { useOrderFilters } from "../hooks/useOrderFilters";
 import { useRequestFeed } from "../hooks/useRequestFeed";
 import { useReturnPosition } from "../hooks/useReturnPosition";
 import { getEsoIconUrl } from "@/lib/utils";
-import { STATUS, TYPE, gold, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
+import Gold from "@/components/Gold";
+import { STATUS, TYPE, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Navbar from "@/components/ui/navbar";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
@@ -34,8 +35,8 @@ function RequestRow({ request, location, onOpen }) {
     </td>
     <td role="cell" className="cell-type">{TYPE[request.request_type]}</td>
     <td role="cell" className="cell-quantity">{(request.quantity || 1).toLocaleString()}</td>
-    <td role="cell" className="cell-unit">{gold(request.offered_gold_price)}</td>
-    <td role="cell" className="cell-total">{gold(totalOffer(request))}</td>
+    <td role="cell" className="cell-unit"><Gold value={request.offered_gold_price || 0} /></td>
+    <td role="cell" className="cell-total"><Gold value={totalOffer(request)} /></td>
     <td role="cell" className="cell-status">{STATUS[request.status] || request.status}</td>
     <td role="cell" className="cell-seen">{request.status === "OPEN" ? timeLeft(request.expires_at) : "–"}</td>
   </tr>;

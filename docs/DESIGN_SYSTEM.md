@@ -1,6 +1,6 @@
 # Design rules
 
-The site should look and read like a tool made by a player for other players. If a sentence, icon or border could be removed and nobody would miss it, remove it. This replaces the earlier "Gilded Exchange" direction; the files in `docs/design/issue-132` are kept as history only.
+The site should read like a tool made by a player and look like it belongs next to the game. The ESO feel comes from how it looks, never from the words. This replaces the earlier "Gilded Exchange" direction; the files in `docs/design/issue-132` are kept as history only.
 
 ## Words
 
@@ -28,34 +28,39 @@ The site should look and read like a tool made by a player for other players. If
 
 ## Look
 
-- One sans-serif family. Hierarchy comes from size and weight.
-- Separate things with space or one thin line. Don't put boxes inside boxes.
-- At most one gold button per view. Everything else is a plain button or a link.
-- Icons only where they carry meaning, such as item art, close and sort direction. No icon next to a heading.
-- No gradients, glows, shadows, corner brackets or small label above a title.
-- Item art and quality colors are the only decoration. Quality always has a text label too.
+The reference is ESO's own inventory, guild store and item tooltips.
+
+- Titles (`h1`, `h2`) use Goudy Bookletter 1911. Everything else, including item names and prices, uses Sofia Sans Semi Condensed. Both are served from our own site under the SIL Open Font License; the license texts are in `frontend/public/licenses`.
+- Item icons sit in a square slot. The slot's edge takes the item's quality color. Quality always has a text label too.
+- Prices use the `Gold` component, which shows a coin. Screen readers and copied text get "744g".
+- Categories are a row of item art, dimmed until hovered or chosen, like the tabs in the game's inventory.
+- Item details are laid out like an item tooltip: centered icon, name in its quality color, trait, set bonuses, then the price.
+- Lists are near-black panels on a slightly warmer page. One thin line separates rows. Lines that fade at both ends (`--rule`) belong under the page header and inside item details.
 - Lists of things with prices are tables on wide screens and two-line rows on phones.
+- Uppercase is only for the item name in item details.
+- No corner brackets, glows, crests, parchment, runes or invented emblems. No icon next to a heading, and no small label above a title.
+- Never copy ZeniMax logos or their licensed fonts.
 
 ## Colors
 
 | Token | CSS Variable / Tailwind Utility | Value | Use |
 | --- | --- | --- | --- |
-| Background | `--background` / `bg-background` | `#111214` | Main canvas |
-| Recess | `--recess` / `bg-recess` | `#0b0c0e` | Inputs and icon wells |
-| Card | `--card` / `bg-card` | `#19191b` | Main content surfaces |
-| Secondary | `--secondary` / `bg-secondary` | `#202022` | Raised/selected group surfaces |
-| Surface Elevated | `--surface-elevated` / `bg-surface-elevated` | `#26241d` | Warm hover/active row and tab highlight surface |
-| Surface Subtle | `--surface-subtle` / `bg-surface-subtle` | `#171719` | Recessed equipment and summary wells |
-| Foreground | `--foreground` / `text-foreground` | `#efe5cf` | Main content |
-| Muted foreground | `--muted-foreground` / `text-muted-foreground` | `#afa797` | Secondary text |
-| Primary | `--primary` / `text-primary`, `bg-primary` | `#e6c15a` | Main button, selection and links |
-| Primary foreground | `--primary-foreground` / `text-primary-foreground` | `#171510` | Text on gold buttons |
-| Primary hover | `--primary-hover` / `bg-primary-hover`, `text-primary-hover` | `#f0d07a` | Interactive gold hover state and emphasized totals |
-| Border | `--border` / `border-border` | `#403c33` | Decorative separators |
-| Border accent | `--border-accent` / `border-border-accent` | `#867044` | Selected and hovered edges |
-| Border subtle | `--border-subtle` / `border-border-subtle` | `#665132` | Subtle dividers |
-| Input boundary | `--input` / `border-input` | `#8c806b` | Essential field edges |
-| Focus | `--ring` / `outline-ring` | `#e6c15a` | Unobscured keyboard outline |
+| Background | `--background` / `bg-background` | `#131010` | Main canvas |
+| Recess | `--recess` / `bg-recess` | `#0a0a09` | Inputs and icon wells |
+| Card | `--card` / `bg-card` | `#1a1816` | Main content surfaces |
+| Secondary | `--secondary` / `bg-secondary` | `#25221d` | Raised/selected group surfaces |
+| Surface Elevated | `--surface-elevated` / `bg-surface-elevated` | `#2e2620` | Warm hover/active row and tab highlight surface |
+| Surface Subtle | `--surface-subtle` / `bg-surface-subtle` | `#161513` | Recessed equipment and summary wells |
+| Foreground | `--foreground` / `text-foreground` | `#e8e3d0` | Main content |
+| Muted foreground | `--muted-foreground` / `text-muted-foreground` | `#b3ad93` | Secondary text |
+| Primary | `--primary` / `text-primary`, `bg-primary` | `#d8bf86` | Main button, selection and links |
+| Primary foreground | `--primary-foreground` / `text-primary-foreground` | `#17130a` | Text on gold buttons |
+| Primary hover | `--primary-hover` / `bg-primary-hover`, `text-primary-hover` | `#efdcae` | Interactive gold hover state and emphasized totals |
+| Border | `--border` / `border-border` | `#38342b` | Decorative separators |
+| Border accent | `--border-accent` / `border-border-accent` | `#7d6d49` | Selected and hovered edges |
+| Border subtle | `--border-subtle` / `border-border-subtle` | `#574b35` | Subtle dividers |
+| Input boundary | `--input` / `border-input` | `#7f775f` | Essential field edges |
+| Focus | `--ring` / `outline-ring` | `#efdcae` | Unobscured keyboard outline |
 
 ### ESO Item Quality, Status, and Alliance Tokens
 
@@ -63,11 +68,11 @@ All semantic foreground, status, and ESO quality tokens maintain $\ge 4.5:1$ con
 
 | Category | Token | CSS Variable / Tailwind Utility | Value | Use |
 | --- | --- | --- | --- | --- |
-| Quality 1 (Normal / Trash) | Normal | `--quality-normal` / `text-quality-normal`, `border-quality-normal` | `#d1d5db` | Normal quality item labels and borders |
-| Quality 2 (Fine) | Fine | `--quality-fine` / `text-quality-fine`, `border-quality-fine` | `#4ade80` | Fine (green) item labels and borders |
-| Quality 3 (Superior) | Superior | `--quality-superior` / `text-quality-superior`, `border-quality-superior` | `#60a5fa` | Superior (blue) item labels and borders |
-| Quality 4 (Epic) | Epic | `--quality-epic` / `text-quality-epic`, `border-quality-epic` | `#c084fc` | Epic (purple) item labels and borders |
-| Quality 5 (Legendary) | Legendary | `--quality-legendary` / `text-quality-legendary`, `border-quality-legendary` | `#e6c15a` | Legendary (gold) item labels and borders |
+| Quality 1 (Normal / Trash) | Normal | `--quality-normal` / `text-quality-normal`, `border-quality-normal` | `#f2f0e8` | Normal quality item labels and borders |
+| Quality 2 (Fine) | Fine | `--quality-fine` / `text-quality-fine`, `border-quality-fine` | `#3fcf22` | Fine (green) item labels and borders |
+| Quality 3 (Superior) | Superior | `--quality-superior` / `text-quality-superior`, `border-quality-superior` | `#4f9dff` | Superior (blue) item labels and borders |
+| Quality 4 (Epic) | Epic | `--quality-epic` / `text-quality-epic`, `border-quality-epic` | `#bd72fb` | Epic (purple) item labels and borders |
+| Quality 5 (Legendary) | Legendary | `--quality-legendary` / `text-quality-legendary`, `border-quality-legendary` | `#eeca2a` | Legendary (gold) item labels and borders |
 | Status | Success / Deal | `--status-success` / `text-status-success` | `#81d6a1` | Below-average deal indicators and completion feedback |
 | Status | Warning / Stale | `--status-warning` / `text-status-warning` | `#f0c36d` | Old listings and claims about to expire |
 | Status | Info | `--status-info` / `text-status-info` | `#7dd3fc` | Informational text |

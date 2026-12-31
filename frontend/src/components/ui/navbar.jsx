@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { fetchSystemStatus } from '@/api/api';
 import SettingsMenu from './SettingsMenu';
 import UserMenu from './UserMenu';
+import { Coin } from '@/components/Gold';
 import DevAccountModal from '../dev/DevAccountModal';
 
 const toolLinks = [['/requests', 'Requests'], ['/builds', 'Builds'], ['/traits', 'Trait research']];
@@ -43,7 +44,7 @@ export default function Navbar() {
     <header className="exchange-nav market-nav">
       <div className="exchange-container market-nav-inner">
         <Link to="/" aria-label="ESO Marketplace home" aria-current={location.pathname === '/' ? 'page' : undefined}
-          className="market-wordmark">ESO Marketplace</Link>
+          className="market-wordmark"><Coin size={24} />ESO Marketplace</Link>
         <nav aria-label="Main navigation" className="market-links">
           <NavLink to="/marketplace">Marketplace</NavLink>
           <div className="market-tools" ref={toolsRef}

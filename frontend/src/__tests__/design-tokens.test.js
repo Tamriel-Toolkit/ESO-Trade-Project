@@ -85,9 +85,9 @@ describe('color tokens (#104)', () => {
     }
   });
 
-  it('uses one font family and keeps reduced-motion and focus styles', () => {
-    expect(css).not.toMatch(/@font-face|--heading|Cinzel/);
+  it('serves its fonts itself and keeps reduced-motion and focus styles', () => {
     const globalStyles = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+    expect(css + globalStyles).not.toMatch(/https?:/);
     expect(globalStyles).toContain('prefers-reduced-motion: reduce');
     expect(globalStyles).toContain(':focus-visible');
   });

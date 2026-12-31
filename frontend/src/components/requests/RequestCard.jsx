@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getEsoIconUrl } from "@/lib/utils";
 import { STATUS, TYPE, gold, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
+import Gold from "@/components/Gold";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 
@@ -69,7 +70,7 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
         <h2 className={`quality-${request.quality || 1}`}>{detailsFrom ? <Link to={`/requests/${request.id}`} state={place(detailsFrom)}>{amount}</Link> : amount}</h2>
         <ul className="request-specs">{requestSpecs(request).map(spec => <li key={spec}>{spec}</li>)}</ul>
       </div>
-      <p className="request-offer"><strong>{total}</strong>{request.quantity > 1 && <span>{gold(request.offered_gold_price)} each</span>}</p>
+      <p className="request-offer"><strong><Gold value={totalOffer(request)} /></strong>{request.quantity > 1 && <span><Gold value={request.offered_gold_price || 0} /> each</span>}</p>
     </div>
     {request.delivery_notes && <p className="request-note">{request.delivery_notes}</p>}
     <dl className="request-facts">
