@@ -1,68 +1,63 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { fetchCurrentUser, loginUser, registerUser, devBypassLogin, logoutUser, setAuthToken } from '../api/api';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { fetchCurrentUser, loginUser, registerUser, devBypassLogin, logoutUser } from '../api/api';
 
 const AuthContext = createContext();
+// Changing this value tells other open tabs to check who is signed in. It holds no secret.
+const CHANGED = 'eso-session-changed';
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const latest = useRef(0);
 
-    const loadUser = async () => {
-        setLoading(true);
-        const res = await fetchCurrentUser();
-        if (res && res.success && res.user) {
-            setUser(res.user);
-        } else {
-            setUser(null);
-        }
+    const refreshUser = useCallback(async () => {
+        const request = ++latest.current;
+        const result = await fetchCurrentUser();
+        if (request !== latest.current) return;
+        if (result?.success && result.user) setUser(current => current?.id === result.user.id ? { ...current, ...result.user } : result.user);
+        // A dropped connection is not a sign-out.
+        else if (result?.status === 401) setUser(null);
         setLoading(false);
-    };
-
-    useEffect(() => {
-        loadUser();
-
-        const handleUnauthorized = () => {
-            setUser(null);
-        };
-
-        window.addEventListener('auth:unauthorized', handleUnauthorized);
-        return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
     }, []);
 
-    const login = async (usernameOrEmail, password) => {
-        const res = await loginUser(usernameOrEmail, password);
-        if (res && res.success && res.user) {
-            setUser(res.user);
-            return { success: true };
-        }
-        return { success: false, error: res?.error || 'Login failed' };
-    };
+    const changeUser = useCallback(next => {
+        latest.current++;
+        setUser(next);
+        setLoading(false);
+        try { localStorage.setItem(CHANGED, String(Date.now())); } catch { /* Storage can be blocked. */ }
+    }, []);
 
-    const register = async (username, email, password, esoHandle) => {
-        const res = await registerUser(username, email, password, esoHandle);
-        if (res && res.success && res.user) {
-            setUser(res.user);
-            return { success: true };
-        }
-        return { success: false, error: res?.error || 'Registration failed' };
-    };
+    useEffect(() => {
+        // Older versions kept the session here, where any script on the page could read it.
+        try { localStorage.removeItem('eso_trade_token'); } catch { /* Storage can be blocked. */ }
+        refreshUser();
+        const onStorage = event => { if (event.key === CHANGED) refreshUser(); };
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('auth:unauthorized', refreshUser);
+        return () => {
+            window.removeEventListener('storage', onStorage);
+            window.removeEventListener('auth:unauthorized', refreshUser);
+        };
+    }, [refreshUser]);
 
-    const devBypass = async (userId) => {
-        const res = await devBypassLogin(userId);
-        if (res && res.success && res.user) {
-            setUser(res.user);
-            return { success: true, message: res.message };
-        }
-        return { success: false, error: res?.error || 'Bypass failed' };
+    const signIn = async (result, failure) => {
+        if (!result?.success || !result.user) return { success: false, error: result?.error || failure };
+        changeUser(result.user);
+        return { success: true, message: result.message };
     };
-
     const logout = async () => {
-        await logoutUser();
-        setUser(null);
+        const result = await logoutUser();
+        if (result?.success) changeUser(null);
+        return { success: Boolean(result?.success) };
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, devBypass, logout, refreshUser: loadUser }}>
+        <AuthContext.Provider value={{
+            user, loading, refreshUser, logout,
+            login: async (...args) => signIn(await loginUser(...args), 'Couldn’t sign in.'),
+            register: async (...args) => signIn(await registerUser(...args), 'Couldn’t create the account.'),
+            devBypass: async userId => signIn(await devBypassLogin(userId), 'Couldn’t sign in.'),
+        }}>
             {children}
         </AuthContext.Provider>
     );

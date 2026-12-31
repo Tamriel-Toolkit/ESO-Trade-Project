@@ -1,13 +1,14 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 
 test('exact equipment filters, pagination counts, and saved filters use one API contract', async t => {
     // Synthetic counterexamples exist only in the disposable test database.
     const sandbox = createSandbox();
     t.after(() => sandbox.dispose());
     const base = `http://127.0.0.1:${await sandbox.start()}`;
-    const login = await fetch(base + '/api/dev/bypass-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 1 }) }).then(r => r.json());
+    const { upload: uploadHeaders, session: headers } = await signIn(base, { user_id: 1 });
     const fixtures = [
         ['Deadly Ring', 'Deadly Strike', 12, 0, 0, 'Jewelry', 'Ring'],
         ['Deadly Necklace', 'Deadly Strike', 2, 0, 0, 'Jewelry', 'Necklace'],
@@ -26,8 +27,7 @@ test('exact equipment filters, pagination counts, and saved filters use one API 
         await query(sandbox.dbPath, 'INSERT INTO items (game_item_id, name, category, subcategory, set_name, rarity, metadata) VALUES (?, ?, ?, ?, ?, 4, ?)', [id, name, category, subcategory, index % 2 ? set : null, JSON.stringify(metadata)]);
         observations.push({ uid: String(id), guild_id: '88', game_item_id: id, item_name: name, seller_name: '@Test', total_price: 100, quantity: 1, guild_name: 'Test', location: 'Summerset', level: 50, quality: 4, trait_id: 4, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400 });
     }
-    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + login.token };
-    const upload = await fetch(base + '/api/market/upload-scans', { method: 'POST', headers, body: JSON.stringify({ lifecycle_version: 1, server: 'NA', observations, purchases: [] }) });
+    const upload = await fetch(base + '/api/market/upload-scans', { method: 'POST', headers: uploadHeaders, body: JSON.stringify({ lifecycle_version: 1, server: 'NA', observations, purchases: [] }) });
     assert.equal(upload.status, 200, await upload.text());
     const listings = async filters => {
         const response = await fetch(base + '/api/market/listings?' + new URLSearchParams({ server: 'NA', ...filters }));

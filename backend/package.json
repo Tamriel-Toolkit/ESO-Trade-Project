@@ -11,7 +11,7 @@
     "test:api": "node data-pipeline/test_api_endpoints.js && node --test data-pipeline/test_rate_limits.js data-pipeline/test_character_privacy.js data-pipeline/test_character_sync.js",
     "test:failures": "node --test data-pipeline/test_backend_failures.js data-pipeline/test_sqlite_writer.js",
     "start": "node server.js",
-    "test:auth": "node --test data-pipeline/test_password_verification.js"
+    "test:auth": "node --test data-pipeline/test_password_verification.js data-pipeline/test_sessions.js"
   },
   "keywords": [],
   "author": "",

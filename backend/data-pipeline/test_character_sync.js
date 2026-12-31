@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 const { DEFAULT_ROWS } = require('../trait_research');
 
 async function fixture(t) {
@@ -9,15 +9,10 @@ async function fixture(t) {
     t.after(() => sandbox.dispose());
     const base = `http://127.0.0.1:${await sandbox.start()}`;
     const account = async name => {
-        const response = await fetch(`${base}/api/auth/register`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: name, email: `${name}@example.test`, password: randomBytes(24).toString('hex') }),
-        });
-        assert.equal(response.status, 200);
-        const { user, token } = await response.json();
+        const { user, headers } = await signIn(base, { username: name });
         const call = async (method, path, body) => {
             const result = await fetch(base + path, {
-                method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body),
+                method, headers: headers(path), body: body && JSON.stringify(body),
             });
             return { status: result.status, body: await result.json() };
         };

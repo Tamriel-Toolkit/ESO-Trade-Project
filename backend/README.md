@@ -34,14 +34,20 @@ cp backend/.env.example backend/.env
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `5001` | Express HTTP server port. |
-| `NODE_ENV` | `development` | Runtime mode (`development`, `production`, `test`). In production, enforces secure cookies (`SameSite=None; Secure`), disables dev bypass routes, and bounds CORS. |
-| `FRONTEND_URL` | *(empty)* | Public origin of the web client allowed by CORS in production (e.g. `https://esomarketplace.example.com`). |
+| `NODE_ENV` | `development` | Runtime mode (`development`, `production`, `test`). In production, uses secure session cookies, turns off the developer routes and requires `FRONTEND_URL`. |
+| `FRONTEND_URL` | *(empty)* | The website's address, e.g. `https://esomarketplace.example.com`. Required in production. Requests from any other website are refused. |
 | `TRUST_PROXY` | `false` | Express `trust proxy` configuration for reverse-proxy rate limiting (`false`, `1`, `2`, `loopback`, or CIDR subnets). |
 | `DB_PATH` | `./exports/eso_catalog.db` | Path to the SQLite database. For production containers, mount a persistent volume. |
 | `SESSION_TTL_HOURS` | `168` | Lifetime in hours for SQLite sessions (7 days). |
 | `ENABLE_DEV_ENDPOINTS` | `false` | Enables `/api/dev/*` administrative endpoints in development. Strictly blocked in production. |
-| `BLAKE_API_TOKEN` / `DEMO_API_TOKEN` | *(auto-generated)* | Optional static token override for development test accounts. |
-| `ESOTRADE_AUTH_TOKEN` | *(empty)* | Bearer token used by `parse_esotrade_addon.py` when syncing scans over HTTP to a remote API. |
+| `ESOTRADE_AUTH_TOKEN` | *(empty)* | Upload key the watcher sends scans with. Make one in Settings on the website. |
+
+### Sign-in and upload keys
+
+- **Website:** signing in sets an `HttpOnly`, `SameSite=Lax` cookie. The session is never in a response body or in browser storage, and the database holds only its hash. Any change needs the `X-ESO-CSRF: 1` header, which another website can't add.
+- **Watcher:** an upload key goes in `Authorization: Bearer upload_…`. It works on `POST /api/market/upload-scans`, `/api/characters/upload-gear` and `/api/characters/upload-traits`, and nowhere else. A website session doesn't work on those routes.
+- **Keys** are made, replaced and removed in Settings (`/api/upload-keys`). They last 90 days, an account can have five, and only the hash is stored.
+- **Upgrading:** sessions and `api_key_…` tokens from before this change stop working when the server starts. Sign in again, make an upload key, set it as `ESOTRADE_AUTH_TOKEN` and restart the watcher. It keeps undelivered scans until then.
 
 ### Reverse Proxy & Rate Limiting
 

@@ -20,6 +20,7 @@ const SANDBOX_FILES = [
     'price_refresh.sql',
     'proxy_config.js',
     'rate_limits.js',
+    'sessions.js',
     'curated_builds.js',
     'build_gear.js',
     'trait_research.js',
@@ -136,6 +137,7 @@ function createSandbox() {
 
         const env = createSanitizedEnv({
             NODE_ENV: mode,
+            FRONTEND_URL: mode === 'production' ? 'https://market.test' : '',
             PORT: '0',
             DB_PATH: targetDbPath,
             TRUST_PROXY: trustProxy,

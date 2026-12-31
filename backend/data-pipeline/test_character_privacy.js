@@ -1,9 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 
 // Every route that takes a character ID.
 const ROUTES = [
@@ -34,13 +34,8 @@ test('character routes answer only the owner and never reveal which IDs exist', 
 
     const accounts = [];
     for (const name of ['PrivacyOwner', 'PrivacyOther']) {
-        const response = await fetch(`${base}/api/auth/register`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: name, email: `${name}@example.test`, password: randomBytes(24).toString('hex') }),
-        });
-        assert.equal(response.status, 200);
-        const { user, token } = await response.json();
-        accounts.push({ id: user.id, token });
+        const { user, session } = await signIn(base, { username: name });
+        accounts.push({ id: user.id, session });
     }
     const [owner, other] = accounts;
     const addCharacter = async (userId, name) => (await query(sandbox.dbPath,
@@ -49,10 +44,9 @@ test('character routes answer only the owner and never reveal which IDs exist', 
     const unowned = await addCharacter(null, 'Ownerless Hero');
     const missing = unowned + 1000;
 
-    const call = async ([method, route, body], id, token) => {
+    const call = async ([method, route, body], id, session) => {
         const url = base + route.replace('BUILD', build.id).replace(':id', id);
-        const headers = { 'Content-Type': 'application/json' };
-        if (token) headers.Authorization = `Bearer ${token}`;
+        const headers = session || { 'Content-Type': 'application/json', 'X-ESO-CSRF': '1' };
         const response = await fetch(url, {
             method, headers,
             body: body && JSON.stringify(body.character_id ? { ...body, character_id: id } : body),
@@ -65,12 +59,12 @@ test('character routes answer only the owner and never reveal which IDs exist', 
         for (const id of [owned, unowned, missing]) {
             assert.equal((await call(route, id)).status, 401, `signed out: ${label}`);
         }
-        const denied = await call(route, missing, other.token);
+        const denied = await call(route, missing, other.session);
         assert.equal(denied.status, 404, `missing: ${label}`);
         for (const id of [owned, unowned]) {
-            assert.deepEqual(await call(route, id, other.token), denied, `not the owner: ${label}`);
+            assert.deepEqual(await call(route, id, other.session), denied, `not the owner: ${label}`);
         }
-        const allowed = await call(route, owned, owner.token);
+        const allowed = await call(route, owned, owner.session);
         assert.equal(allowed.status, 200, `owner: ${label}: ${JSON.stringify(allowed.body)}`);
         assert.match(allowed.cache, /no-store/, `not cached: ${label}`);
     }
@@ -81,9 +75,7 @@ test('trade matches only name your own characters', async t => {
     const sandbox = createSandbox();
     t.after(() => sandbox.dispose());
     const base = `http://127.0.0.1:${await sandbox.start()}`;
-    const login = await fetch(`${base}/api/dev/bypass-login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 1 }),
-    }).then(r => r.json());
+    const { session } = await signIn(base, { user_id: 1 });
     await query(sandbox.dbPath, "INSERT OR IGNORE INTO items (game_item_id, name) VALUES (1129, 'Privacy test item')");
     const ids = [];
     for (const [userId, name] of [[1, 'Seeker'], [1, 'My Mule'], [2, 'Stranger']]) {
@@ -95,7 +87,7 @@ test('trade matches only name your own characters', async t => {
         await query(sandbox.dbPath, 'INSERT INTO user_inventory (character_id, game_item_id, quantity) VALUES (?, 1129, 2)', [id]);
     }
     const matches = await fetch(`${base}/api/trades/matches/${ids[0]}`, {
-        headers: { Authorization: `Bearer ${login.token}` },
+        headers: session,
     }).then(r => r.json());
     assert.deepEqual(matches.map(match => match.matching_character_name), ['My Mule']);
 });

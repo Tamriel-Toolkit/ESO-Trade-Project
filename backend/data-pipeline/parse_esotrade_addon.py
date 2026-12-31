@@ -246,8 +246,8 @@ def reset_esotrade_scans_on_disk(file_path, expected_content=None):
 def report_api_error(operation, error):
     """Report actionable API failures without exposing authentication tokens."""
     if isinstance(error, urllib.error.HTTPError) and error.code == 401:
-        print(f"  [Notice] {operation} skipped: API token is missing or unauthorized. "
-              "Set a current ESOTRADE_AUTH_TOKEN before restarting the watcher.")
+        print(f"  [Notice] {operation} skipped: the upload key is missing, expired or removed. "
+              "Make a new one in Settings on the website, set it as ESOTRADE_AUTH_TOKEN and restart the watcher.")
     elif isinstance(error, urllib.error.HTTPError) and error.code == 429:
         print(f"  [Notice] {operation} skipped: API rate limit reached. "
               "Wait for the limit to reset before restarting the watcher.")

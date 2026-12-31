@@ -35,6 +35,7 @@ const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const { UPLOAD_KEYS_SQL, allowedOrigins, createUploadKeys, guardWrites, hashSecret, newSecret } = require("./sessions");
 const crypto = require("crypto");
 const { createRateLimits } = require("./rate_limits");
 const sqlite3 = require("sqlite3").verbose();
@@ -65,14 +66,13 @@ const catalogSource = nodeEnv === "production" ? "items JOIN catalog_members USI
 const catalogIdentityTable = nodeEnv === "production" ? "catalog_members" : "items";
 const isDevMode = (nodeEnv === "development" || nodeEnv === "test" || process.env.ENABLE_DEV_ENDPOINTS === "true") && process.env.NODE_ENV !== "production";
 
-// Auth Cookie Settings
-const AUTH_COOKIE_NAME = "eso_trade_token";
-const getAuthCookieOptions = () => ({
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-});
+const production = nodeEnv === "production";
+const SESSION_TTL_HOURS = Number(process.env.SESSION_TTL_HOURS || 168);
+if (!(SESSION_TTL_HOURS >= 1 && SESSION_TTL_HOURS <= 720)) throw new Error("SESSION_TTL_HOURS must be between 1 and 720.");
+// Browsers only accept a __Host- cookie over https, from this exact host.
+const AUTH_COOKIE_NAME = production ? "__Host-eso_session" : "eso_session";
+const authCookie = { path: "/", httpOnly: true, secure: production, sameSite: "lax" };
+const getAuthCookieOptions = () => ({ ...authCookie, maxAge: SESSION_TTL_HOURS * 3600 * 1000 });
 
 // Security Headers Middleware
 app.use(helmet({
@@ -81,31 +81,14 @@ app.use(helmet({
 }));
 
 // Middleware
-const allowedOrigins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000"
-];
-if (process.env.FRONTEND_URL) {
-    allowedOrigins.push(process.env.FRONTEND_URL);
-}
-
-const corsOptions = {
-    origin: (origin, callback) => {
-        // Allow requests with no origin (e.g. mobile apps, curl, server-to-server daemon)
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin) || (isDevMode && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
-            return callback(null, true);
-        }
-        return callback(new Error("Not allowed by CORS"));
-    },
+const originAllowed = allowedOrigins(process.env.FRONTEND_URL, production);
+app.use(cors({
+    origin: (origin, callback) => callback(null, Boolean(origin) && originAllowed(origin)),
     credentials: true,
+    allowedHeaders: ["Content-Type", "X-ESO-CSRF"],
     optionsSuccessStatus: 200
-};
-app.use(cors(corsOptions));
+}));
+app.use("/api", guardWrites(originAllowed));
 app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
 
@@ -292,7 +275,7 @@ async function remediateLegacyPasswords(run, all) {
     const disabledPasswordHash = hashPassword(crypto.randomBytes(32).toString("hex"));
 
     await run(`DELETE FROM sessions WHERE user_id IN (${placeholders});`, accountIds);
-    const result = await run(`UPDATE users SET password_hash = ?, api_token = NULL WHERE id IN (${placeholders});`,
+    const result = await run(`UPDATE users SET password_hash = ?, api_token = 'unused-' || id WHERE id IN (${placeholders});`,
         [disabledPasswordHash, ...accountIds]);
     console.warn(`[AUTH MIGRATION] Disabled ${result.changes} non-bcrypt account(s), revoked their sessions and API tokens.`);
 }
@@ -354,6 +337,11 @@ function initializeDatabaseSchema() {
 
         db.run("CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);");
         db.run("CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);");
+        runSchemaMigration("upload-keys.create", UPLOAD_KEYS_SQL);
+        // Sessions and account keys from before hashing were readable by the page, so they stop working.
+        // Nothing reads api_token any more, but older databases require a value in it.
+        runSchemaMigration("sessions.drop-unhashed", "DELETE FROM sessions WHERE length(token) != 64 OR token GLOB '*[^0-9a-f]*';");
+        runSchemaMigration("users.retire-api-tokens", "UPDATE users SET api_token = 'unused-' || id WHERE api_token NOT LIKE 'unused-%';");
 
         db.run(`
             CREATE TABLE IF NOT EXISTS saved_searches (
@@ -373,19 +361,17 @@ function initializeDatabaseSchema() {
 
 
         if (isDevMode) {
-            const seedBlakeToken = process.env.BLAKE_API_TOKEN || crypto.randomBytes(16).toString("hex");
-            const seedDemoToken = process.env.DEMO_API_TOKEN || crypto.randomBytes(16).toString("hex");
             const seedBlakePasswordHash = hashPassword(crypto.randomBytes(32).toString("hex"));
             const seedDemoPasswordHash = hashPassword(crypto.randomBytes(32).toString("hex"));
             db.run(`
                 INSERT INTO users (id, username, email, password_hash, eso_handle, api_token, role)
                 VALUES 
-                    (1, 'Blake', 'blake@esotrade.local', ?, '@Blake', ?, 'admin'),
-                    (2, 'Demo', 'demo@esotrade.local', ?, '@Demo', ?, 'user')
+                    (1, 'Blake', 'blake@esotrade.local', ?, '@Blake', 'unused-1', 'admin'),
+                    (2, 'Demo', 'demo@esotrade.local', ?, '@Demo', 'unused-2', 'user')
                 ON CONFLICT(id) DO UPDATE SET
                     username = excluded.username,
                     password_hash = excluded.password_hash;
-            `, [seedBlakePasswordHash, seedBlakeToken, seedDemoPasswordHash, seedDemoToken]);
+            `, [seedBlakePasswordHash, seedDemoPasswordHash]);
         }
 
 
@@ -983,6 +969,11 @@ app.get("/api/characters", async (req, res) => {
     }
 });
 
+const uploadKeys = createUploadKeys({
+    dbGet, dbAll, dbRun, browserUserId, isBcryptHash,
+    dbWrite: (sql, params) => withTransaction(dbPath, (run, get) => get(sql, params)),
+});
+
 /**
  * POST /api/characters/sync
  * Syncs a character's details and their known items.
@@ -1121,7 +1112,7 @@ app.get("/api/characters/:id/profile", ownCharacterFromPath, async (req, res) =>
  * POST /api/characters/upload-gear
  * Receives JSON loadout payload containing BAG_WORN slots [0-13] and updates character_gear table.
  */
-app.post("/api/characters/upload-gear", rateLimits.batchUpload, async (req, res) => {
+app.post("/api/characters/upload-gear", rateLimits.batchUpload, uploadKeys.requireUploadKey, async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
         return res.status(401).json({ error: "Authentication required to upload character gear." });
@@ -1212,7 +1203,7 @@ app.post("/api/characters/upload-gear", rateLimits.batchUpload, async (req, res)
  * POST /api/characters/upload-traits
  * Receives JSON trait research payload from watcher/addon and updates character_trait_research table.
  */
-app.post("/api/characters/upload-traits", rateLimits.batchUpload, async (req, res) => {
+app.post("/api/characters/upload-traits", rateLimits.batchUpload, uploadKeys.requireUploadKey, async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
         return res.status(401).json({ error: "Authentication required to upload character traits." });
@@ -1973,7 +1964,7 @@ app.get("/api/market/listings", async (req, res) => {
  * Accepts lifecycle-version-1 observations and purchases from authenticated native clients.
  * Commits them atomically so they are immediately visible to other web app users.
  */
-app.post("/api/market/upload-scans", rateLimits.batchUpload, async (req, res) => {
+app.post("/api/market/upload-scans", rateLimits.batchUpload, uploadKeys.requireUploadKey, async (req, res) => {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
         return res.status(400).json({error: 'Expected an upload object.', code: 'INVALID_SOURCE_RECORD'});
     }
@@ -2106,22 +2097,19 @@ if (isDevMode) {
 // ============================================================================
 // AUTHENTICATION & DEVELOPER BYPASS ENDPOINTS
 // ============================================================================
-const SESSION_TTL_HOURS = parseInt(process.env.SESSION_TTL_HOURS, 10) || (24 * 7); // Default: 7 days
-
-async function createSession(userId, ttlHours = SESSION_TTL_HOURS, run = dbRun) {
-    const token = `session_${userId}_${crypto.randomBytes(24).toString("hex")}`;
-    const expiresAt = new Date(Date.now() + ttlHours * 3600 * 1000).toISOString();
+async function createSession(userId, run = dbRun) {
+    const token = newSecret("web_");
+    const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000).toISOString();
     await run(
         `INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?);`,
-        [token, userId, expiresAt]
+        [hashSecret(token), userId, expiresAt]
     );
     return { token, expires_at: expiresAt };
 }
 
-async function deleteSession(token) {
-    if (!token) return 0;
-    const result = await dbRun(`DELETE FROM sessions WHERE token = ?;`, [token]);
-    return result ? result.changes : 0;
+async function deleteSession(req) {
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    if (typeof token === "string") await dbRun("DELETE FROM sessions WHERE token = ?;", [hashSecret(token)]);
 }
 
 async function purgeExpiredSessions() {
@@ -2137,48 +2125,20 @@ async function purgeExpiredSessions() {
     }
 }
 
-async function getAuthUserId(req) {
-    let token = null;
-
-    // 1. Check HttpOnly cookie first
-    if (req.cookies && req.cookies[AUTH_COOKIE_NAME]) {
-        token = req.cookies[AUTH_COOKIE_NAME];
-    }
-
-    // 2. Check Authorization / x-auth-token header fallback
-    if (!token) {
-        const authHeader = req.headers["authorization"] || req.headers["x-auth-token"];
-        if (authHeader) {
-            token = authHeader.replace("Bearer ", "").trim();
-        }
-    }
-
-    if (!token) return null;
-
-    try {
-        const session = await dbGet(
-            `SELECT s.user_id, s.expires_at, u.password_hash
-             FROM sessions s
-             JOIN users u ON u.id = s.user_id
-             WHERE s.token = ? AND datetime(s.expires_at) > datetime('now');`,
-            [token]
-        );
-        if (session && isBcryptHash(session.password_hash)) {
-            return session.user_id;
-        }
-
-        // Support direct api_token lookup (for background sync / addon / scripts)
-        const apiKeyUser = await dbGet(`SELECT id, password_hash FROM users WHERE api_token = ?;`, [token]);
-        if (apiKeyUser && isBcryptHash(apiKeyUser.password_hash)) {
-            return apiKeyUser.id;
-        }
-
-        return null;
-    } catch (err) {
-        console.error("[AUTH Error] Error verifying session token:", err.message);
-        return null;
-    }
+async function browserUserId(req) {
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    if (typeof token !== "string") return null;
+    const session = await dbGet(`SELECT s.user_id, u.password_hash FROM sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now');`, [hashSecret(token)]);
+    return session && isBcryptHash(session.password_hash) ? session.user_id : null;
 }
+
+/** The signed-in visitor or, on the upload routes only, the owner of the upload key. */
+async function getAuthUserId(req) {
+    return req.uploadUserId ?? browserUserId(req);
+}
+
+uploadKeys.addRoutes(app);
 
 /**
  * Every route that takes a character ID goes through this check. A character
@@ -2241,7 +2201,6 @@ app.post("/api/auth/register", async (req, res) => {
 
     try {
         const pwHash = hashPassword(password);
-        const apiToken = `api_key_${crypto.randomBytes(16).toString("hex")}`;
         let handle = `@${username}`;
         if (eso_handle && typeof eso_handle === "string") {
             const trimmedHandle = eso_handle.trim();
@@ -2254,16 +2213,16 @@ app.post("/api/auth/register", async (req, res) => {
         const { user, session } = await withTransaction(dbPath, async (run, get) => {
             const result = await run(`
                 INSERT INTO users (username, email, password_hash, eso_handle, api_token, role)
-                VALUES (?, ?, ?, ?, ?, 'user');
-            `, [username, email, pwHash, handle, apiToken]);
+                VALUES (?, ?, ?, ?, 'unused-' || lower(hex(randomblob(16))), 'user');
+            `, [username, email, pwHash, handle]);
 
             const user = await get(`SELECT id, username, email, eso_handle, role, created_at FROM users WHERE id = ?;`, [result.lastID]);
-            const session = await createSession(user.id, SESSION_TTL_HOURS, run);
+            const session = await createSession(user.id, run);
             return { user, session };
         });
 
         res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions());
-        res.json({ success: true, token: session.token, expires_at: session.expires_at, user });
+        res.json({ success: true, expires_at: session.expires_at, user });
     } catch (err) {
         res.status(err.status || (err.code === "SQLITE_CONSTRAINT" ? 400 : 500)).json({ error: err.message.includes("UNIQUE") ? "Username or email already taken." : err.message });
     }
@@ -2288,7 +2247,7 @@ app.post("/api/auth/login", async (req, res) => {
 
     try {
         const user = await dbGet(`
-            SELECT id, username, email, password_hash, eso_handle, role, api_token, created_at 
+            SELECT id, username, email, password_hash, eso_handle, role, created_at 
             FROM users 
             WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?);
         `, [usernameOrEmail, usernameOrEmail]);
@@ -2308,14 +2267,14 @@ app.post("/api/auth/login", async (req, res) => {
             email: user.email,
             eso_handle: user.eso_handle,
             role: user.role,
-            api_token: user.api_token,
             created_at: user.created_at
         };
 
+        await deleteSession(req);
         const session = await createSession(userPayload.id);
 
         res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions());
-        res.json({ success: true, token: session.token, expires_at: session.expires_at, user: userPayload });
+        res.json({ success: true, expires_at: session.expires_at, user: userPayload });
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
     }
@@ -2327,17 +2286,8 @@ app.post("/api/auth/login", async (req, res) => {
  */
 app.post("/api/auth/logout", async (req, res) => {
     try {
-        let token = req.cookies ? req.cookies[AUTH_COOKIE_NAME] : null;
-        if (!token) {
-            const authHeader = req.headers["authorization"] || req.headers["x-auth-token"];
-            if (authHeader) {
-                token = authHeader.replace("Bearer ", "").trim();
-            }
-        }
-        if (token) {
-            await deleteSession(token);
-        }
-        res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
+        await deleteSession(req);
+        res.clearCookie(AUTH_COOKIE_NAME, authCookie);
         res.json({ success: true, message: "Logged out successfully." });
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
@@ -2600,13 +2550,13 @@ if (isDevMode) {
             const user = await dbGet(`SELECT id, username, email, eso_handle, role, created_at FROM users WHERE id = ?;`, [user_id]);
             if (!user) return res.status(404).json({ error: "Account not found." });
 
+            await deleteSession(req);
             const session = await createSession(user.id);
 
             res.cookie(AUTH_COOKIE_NAME, session.token, getAuthCookieOptions());
             res.json({
                 success: true,
                 message: `[DEV BYPASS] Successfully logged into account: @${user.username}`,
-                token: session.token,
                 expires_at: session.expires_at,
                 user
             });

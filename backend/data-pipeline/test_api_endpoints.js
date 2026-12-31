@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const path = require('path');
 const assert = require('node:assert/strict');
 const { createSandbox, assertIsolatedDatabasePath } = require('../test-support/sandbox');
+const { sessionCookie } = require('../test-support/session');
 const sqlite3 = require('sqlite3').verbose();
 const {
     createSchemaMigrationRunner,
@@ -96,6 +97,7 @@ function httpPost(path, body = {}, headers = {}) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'X-ESO-CSRF': '1',
                 'Content-Length': Buffer.byteLength(payload),
                 ...headers
             }
@@ -117,11 +119,19 @@ function httpPost(path, body = {}, headers = {}) {
     });
 }
 
+const session = login => ({ Cookie: sessionCookie(login.headers['set-cookie']) });
+const uploadKeys = new Map();
+/** Upload routes take a key made by the signed-in account, never its session. */
+async function uploader(login) {
+    if (!uploadKeys.has(login)) uploadKeys.set(login, (await httpPost('/api/upload-keys', {}, session(login))).data.secret);
+    return { Authorization: `Bearer ${uploadKeys.get(login)}` };
+}
+
 function httpDelete(path, headers = {}) {
     return new Promise((resolve, reject) => {
         const req = http.request(`http://localhost:${PORT}${path}`, {
             method: 'DELETE',
-            headers
+            headers: { 'X-ESO-CSRF': '1', ...headers }
         }, (res) => {
             let data = '';
             res.on('data', chunk => data += chunk);
@@ -146,6 +156,7 @@ function httpPatch(path, body = {}, headers = {}) {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json',
+                'X-ESO-CSRF': '1',
                 'Content-Length': Buffer.byteLength(payload),
                 ...headers
             }
@@ -345,7 +356,7 @@ async function runTests() {
             if (!migratedLegacy || !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(migratedLegacy.password_hash)) {
                 throw new Error("Pre-existing legacy account was not replaced with a disabled bcrypt credential.");
             }
-            if (migratedLegacy.api_token !== null) {
+            if (migratedLegacy.api_token !== `unused-${PREMIGRATION_LEGACY_USER_ID}`) {
                 throw new Error("Pre-existing legacy account API token was not revoked.");
             }
             const migratedSessions = await testDbAll("SELECT token FROM sessions WHERE user_id = ?;", [PREMIGRATION_LEGACY_USER_ID]);
@@ -413,8 +424,8 @@ async function runTests() {
             eso_handle: `@BcryptTester`
         };
         const regRes = await httpPost('/api/auth/register', testUser);
-        console.log(`   Status: ${regRes.status}, Success: ${regRes.data.success}, Token: ${regRes.data.token?.substring(0, 20)}...`);
-        if (regRes.status !== 200 || !regRes.data.token) {
+        console.log(`   Status: ${regRes.status}, Success: ${regRes.data.success}`);
+        if (regRes.status !== 200 || regRes.data.token || regRes.data.user?.api_token || !session(regRes)) {
             throw new Error(`Auth register failed with status ${regRes.status}`);
         }
         createdUserId = regRes.data.user?.id;
@@ -437,7 +448,7 @@ async function runTests() {
             password: testUser.password
         });
         console.log(`   Status: ${loginRes.status}, User: @${loginRes.data.user?.username}`);
-        if (loginRes.status !== 200 || !loginRes.data.token) {
+        if (loginRes.status !== 200 || loginRes.data.token || loginRes.data.user?.api_token || !session(loginRes)) {
             throw new Error(`Auth login failed with status ${loginRes.status}`);
         }
 
@@ -452,7 +463,7 @@ async function runTests() {
         }
 
         console.log("\n9. Testing GET /api/auth/me with session token...");
-        const meRes = await httpGet('/api/auth/me', { 'Authorization': `Bearer ${loginRes.data.token}` });
+        const meRes = await httpGet('/api/auth/me', session(loginRes));
         console.log(`   Status: ${meRes.status}, Authenticated user: @${meRes.data.user?.username}`);
         if (meRes.status !== 200 || meRes.data.user?.username !== testUser.username) {
             throw new Error(`Auth /me failed with status ${meRes.status}`);
@@ -492,7 +503,7 @@ async function runTests() {
             throw new Error(`Legacy SHA-256 credential returned status ${legacyLoginRes.status}, expected 401`);
         }
 
-        const legacySessionRes = await httpGet('/api/auth/me', { 'Authorization': `Bearer ${legacySessionToken}` });
+        const legacySessionRes = await httpGet('/api/auth/me', { Cookie: `eso_session=${legacySessionToken}` });
         if (legacySessionRes.status !== 401) {
             throw new Error(`Legacy account session returned status ${legacySessionRes.status}, expected 401`);
         }
@@ -513,7 +524,7 @@ async function runTests() {
         console.log("\n12. Testing POST /api/dev/bypass-login in non-production mode...");
         const bypassRes = await httpPost('/api/dev/bypass-login', { user_id: 1 });
         console.log(`   Status: ${bypassRes.status}, Bypassed user: @${bypassRes.data.user?.username}`);
-        if (bypassRes.status !== 200 || !bypassRes.data.token) {
+        if (bypassRes.status !== 200 || bypassRes.data.token || bypassRes.data.user?.api_token || !session(bypassRes)) {
             throw new Error(`Dev bypass login failed with status ${bypassRes.status}`);
         }
         if (bypassRes.data.user?.api_token || bypassRes.data.user?.password_hash) {
@@ -532,21 +543,21 @@ async function runTests() {
         console.log(`   Verified: ${devUsersRes.data.users.length} accounts returned without exposing api_tokens or hashes.`);
 
         console.log("\n13. Testing SQLite persistent session with dynamic bypass token...");
-        const devTokenRes = await httpGet('/api/auth/me', { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        const devTokenRes = await httpGet('/api/auth/me', session(bypassRes));
         console.log(`   Status: ${devTokenRes.status}, Dev User: @${devTokenRes.data.user?.username}`);
         if (devTokenRes.status !== 200 || devTokenRes.data.user?.id !== 1) {
             throw new Error(`Dev token authentication failed with status ${devTokenRes.status}`);
         }
 
         console.log("\n14. Testing POST /api/auth/logout (session revocation)...");
-        const logoutRes = await httpPost('/api/auth/logout', {}, { 'Authorization': `Bearer ${loginRes.data.token}` });
+        const logoutRes = await httpPost('/api/auth/logout', {}, session(loginRes));
         console.log(`   Status: ${logoutRes.status}, Success: ${logoutRes.data.success}`);
         if (logoutRes.status !== 200 || !logoutRes.data.success) {
             throw new Error(`Auth logout failed with status ${logoutRes.status}`);
         }
 
         console.log("\n15. Testing GET /api/auth/me with revoked session token (expect 401)...");
-        const revokedRes = await httpGet('/api/auth/me', { 'Authorization': `Bearer ${loginRes.data.token}` });
+        const revokedRes = await httpGet('/api/auth/me', session(loginRes));
         console.log(`   Status: ${revokedRes.status}, Error: ${revokedRes.data.error}`);
         if (revokedRes.status !== 401) {
             throw new Error(`Auth /me with revoked token returned status ${revokedRes.status}, expected 401`);
@@ -561,21 +572,15 @@ async function runTests() {
 
             // Attempt 2: non-admin (expect 403)
             const user2BypassResEarly = await httpPost('/api/dev/bypass-login', { user_id: 2 });
-            const nonAdminDel = await httpDelete(`/api/dev/users/${createdUserId}`, {
-                'Authorization': `Bearer ${user2BypassResEarly.data.token}`
-            });
+            const nonAdminDel = await httpDelete(`/api/dev/users/${createdUserId}`, session(user2BypassResEarly));
             if (nonAdminDel.status !== 403) throw new Error(`Expected 403 for non-admin dev delete, got ${nonAdminDel.status}`);
 
             // Attempt 3: prevent deleting root admin (user 1)
-            const rootAdminDel = await httpDelete('/api/dev/users/1', {
-                'Authorization': `Bearer ${bypassRes.data.token}`
-            });
+            const rootAdminDel = await httpDelete('/api/dev/users/1', session(bypassRes));
             if (rootAdminDel.status !== 400) throw new Error(`Expected 400 when attempting to delete root admin, got ${rootAdminDel.status}`);
 
             // Attempt 4: authorized admin delete (expect 200)
-            const authAdminDel = await httpDelete(`/api/dev/users/${createdUserId}`, {
-                'Authorization': `Bearer ${bypassRes.data.token}`
-            });
+            const authAdminDel = await httpDelete(`/api/dev/users/${createdUserId}`, session(bypassRes));
             if (authAdminDel.status !== 200) throw new Error(`Expected 200 for admin dev delete, got ${authAdminDel.status}`);
             console.log(`   Cleaned up test user (ID: ${createdUserId}) with admin authorization: OK`);
         }
@@ -583,9 +588,7 @@ async function runTests() {
         console.log("\n16b. Testing admin authorization on PUT /api/dev/users/:id and POST /api/market/dev/clear-listings...");
         const unauthClear = await httpPost('/api/market/dev/clear-listings');
         if (unauthClear.status !== 403) throw new Error(`Expected 403 for unauthenticated clear-listings, got ${unauthClear.status}`);
-        const authClear = await httpPost('/api/market/dev/clear-listings', {}, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authClear = await httpPost('/api/market/dev/clear-listings', {}, session(bypassRes));
         if (authClear.status !== 200) throw new Error(`Expected 200 for admin clear-listings, got ${authClear.status}`);
         console.log("   Admin authorization guards verified on market dev clear endpoints!");
 
@@ -647,13 +650,13 @@ async function runTests() {
                     armor_rating: 1200
                 }
             ]
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, await uploader(bypassRes));
         console.log(`   Upload Status: ${gearUploadRes.status}, Success: ${gearUploadRes.data.success}`);
         if (gearUploadRes.status !== 200 || !gearUploadRes.data.success) {
             throw new Error(`Upload gear failed with status ${gearUploadRes.status}`);
         }
 
-        const charProfileRes = await httpGet(`/api/characters/${gearUploadRes.data.character_id}/profile`, { Authorization: `Bearer ${bypassRes.data.token}` });
+        const charProfileRes = await httpGet(`/api/characters/${gearUploadRes.data.character_id}/profile`, session(bypassRes));
         console.log(`   Profile Status: ${charProfileRes.status}, Character: ${charProfileRes.data.character?.name}`);
         const ring1 = charProfileRes.data.gear?.['11'];
         const ring2 = charProfileRes.data.gear?.['12'];
@@ -698,7 +701,7 @@ async function runTests() {
             level: 50,
             alliance: 2,
             master_crafter_unlocked: 1
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         console.log(`   Status: ${authCharRes.status}, Char ID: ${authCharRes.data.character?.id}`);
         if (authCharRes.status !== 200 || !authCharRes.data.character?.id) {
             throw new Error(`Failed to create character for User 1: ${JSON.stringify(authCharRes.data)}`);
@@ -707,9 +710,7 @@ async function runTests() {
 
         console.log("\n22. Testing IDOR protection: User 2 attempting to DELETE User 1's character (expect 404)...");
         const user2BypassRes = await httpPost('/api/dev/bypass-login', { user_id: 2 });
-        const idorDeleteRes = await httpDelete(`/api/characters/${createdCharId}`, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorDeleteRes = await httpDelete(`/api/characters/${createdCharId}`, session(user2BypassRes));
         console.log(`   Status: ${idorDeleteRes.status}, Error: ${idorDeleteRes.data.error}`);
         if (idorDeleteRes.status !== 404) {
             throw new Error(`Expected 404 for IDOR delete attempt, got ${idorDeleteRes.status}`);
@@ -723,9 +724,7 @@ async function runTests() {
         }
 
         console.log("\n24. Testing authorized character deletion by owner (User 1)...");
-        const authDelRes = await httpDelete(`/api/characters/${createdCharId}`, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authDelRes = await httpDelete(`/api/characters/${createdCharId}`, session(bypassRes));
         console.log(`   Status: ${authDelRes.status}, Success: ${authDelRes.data.success}`);
         if (authDelRes.status !== 200 || !authDelRes.data.success) {
             throw new Error(`Failed to delete character by owner: ${JSON.stringify(authDelRes.data)}`);
@@ -737,7 +736,7 @@ async function runTests() {
             class: "Templar",
             level: 50,
             alliance: 1
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         const securedCharId = syncCharRes.data.character.id;
 
         console.log("\n25. Testing retired aggregate sync route is unavailable...");
@@ -747,39 +746,27 @@ async function runTests() {
         console.log("\n26. Testing retired aggregate listing uploads (401 unauthenticated, 410 authenticated)...");
         const unauthListings = await httpPost('/api/listings/sync', { server: "NA", listings: [] });
         if (unauthListings.status !== 401) throw new Error(`Expected 401 for unauth listings/sync, got ${unauthListings.status}`);
-        const authListings = await httpPost('/api/listings/sync', { server: "NA", listings: [] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authListings = await httpPost('/api/listings/sync', { server: "NA", listings: [] }, session(bypassRes));
         assert.equal(authListings.status, 410);
         assert.equal(authListings.data.code, 'UNSUPPORTED_SCAN_PROTOCOL');
 
         console.log("\n27. Testing POST /api/characters/sync auth & IDOR protection...");
         const unauthCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] });
         if (unauthCharSync.status !== 401) throw new Error(`Expected 401 for unauth characters/sync, got ${unauthCharSync.status}`);
-        const idorCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] }, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] }, session(user2BypassRes));
         if (idorCharSync.status !== 403) throw new Error(`Expected 403 for IDOR characters/sync, got ${idorCharSync.status}`);
-        const authCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] }, session(bypassRes));
         if (authCharSync.status !== 200) throw new Error(`Expected 200 for auth characters/sync, got ${authCharSync.status}`);
         console.log("   Character sync auth & IDOR protection verified!");
 
         console.log("\n27b. Testing POST /api/characters/sync character name validation & sanitization...");
-        const emptyNameSync = await httpPost('/api/characters/sync', { name: "   ", known_items: [1129] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const emptyNameSync = await httpPost('/api/characters/sync', { name: "   ", known_items: [1129] }, session(bypassRes));
         if (emptyNameSync.status !== 400) throw new Error(`Expected 400 for whitespace-only name in characters/sync, got ${emptyNameSync.status}`);
 
-        const invalidTypeSync = await httpPost('/api/characters/sync', { name: 12345, known_items: [1129] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const invalidTypeSync = await httpPost('/api/characters/sync', { name: 12345, known_items: [1129] }, session(bypassRes));
         if (invalidTypeSync.status !== 400) throw new Error(`Expected 400 for non-string name in characters/sync, got ${invalidTypeSync.status}`);
 
-        const trimmedNameSync = await httpPost('/api/characters/sync', { name: "  PaddedHeroTest  ", known_items: [1129, "invalid", 1321] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const trimmedNameSync = await httpPost('/api/characters/sync', { name: "  PaddedHeroTest  ", known_items: [1129, "invalid", 1321] }, session(bypassRes));
         if (trimmedNameSync.status !== 200 || !trimmedNameSync.data.character_id) {
             throw new Error(`Expected 200 for trimmed character sync, got status ${trimmedNameSync.status}`);
         }
@@ -792,52 +779,36 @@ async function runTests() {
         console.log("\n28. Testing POST /api/characters/upload-gear auth & IDOR protection...");
         const unauthGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] });
         if (unauthGear.status !== 401) throw new Error(`Expected 401 for unauth upload-gear, got ${unauthGear.status}`);
-        const idorGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] }, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] }, await uploader(user2BypassRes));
         if (idorGear.status !== 403) throw new Error(`Expected 403 for IDOR upload-gear, got ${idorGear.status}`);
-        const authGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] }, await uploader(bypassRes));
         if (authGear.status !== 200) throw new Error(`Expected 200 for auth upload-gear, got ${authGear.status}`);
         console.log("   Upload gear auth & IDOR protection verified!");
 
         console.log("\n29. Testing POST /api/inventory/sync auth & IDOR protection...");
         const unauthInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] });
         if (unauthInv.status !== 401) throw new Error(`Expected 401 for unauth inventory/sync, got ${unauthInv.status}`);
-        const idorInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] }, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] }, session(user2BypassRes));
         if (idorInv.status !== 404) throw new Error(`Expected 404 for IDOR inventory/sync, got ${idorInv.status}`);
-        const authInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authInv = await httpPost('/api/inventory/sync', { character_id: securedCharId, inventory: [] }, session(bypassRes));
         if (authInv.status !== 200) throw new Error(`Expected 200 for auth inventory/sync, got ${authInv.status}`);
         console.log("   Inventory sync auth & IDOR protection verified!");
 
         console.log("\n30. Testing POST /api/watchlist auth & IDOR protection...");
         const unauthWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 });
         if (unauthWatch.status !== 401) throw new Error(`Expected 401 for unauth watchlist post, got ${unauthWatch.status}`);
-        const idorWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 }, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 }, session(user2BypassRes));
         if (idorWatch.status !== 404) throw new Error(`Expected 404 for IDOR watchlist post, got ${idorWatch.status}`);
-        const authWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authWatch = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: 50 }, session(bypassRes));
         if (authWatch.status !== 200) throw new Error(`Expected 200 for auth watchlist post, got ${authWatch.status}`);
         console.log("   Watchlist add auth & IDOR protection verified!");
 
         console.log("\n31. Testing DELETE /api/watchlist/:character_id/:game_item_id auth & IDOR protection...");
         const unauthDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`);
         if (unauthDelWatch.status !== 401) throw new Error(`Expected 401 for unauth watchlist delete, got ${unauthDelWatch.status}`);
-        const idorDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`, session(user2BypassRes));
         if (idorDelWatch.status !== 404) throw new Error(`Expected 404 for IDOR watchlist delete, got ${idorDelWatch.status}`);
-        const authDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authDelWatch = await httpDelete(`/api/watchlist/${securedCharId}/1129`, session(bypassRes));
         if (authDelWatch.status !== 200) throw new Error(`Expected 200 for auth watchlist delete, got ${authDelWatch.status}`);
         console.log("   Watchlist delete auth & IDOR protection verified!");
 
@@ -859,29 +830,23 @@ async function runTests() {
         console.log("   Helmet security headers verified (nosniff, SAMEORIGIN)!");
 
         console.log("\n34. Testing POST /api/watchlist target_price numeric bounds validation...");
-        const invalidWatchPrice = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: -100 }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const invalidWatchPrice = await httpPost('/api/watchlist', { character_id: securedCharId, game_item_id: 1129, target_price: -100 }, session(bypassRes));
         if (invalidWatchPrice.status !== 400) throw new Error(`Expected 400 for negative target_price, got ${invalidWatchPrice.status}`);
         console.log("   Watchlist negative/zero price validation verified!");
 
         console.log("\n35. Testing POST /api/market/upload-scans batch size limit (>2000 items)...");
         const oversizedBatch = Array.from({ length: 2005 }, () => ({}));
-        const batchLimitRes = await httpPost('/api/market/upload-scans', { lifecycle_version: 1, server: "NA", observations: oversizedBatch }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const batchLimitRes = await httpPost('/api/market/upload-scans', { lifecycle_version: 1, server: "NA", observations: oversizedBatch }, await uploader(bypassRes));
         if (batchLimitRes.status !== 400) throw new Error(`Expected 400 for oversized batch, got ${batchLimitRes.status}`);
         assert.match(batchLimitRes.data.error, /1.+2,000 lifecycle records/);
         console.log("   Batch upload size limit enforcement verified!");
 
         console.log("\n36. Testing HttpOnly SameSite cookie authentication flow...");
         const cookieLogin = await httpPost('/api/dev/bypass-login', { user_id: 1 });
-        const setCookieHeader = cookieLogin.headers['set-cookie'];
-        if (!setCookieHeader || !setCookieHeader.some(c => c.includes('eso_trade_token=') && c.toLowerCase().includes('httponly'))) {
-            throw new Error(`Expected Set-Cookie header with eso_trade_token and HttpOnly, got ${JSON.stringify(setCookieHeader)}`);
-        }
-        const authCookie = setCookieHeader.find(c => c.includes('eso_trade_token=')).split(';')[0];
-        
+        const setCookieHeader = cookieLogin.headers['set-cookie'].find(value => value.startsWith('eso_session='));
+        assert.match(setCookieHeader, /HttpOnly; SameSite=Lax/);
+        const authCookie = setCookieHeader.split(';')[0];
+
         // Query /api/auth/me using ONLY the cookie (no Authorization Bearer header)
         const cookieMeRes = await httpGet('/api/auth/me', { 'Cookie': authCookie });
         if (cookieMeRes.status !== 200 || !cookieMeRes.data.user || cookieMeRes.data.user.id !== 1) {
@@ -932,7 +897,7 @@ async function runTests() {
                 { slot_id: 0, slot_name: "Head", item_name: "Order's Wrath Helmet", set_name: "Order's Wrath", item_type: "Medium Armor", trait_id: 1, trait_name: "Divines", enchantment: "Max Stamina", quality: 4, is_tradeable: 1 },
                 { slot_id: 2, slot_name: "Chest", item_name: "Order's Wrath Jack", set_name: "Order's Wrath", item_type: "Medium Armor", trait_id: 1, trait_name: "Divines", enchantment: "Max Stamina", quality: 4, is_tradeable: 1 }
             ]
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
 
         if (customBuildRes.status !== 200 || !customBuildRes.data.build_id) {
             throw new Error(`Expected custom build creation 200, got ${customBuildRes.status} ${JSON.stringify(customBuildRes.data)}`);
@@ -963,7 +928,7 @@ async function runTests() {
         await testDbRun("DELETE FROM builds WHERE author = 'isolated-build-test'");
 
         // Delete custom build with authentication
-        const deleteBuildRes = await httpDelete(`/api/builds/${customBuildId}`, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        const deleteBuildRes = await httpDelete(`/api/builds/${customBuildId}`, session(bypassRes));
         if (deleteBuildRes.status !== 200) {
             throw new Error(`Expected 200 on deleting custom build, got ${deleteBuildRes.status}`);
         }
@@ -976,12 +941,12 @@ async function runTests() {
             class: "Arcanist",
             level: 50,
             alliance: 1
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
 
         const testCharId = testCharRes.data.character.id;
         const diffPath = `/api/builds/${firstBuildId}/diff/${testCharId}`;
         assert.equal((await httpGet(diffPath)).status, 401);
-        const diffRes = await httpGet(diffPath, { Authorization: `Bearer ${bypassRes.data.token}` });
+        const diffRes = await httpGet(diffPath, session(bypassRes));
         if (diffRes.status !== 200 || diffRes.data.completion_rate === undefined || !Array.isArray(diffRes.data.slot_diffs)) {
             throw new Error(`Expected diff response, got ${JSON.stringify(diffRes.data)}`);
         }
@@ -994,9 +959,7 @@ async function runTests() {
         console.log(`   Deals recommendation engine verified: total items checked = ${dealsRes.data.total_items_checked}`);
 
         // Cleanup test character
-        await httpDelete(`/api/characters/${testCharId}`, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        await httpDelete(`/api/characters/${testCharId}`, session(bypassRes));
 
         console.log("\n42. Testing GET /api/sets (All 712 ESO Sets Catalog)...");
         const setsRes = await httpGet('/api/sets');
@@ -1019,12 +982,12 @@ async function runTests() {
             class: "Templar",
             level: 50,
             alliance: 1
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
 
         const traitCharId = traitCharRes.data.character.id;
 
         // Fetch traits matrix
-        const traitsRes = await httpGet(`/api/characters/${traitCharId}/traits`, { Authorization: `Bearer ${bypassRes.data.token}` });
+        const traitsRes = await httpGet(`/api/characters/${traitCharId}/traits`, session(bypassRes));
         if (traitsRes.status !== 200 || !traitsRes.data.success || !Array.isArray(traitsRes.data.disciplines) || traitsRes.data.total_traits < 100) {
             throw new Error(`Expected initialized traits matrix, got ${JSON.stringify(traitsRes.data)}`);
         }
@@ -1046,14 +1009,14 @@ async function runTests() {
             equipment_type: "Dagger",
             trait_id: 1,
             research_status: "COMPLETED"
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         if (authTraitUpdate.status !== 200 || !authTraitUpdate.data.success) {
             throw new Error(`Expected 200 on authorized trait update, got ${authTraitUpdate.status}`);
         }
         console.log("   Authorized trait status update succeeded (200)!");
 
         console.log("\n44. Testing GET /api/characters/:id/trait-matches (Automated Market Fodder Matching Engine)...");
-        const traitMatchesRes = await httpGet(`/api/characters/${traitCharId}/trait-matches?server=NA`, { Authorization: `Bearer ${bypassRes.data.token}` });
+        const traitMatchesRes = await httpGet(`/api/characters/${traitCharId}/trait-matches?server=NA`, session(bypassRes));
         if (traitMatchesRes.status !== 200 || !traitMatchesRes.data.success || !Array.isArray(traitMatchesRes.data.matches)) {
             throw new Error(`Expected trait matches response, got ${JSON.stringify(traitMatchesRes.data)}`);
         }
@@ -1077,16 +1040,14 @@ async function runTests() {
                 { crafting_type: "Woodworking", equipment_type: "Bow", trait_id: 1, trait_name: "Powered", research_status: "COMPLETED" },
                 { crafting_type: "Woodworking", equipment_type: "Bow", trait_id: 2, trait_name: "Charged", research_status: "RESEARCHING" }
             ]
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, await uploader(bypassRes));
         if (authUploadTraits.status !== 200 || !authUploadTraits.data.success || authUploadTraits.data.traits_updated !== 2) {
             throw new Error(`Expected 200 on authorized upload-traits, got ${JSON.stringify(authUploadTraits.data)}`);
         }
         console.log("   Authorized upload-traits bulk sync verified (200)!");
 
         // Cleanup test character
-        await httpDelete(`/api/characters/${traitCharId}`, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        await httpDelete(`/api/characters/${traitCharId}`, session(bypassRes));
 
         console.log("\n46. Testing GET /api/market/listings with trait filter & sort...");
         // Current uploads use exact native identities; historical rows use the isolated DB directly.
@@ -1105,7 +1066,7 @@ async function runTests() {
                 traitObservation('1001', 1129, 'Lockpicks', 10000, 5, 3),
                 traitObservation('1002', 68447, 'Briarheart Arm Cops', 15000, 4, 18),
             ],
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, await uploader(bypassRes));
 
         if (seedTraitScanRes.status !== 200) {
             throw new Error(`Failed to seed trait test listings: ${JSON.stringify(seedTraitScanRes.data)}`);
@@ -1138,7 +1099,7 @@ async function runTests() {
             lifecycle_version: 1, server: 'NA', observations: [
                 traitObservation('1003', 68450, 'Briarheart Helmet', 8000, 4, 18),
             ],
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, await uploader(bypassRes));
         if (reconcileScanRes.status !== 200) {
             throw new Error(`Failed to upload reconciliation scan: ${JSON.stringify(reconcileScanRes.data)}`);
         }
@@ -1187,7 +1148,7 @@ async function runTests() {
             game_item_id: 1129,
             item_name: "Rubedite Cuirass",
             offered_gold_price: -500
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         if (invalidReq.status !== 400) throw new Error(`Expected 400 for invalid request payload, got ${invalidReq.status}`);
         console.log("   Trade request auth & payload validation verified!");
 
@@ -1205,7 +1166,7 @@ async function runTests() {
             set_name: "Order's Wrath",
             offered_gold_price: 35000,
             delivery_notes: "Please send C.O.D. promptly!"
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         if (createReqRes.status !== 201 || !createReqRes.data.success || !createReqRes.data.request_id) {
             throw new Error(`Expected 201 on trade request creation, got ${JSON.stringify(createReqRes.data)}`);
         }
@@ -1214,13 +1175,11 @@ async function runTests() {
 
         console.log("\n51. Testing PATCH /api/requests/:id/claim (User 2 claims User 1's request)...");
         // User 1 cannot claim own request
-        const selfClaimRes = await httpPatch(`/api/requests/${testRequestId}/claim`, {}, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const selfClaimRes = await httpPatch(`/api/requests/${testRequestId}/claim`, {}, session(bypassRes));
         if (selfClaimRes.status !== 400) throw new Error(`Expected 400 for self claim, got ${selfClaimRes.status}`);
 
-        const ownedRequestAuth = { Authorization: `Bearer ${bypassRes.data.token}` };
-        const otherRequestAuth = { Authorization: `Bearer ${user2BypassRes.data.token}` };
+        const ownedRequestAuth = session(bypassRes);
+        const otherRequestAuth = session(user2BypassRes);
         const { data: participantDetail } = await httpGet(`/api/requests/${testRequestId}`, ownedRequestAuth);
         assert.equal(participantDetail.delivery_notes, "Please send C.O.D. promptly!");
         for (const caller of [{}, otherRequestAuth]) {
@@ -1245,49 +1204,37 @@ async function runTests() {
         assert.equal((await httpGet(`/api/requests/${testRequestId}`)).data.status, "OPEN");
 
         // User 2 claims
-        const user2ClaimRes = await httpPatch(`/api/requests/${testRequestId}/claim`, {}, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const user2ClaimRes = await httpPatch(`/api/requests/${testRequestId}/claim`, {}, session(user2BypassRes));
         if (user2ClaimRes.status !== 200 || !user2ClaimRes.data.success) {
             throw new Error(`Expected 200 on crafter claim, got ${JSON.stringify(user2ClaimRes.data)}`);
         }
         console.log("   Order claim state machine verified (Status: IN_PROGRESS, 24h timer set)!");
 
         // User 1 (buyer) unassigns the claim back to OPEN
-        const buyerUnassignRes = await httpPatch(`/api/requests/${testRequestId}/unclaim`, {}, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const buyerUnassignRes = await httpPatch(`/api/requests/${testRequestId}/unclaim`, {}, session(bypassRes));
         if (buyerUnassignRes.status !== 200 || !buyerUnassignRes.data.success) {
             throw new Error(`Expected 200 on buyer unassign claim, got ${JSON.stringify(buyerUnassignRes.data)}`);
         }
         console.log("   Buyer unassign claim verified (Status returned to OPEN)!");
 
         // User 2 re-claims to proceed with lifecycle test
-        await httpPatch(`/api/requests/${testRequestId}/claim`, {}, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        await httpPatch(`/api/requests/${testRequestId}/claim`, {}, session(user2BypassRes));
 
         console.log("\n52. Testing PATCH /api/requests/:id/complete & buyer-only /fulfill...");
         // User 2 (claiming crafter) marks completed/sent
-        const crafterCompleteRes = await httpPatch(`/api/requests/${testRequestId}/complete`, {}, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const crafterCompleteRes = await httpPatch(`/api/requests/${testRequestId}/complete`, {}, session(user2BypassRes));
         if (crafterCompleteRes.status !== 200 || !crafterCompleteRes.data.success) {
             throw new Error(`Expected 200 on crafter complete, got ${JSON.stringify(crafterCompleteRes.data)}`);
         }
 
         // User 2 (crafter) tries to directly close/fulfill (expect 403)
-        const crafterFulfillRes = await httpPatch(`/api/requests/${testRequestId}/fulfill`, {}, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const crafterFulfillRes = await httpPatch(`/api/requests/${testRequestId}/fulfill`, {}, session(user2BypassRes));
         if (crafterFulfillRes.status !== 403) {
             throw new Error(`Expected 403 when crafter tries to close order, got ${crafterFulfillRes.status}`);
         }
 
         // User 1 (buyer who posted) closes/fulfills
-        const fulfillRes = await httpPatch(`/api/requests/${testRequestId}/fulfill`, {}, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const fulfillRes = await httpPatch(`/api/requests/${testRequestId}/fulfill`, {}, session(bypassRes));
         if (fulfillRes.status !== 200 || !fulfillRes.data.success) {
             throw new Error(`Expected 200 on buyer request fulfillment, got ${JSON.stringify(fulfillRes.data)}`);
         }
@@ -1305,19 +1252,15 @@ async function runTests() {
             quantity: 8,
             quality: 5,
             offered_gold_price: 18000
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         const req2Id = req2.data.request_id;
 
         // User 2 tries to delete User 1's request (expect 403)
-        const idorDeleteReq = await httpDelete(`/api/requests/${req2Id}`, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const idorDeleteReq = await httpDelete(`/api/requests/${req2Id}`, session(user2BypassRes));
         if (idorDeleteReq.status !== 403) throw new Error(`Expected 403 for IDOR delete request, got ${idorDeleteReq.status}`);
 
         // User 1 deletes own request
-        const authDeleteReq = await httpDelete(`/api/requests/${req2Id}`, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const authDeleteReq = await httpDelete(`/api/requests/${req2Id}`, session(bypassRes));
         if (authDeleteReq.status !== 200 || !authDeleteReq.data.success) {
             throw new Error(`Expected 200 on owner delete request, got ${JSON.stringify(authDeleteReq.data)}`);
         }
@@ -1343,7 +1286,7 @@ async function runTests() {
         const invalidSavedSearch = await httpPost('/api/saved-searches', {
             name: "",
             filter_params: { server: "NA" }
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         if (invalidSavedSearch.status !== 400) {
             throw new Error(`Expected 400 for unnamed saved search, got ${invalidSavedSearch.status}`);
         }
@@ -1360,7 +1303,7 @@ async function runTests() {
                 deals_only: true,
                 unsupported_filter: "must not persist"
             }
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, session(bypassRes));
         if (createSavedSearchRes.status !== 201 || !createSavedSearchRes.data.saved_search?.id) {
             throw new Error(`Expected 201 creating saved search, got ${JSON.stringify(createSavedSearchRes.data)}`);
         }
@@ -1369,44 +1312,32 @@ async function runTests() {
             throw new Error("Saved-search filter allowlist did not remove an unsupported key.");
         }
 
-        const ownerSavedSearches = await httpGet('/api/saved-searches', {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const ownerSavedSearches = await httpGet('/api/saved-searches', session(bypassRes));
         if (ownerSavedSearches.status !== 200 || ownerSavedSearches.data.saved_searches.length !== 1) {
             throw new Error(`Owner could not retrieve saved search: ${JSON.stringify(ownerSavedSearches.data)}`);
         }
 
-        const otherUserSavedSearches = await httpGet('/api/saved-searches', {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const otherUserSavedSearches = await httpGet('/api/saved-searches', session(user2BypassRes));
         if (otherUserSavedSearches.status !== 200 || otherUserSavedSearches.data.saved_searches.length !== 0) {
             throw new Error(`Saved searches leaked across accounts: ${JSON.stringify(otherUserSavedSearches.data)}`);
         }
 
-        const forbiddenPin = await httpPatch(`/api/saved-searches/${savedSearchId}/pin`, { is_pinned: true }, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const forbiddenPin = await httpPatch(`/api/saved-searches/${savedSearchId}/pin`, { is_pinned: true }, session(user2BypassRes));
         if (forbiddenPin.status !== 404) {
             throw new Error(`Expected 404 when another account pins a saved search, got ${forbiddenPin.status}`);
         }
 
-        const pinSavedSearchRes = await httpPatch(`/api/saved-searches/${savedSearchId}/pin`, { is_pinned: true }, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const pinSavedSearchRes = await httpPatch(`/api/saved-searches/${savedSearchId}/pin`, { is_pinned: true }, session(bypassRes));
         if (pinSavedSearchRes.status !== 200 || pinSavedSearchRes.data.saved_search?.is_pinned !== true) {
             throw new Error(`Owner could not pin saved search: ${JSON.stringify(pinSavedSearchRes.data)}`);
         }
 
-        const forbiddenSavedSearchDelete = await httpDelete(`/api/saved-searches/${savedSearchId}`, {
-            'Authorization': `Bearer ${user2BypassRes.data.token}`
-        });
+        const forbiddenSavedSearchDelete = await httpDelete(`/api/saved-searches/${savedSearchId}`, session(user2BypassRes));
         if (forbiddenSavedSearchDelete.status !== 404) {
             throw new Error(`Expected 404 when another account deletes a saved search, got ${forbiddenSavedSearchDelete.status}`);
         }
 
-        const deleteSavedSearchRes = await httpDelete(`/api/saved-searches/${savedSearchId}`, {
-            'Authorization': `Bearer ${bypassRes.data.token}`
-        });
+        const deleteSavedSearchRes = await httpDelete(`/api/saved-searches/${savedSearchId}`, session(bypassRes));
         if (deleteSavedSearchRes.status !== 200 || !deleteSavedSearchRes.data.success) {
             throw new Error(`Owner could not delete saved search: ${JSON.stringify(deleteSavedSearchRes.data)}`);
         }
@@ -1421,7 +1352,7 @@ async function runTests() {
                 location: "Abah's Landing", level: 1, quality: 1, trait_id: 0,
                 observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
             }],
-        }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
+        }, await uploader(bypassRes));
         if (stackScanRes.status !== 200) {
             throw new Error(`Failed to upload stack pricing scan: ${JSON.stringify(stackScanRes.data)}`);
         }

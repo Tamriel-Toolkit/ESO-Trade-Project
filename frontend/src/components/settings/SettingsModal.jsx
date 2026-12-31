@@ -1,7 +1,9 @@
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
+import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
+import UploadKeys from './UploadKeys';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { dealLabel } from '@/lib/marketplaceFilters';
 
@@ -16,6 +18,7 @@ function Choice({ label, value, options, onChange }) {
 export default function SettingsModal({ onClose, syncStatus, onOpenDevModal }) {
   const theme = useTheme();
   const settings = useSettings();
+  const user = useAuth()?.user;
   const dialogRef = useDialogFocus(true, onClose);
   const status = syncStatus?.status;
 
@@ -38,6 +41,7 @@ export default function SettingsModal({ onClose, syncStatus, onOpenDevModal }) {
           options={['1.0', '1.2', '1.25', '1.5'].map(value => [value, dealLabel(value)])} />
         <p className="settings-status">{status === 'online' ? `Newest listing: ${syncStatus.latestScan || 'none yet'}`
           : status === 'checking' ? 'Checking the server…' : 'Can’t reach the server.'}</p>
+        {user && <UploadKeys key={user.id} />}
         {onOpenDevModal && <button type="button" className="market-link" onClick={onOpenDevModal}>Developer accounts</button>}
       </section>
     </div>, document.body);

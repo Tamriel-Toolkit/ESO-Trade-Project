@@ -5,6 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { createSandbox, createSanitizedEnv, assertIsolatedDatabasePath, query } = require('../test-support/sandbox');
+const { sessionCookie, signIn } = require('../test-support/session');
+const { hashSecret } = require('../sessions');
 const { prepareProductionCatalog } = require('../test-support/production-catalog');
 const { PNG } = require('../test-support/test-image');
 
@@ -16,10 +18,10 @@ async function fixture(t, options) {
     const request = (route, options = {}) => fetch(`http://127.0.0.1:${port}${route}`, {
         ...options, signal: AbortSignal.timeout(10000),
     });
-    return { sandbox, request };
+    return { sandbox, request, base: `http://127.0.0.1:${port}` };
 }
 
-const post = body => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const post = body => ({ method: 'POST', headers: { 'content-type': 'application/json', 'x-eso-csrf': '1' }, body: JSON.stringify(body) });
 
 test('icons distinguish download, disk cache, fallback, validation, and single-flight', { timeout: 30000 }, async t => {
     const { sandbox, request } = await fixture(t);
@@ -93,18 +95,18 @@ test('production auth rejects expired sessions and disables development endpoint
         username: 'ProductionFixture', email: 'production@example.test', password: 'FixturePassword123!',
     }));
     assert.equal(registration.status, 200);
-    const registered = await registration.json();
+    assert.equal((await registration.json()).token, undefined);
     const cookie = registration.headers.get('set-cookie');
-    for (const attribute of ['HttpOnly', 'Secure', 'SameSite=None']) assert.ok(cookie.includes(attribute), attribute);
-    const sessionCookie = cookie.split(';')[0];
-    assert.equal((await request('/api/auth/me', { headers: { Cookie: sessionCookie } })).status, 200);
+    assert.match(cookie, /^__Host-eso_session=web_[a-f0-9]{64}; Max-Age=604800; Path=\/; Expires=[^;]+; HttpOnly; Secure; SameSite=Lax$/);
+    const headers = { Cookie: sessionCookie(cookie) };
+    assert.equal((await request('/api/auth/me', { headers })).status, 200);
+    assert.equal((await request('/api/auth/me', { headers: { ...headers, Origin: 'https://market.test' } })).status, 200);
+    assert.equal((await request('/api/auth/me', { headers: { ...headers, Origin: 'http://localhost:5173' } })).status, 403);
 
-    await query(sandbox.dbPath, "UPDATE sessions SET expires_at = ? WHERE token = ?", ['2000-01-01T00:00:00.000Z', registered.token]);
-    for (const headers of [{ Cookie: sessionCookie }, { Authorization: `Bearer ${registered.token}` }]) {
-        const response = await request('/api/auth/me', { headers });
-        assert.equal(response.status, 401);
-        assert.equal(typeof (await response.json()).error, 'string');
-    }
+    await query(sandbox.dbPath, "UPDATE sessions SET expires_at = ? WHERE token = ?", ['2000-01-01T00:00:00.000Z', hashSecret(headers.Cookie.split('=')[1])]);
+    const response = await request('/api/auth/me', { headers });
+    assert.equal(response.status, 401);
+    assert.equal(typeof (await response.json()).error, 'string');
     // Expired rows may remain until the hourly cleanup; denial, not eager deletion, is the contract.
 
     // Even ENABLE_DEV_ENDPOINTS=true cannot override NODE_ENV=production.
@@ -112,12 +114,12 @@ test('production auth rejects expired sessions and disables development endpoint
         ['/api/dev/bypass-login', 'POST'], ['/api/dev/users', 'GET'],
         ['/api/dev/users/1', 'DELETE'], ['/api/market/dev/clear-listings', 'POST'],
     ]) {
-        const response = await request(route, { method });
+        const response = await request(route, { method, headers: { 'X-ESO-CSRF': '1' } });
         assert.equal(response.status, 404, route);
         await response.text();
     }
     const malformed = await request('/api/auth/login', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"incomplete":',
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-eso-csrf': '1' }, body: '{"incomplete":',
     });
     assert.equal(malformed.status, 400);
     await malformed.text();
@@ -125,13 +127,12 @@ test('production auth rejects expired sessions and disables development endpoint
 });
 
 test('native upload SQL failure rolls back the whole batch; replay is idempotent', { timeout: 30000 }, async t => {
-    const { sandbox, request } = await fixture(t);
+    const { sandbox, request, base } = await fixture(t);
     await query(sandbox.dbPath, "INSERT INTO items (game_item_id, name) VALUES (1129, 'Isolated scan item')");
-    const login = await request('/api/dev/bypass-login', post({ user_id: 1 }));
-    const { token } = await login.json();
+    const account = await signIn(base, { user_id: 1 });
     const upload = async observations => {
         const options = post({ lifecycle_version: 1, server: 'NA', observations, player_name: 'AtomicScanCharacter' });
-        options.headers.Authorization = `Bearer ${token}`;
+        options.headers = account.upload;
         return request('/api/market/upload-scans', options);
     };
     const listing = { uid: '101', guild_id: '88', game_item_id: 1129, item_name: 'Isolated scan fixture',
@@ -189,13 +190,12 @@ test('native upload SQL failure rolls back the whole batch; replay is idempotent
 });
 
 test('character, inventory, build and maintenance writes isolate a failed build during scan ingestion', async t => {
-    const { sandbox, request } = await fixture(t);
+    const { sandbox, request, base } = await fixture(t);
     await query(sandbox.dbPath, "INSERT INTO items (game_item_id, name) VALUES (1129, 'Concurrent fixture')");
-    const login = await request('/api/dev/bypass-login', post({ user_id: 1 }));
-    const { token } = await login.json();
+    const account = await signIn(base, { user_id: 1 });
     const mutate = (route, body) => {
         const options = post(body);
-        options.headers.Authorization = `Bearer ${token}`;
+        options.headers = account.headers(route);
         return request(route, options);
     };
     const character = { name: 'ConcurrentFixture', known_items: [1129] };

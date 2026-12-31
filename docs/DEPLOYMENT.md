@@ -25,7 +25,7 @@ In a production environment, the ESO Trade Express API should run behind an edge
 │           Express API Server            │
 │  - Validated `TRUST_PROXY` config       │
 │  - Per-Client IP Rate Limiting          │
-│  - HttpOnly SameSite=None Auth Cookies  │
+│  - HttpOnly SameSite=Lax Auth Cookies   │
 │  - SQLite Persistent Storage            │
 └─────────────────────────────────────────┘
 ```
@@ -136,7 +136,7 @@ When `TRUST_PROXY` is configured correctly, rate limits apply to the genuine cli
 Before opening the API to production traffic, verify:
 
 - [ ] `NODE_ENV=production` is set in `backend/.env`.
-- [ ] `FRONTEND_URL` matches the canonical frontend origin (e.g. `https://esomarketplace.example.com`).
+- [ ] `FRONTEND_URL` is the website's exact https address (e.g. `https://esomarketplace.example.com`), and `/api` is served from it too.
 - [ ] `TRUST_PROXY` is set to `1` (or matching hop count / subnet).
 - [ ] `ENABLE_DEV_ENDPOINTS` is absent or set to `false`.
 - [ ] `npm test` passes all 56 test suites (including proxy trust validation).

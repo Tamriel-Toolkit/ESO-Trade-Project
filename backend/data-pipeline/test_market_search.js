@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 const { searchWords } = require('../marketplace_filters');
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -14,16 +15,14 @@ async function fixture(t, names) {
         await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata)
             VALUES (?, ?, 'Apparel', 'Light Armor', 4, '{"trait_id": 18}')`, [800000 + index, name]);
     }
-    const { token } = await fetch(`${base}/api/dev/bypass-login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 1 }),
-    }).then(r => r.json());
+    const { upload } = await signIn(base, { user_id: 1 });
     const offer = (uid, index, extra = {}) => ({
         uid: String(uid), guild_id: '88', game_item_id: 800000 + index, item_name: names[index], seller_name: '@Seller', total_price: 100,
         quantity: 1, guild_name: 'Search Guild', location: 'Test City', level: 50, quality: 4, trait_id: 3, observed_at: now(), time_remaining: 86400, ...extra,
     });
     const send = async (observations, purchases = []) => {
         const response = await fetch(`${base}/api/market/upload-scans`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            method: 'POST', headers: upload,
             body: JSON.stringify({ lifecycle_version: 1, server: 'NA', observations, purchases }),
         });
         assert.equal(response.status, 200, await response.clone().text());

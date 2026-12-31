@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
@@ -11,9 +12,7 @@ async function fixture(t) {
     const base = `http://127.0.0.1:${await sandbox.start()}`;
     await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata)
         VALUES (123456, 'Price Test Sword', 'Weapons', 'Sword', 4, '{}')`);
-    const { token } = await fetch(`${base}/api/dev/bypass-login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 1 }),
-    }).then(r => r.json());
+    const { upload } = await signIn(base, { user_id: 1 });
     let uid = 1000;
     const listing = (price, extra = {}) => ({
         uid: String(++uid), guild_id: '88', game_item_id: 123456, item_name: 'Price Test Sword', seller_name: `@Seller${uid}`,
@@ -22,7 +21,7 @@ async function fixture(t) {
     });
     const send = async (observations, purchases = []) => {
         const response = await fetch(`${base}/api/market/upload-scans`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            method: 'POST', headers: upload,
             body: JSON.stringify({ lifecycle_version: 1, server: 'NA', observations, purchases }),
         });
         assert.equal(response.status, 200, await response.clone().text());
@@ -66,7 +65,7 @@ test('history keeps each listing once, without names, after expiry, purchase and
     await send([first, old, ended]);
     await send([{ ...first, observed_at: now() }]);
     await send([], [{ uid: first.uid, guild_id: '88', purchased_at: now() }]);
-    assert.equal((await fetch(`${base}/api/market/listings/purge-expired`, { method: 'POST' })).status, 200);
+    assert.equal((await fetch(`${base}/api/market/listings/purge-expired`, { method: 'POST', headers: { 'X-ESO-CSRF': '1' } })).status, 200);
     assert.deepEqual(await market(), []);
     const rows = await history();
     assert.deepEqual(rows.map(row => [row.uid, row.unit_price, row.quantity, row.observed_at]),
@@ -87,7 +86,7 @@ test('typical prices cover 90 days and are recalculated daily', async t => {
     const stats = () => query(sandbox.dbPath, 'SELECT median_price, sample_count FROM listing_price_stats');
     await send([...[10, 20, 30, 40].map(price => listing(price)), listing(35, { observed_at: now() - 91 * DAY })]);
     assert.deepEqual(await stats(), [{ median_price: 25, sample_count: 4 }]);
-    const purge = () => fetch(`${base}/api/market/listings/purge-expired`, { method: 'POST' });
+    const purge = () => fetch(`${base}/api/market/listings/purge-expired`, { method: 'POST', headers: { 'X-ESO-CSRF': '1' } });
     await query(sandbox.dbPath, 'UPDATE listing_price_history SET observed_at = observed_at - ? WHERE unit_price = 40', [91 * DAY]);
     await purge();
     assert.equal((await stats())[0].sample_count, 4);

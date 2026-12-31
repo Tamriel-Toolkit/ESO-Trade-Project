@@ -1,6 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {createSandbox, createSanitizedEnv, query} = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 const {spawnSync} = require('node:child_process');
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -19,19 +20,17 @@ async function fixture(t) {
     await query(sandbox.dbPath, 'DELETE FROM guild_trader_listings');
     await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata)
         VALUES (123456, 'Lifecycle Test Sword', 'Weapons', 'Sword', 4, '{}')`);
-    const login = await fetch(base + '/api/dev/bypass-login', {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user_id: 1}),
-    }).then(r => r.json());
-    const upload = async (body, token = login.token) => {
+    const account = await signIn(base, {user_id: 1});
+    const upload = async (body, secret = account.secret) => {
         const response = await fetch(base + '/api/market/upload-scans', {
-            method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token},
+            method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + secret},
             body: JSON.stringify(body),
         });
         return {status: response.status, body: await response.json()};
     };
     const send = (observations = [], purchases = [], server = 'NA') => upload({lifecycle_version: 1, server, observations, purchases});
     const listings = async () => (await fetch(base + '/api/market/listings?server=NA&trait=Precise&search=Lifecycle').then(r => r.json())).listings;
-    return {sandbox, base, token: login.token, upload, send, listings};
+    return {sandbox, base, session: account.session, upload, send, listings};
 }
 
 test('individual Id64s remain distinct through repeat, filter and chunk uploads; exact price survives', async t => {
@@ -133,7 +132,7 @@ test('30-day retention hides old native and legacy NULL-expiry rows immediately 
     assert.deepEqual(await listings(), []);
     const status = await fetch(base + '/api/status').then(r => r.json());
     assert.equal(status.active_listings, 0);
-    const result = await fetch(base + '/api/market/listings/purge-expired', {method: 'POST'}).then(r => r.json());
+    const result = await fetch(base + '/api/market/listings/purge-expired', {method: 'POST', headers: {'X-ESO-CSRF': '1'}}).then(r => r.json());
     assert.equal(result.purged, 2);
     assert.equal((await query(sandbox.dbPath, 'SELECT * FROM native_listing_observations')).length, 0);
     assert.equal((await query(sandbox.dbPath, 'SELECT * FROM guild_trader_listings')).length, 0);
@@ -166,7 +165,7 @@ test('stored legacy rows keep their identity; native takeover cannot double-coun
 });
 
 test('all market consumers exclude purchased/expired/stale rows while retaining genuine live observations', async t => {
-    const {send, sandbox, base, token} = await fixture(t);
+    const {send, sandbox, base, session} = await fixture(t);
     const [character] = await query(sandbox.dbPath, `INSERT INTO characters (name, class, level, user_id)
         VALUES ('Lifecycle Test Character', 'Dragonknight', 50, 1) RETURNING id`);
     await query(sandbox.dbPath, 'INSERT INTO watchlists (character_id, game_item_id, target_price) VALUES (?, 123456, 1000)', [character.id]);
@@ -184,7 +183,7 @@ test('all market consumers exclude purchased/expired/stale rows while retaining 
         (user_id, request_type, server, game_item_id, item_name, buyer_display_handle, offered_gold_price, status, expires_at)
         VALUES (1, 'WTB', 'NA', 123456, 'Lifecycle Test Sword', '@Test', 1000, 'OPEN', datetime('now', '+1 day'))`);
     const get = async path => {
-        const response = await fetch(base + path, {headers: {Authorization: 'Bearer ' + token}});
+        const response = await fetch(base + path, {headers: session});
         assert.equal(response.status, 200, path);
         return response.json();
     };

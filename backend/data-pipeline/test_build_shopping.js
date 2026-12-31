@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSandbox, query } = require('../test-support/sandbox');
+const { signIn } = require('../test-support/session');
 const { compareGear } = require('../build_gear');
 const { CURATED_BUILDS } = require('../curated_builds');
 
@@ -21,22 +22,19 @@ async function fixture(t) {
         await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, set_name, rarity, metadata) VALUES (?, ?, 'Apparel', ?, 4, ?)`,
             [id, name, set, JSON.stringify({ raw: { equip_type, armor_type, weapon_type } })]);
     }
-    const { token } = await fetch(`${base}/api/dev/bypass-login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 1 }),
-    }).then(r => r.json());
-    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+    const { headers } = await signIn(base, { user_id: 1 });
     let uid = 0;
     const listing = (id, total_price, trait_id) => ({
         uid: String(++uid), guild_id: '88', game_item_id: id, item_name: ITEMS.find(item => item[0] === id)[1], seller_name: `@S${uid}`, total_price,
         quantity: 1, guild_name: 'Shop Guild', location: 'Test City', level: 50, quality: 4, trait_id, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
     });
     const post = async (path, body) => {
-        const response = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+        const response = await fetch(base + path, { method: 'POST', headers: headers(path), body: JSON.stringify(body) });
         assert.equal(response.status, 200, await response.clone().text());
         return response.json();
     };
     const get = async path => {
-        const response = await fetch(base + path, { headers });
+        const response = await fetch(base + path, { headers: headers(path) });
         assert.equal(response.status, 200, await response.clone().text());
         return response.json();
     };
