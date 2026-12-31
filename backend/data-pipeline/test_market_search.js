@@ -98,3 +98,31 @@ test('search returns the same offers as the shared active listings view', async 
         assert.deepEqual([...ids].sort((a, b) => a - b), expected.map(row => row.id), sort);
     }
 });
+
+test('build and request lists search the same way, sort predictably and reject bad input', async t => {
+    const { sandbox, base } = await fixture(t, []);
+    const list = async path => {
+        const response = await fetch(base + path);
+        assert.equal(response.status, 200, await response.clone().text());
+        return response.json();
+    };
+    for (const title of ['Beta plan', 'alpha plan', 'Gamma plan']) {
+        const [build] = await query(sandbox.dbPath, `INSERT INTO builds (title, class, role, author, is_curated, created_at)
+            VALUES (?, 'Templar', 'Healer', '@Lister', 0, '2030-01-01 00:00:00') RETURNING id`, [title]);
+        for (const slot of [2, 6]) await query(sandbox.dbPath, `INSERT INTO build_items (build_id, slot_id, slot_name, item_name, set_name)
+            VALUES (?, ?, 'Slot', 'Piece', 'Lister''s Secret')`, [build.id, slot]);
+    }
+    const titles = async params => (await list(`/api/builds?${params}`)).builds.map(build => build.title);
+    assert.deepEqual(await titles('search=secret%20listers&sort=title'), ['alpha plan', 'Beta plan', 'Gamma plan']);
+    assert.deepEqual(await titles('search=listers%20gamma'), ['Gamma plan'], 'words may match different fields');
+    const pages = await Promise.all([0, 1, 2].map(offset => titles(`search=lister&sort=newest&limit=1&offset=${offset}`)));
+    assert.deepEqual(pages.flat(), ['Gamma plan', 'alpha plan', 'Beta plan'], 'equal dates are ordered by ID');
+    assert.equal((await list('/api/builds?is_curated=0')).total, 3);
+    for (const bad of ['sort=popular', 'is_curated=2', 'search=a&search=b', 'offset=-1']) {
+        assert.equal((await fetch(`${base}/api/builds?${bad}`)).status, 400, bad);
+    }
+    await query(sandbox.dbPath, `INSERT INTO trade_requests (user_id, request_type, server, buyer_display_handle, game_item_id, item_name, set_name, offered_gold_price, status, expires_at)
+        VALUES (1, 'WTB', 'NA', '@Lister', 1, 'Lister''s Robe', 'Hidden Set', 10, 'OPEN', datetime('now', '+1 day'))`);
+    assert.equal((await list('/api/requests?search=robe%20listers%20hidden')).total, 1);
+    assert.equal((await list('/api/requests?search=robe%20missing')).total, 0);
+});

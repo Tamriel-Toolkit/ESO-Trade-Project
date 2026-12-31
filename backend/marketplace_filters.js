@@ -66,6 +66,17 @@ function searchWords(search) {
 }
 const plainName = column => `REPLACE(REPLACE(REPLACE(${column}, '''', ''), '\u2019', ''), '\u00e2', 'a')`;
 
+const nameLike = column => `${plainName(column)} LIKE ?`;
+
+/** Every word has to appear in at least one of the places given as nameLike conditions. */
+function wordsMatch(words, places) {
+    if (!words.length) return { sql: '0', params: [] };
+    return {
+        sql: words.map(() => `(${places.join(' OR ')})`).join(' AND '),
+        params: words.flatMap(word => places.map(() => `%${word}%`)),
+    };
+}
+
 function nameMatch(column, words) {
     if (!words.length) return { sql: '0', params: [] };
     return { sql: `(${words.map(() => `${plainName(column)} LIKE ?`).join(' AND ')})`, params: words.map(word => `%${word}%`) };
@@ -109,4 +120,4 @@ function offersSql(server, itemFilter = '') {
           )`;
 }
 
-module.exports = { TRAIT_NAME_TO_IDS, offersSql, searchWords, nameMatch, appendEquipmentFilters, SLOT_IDS, WEIGHT_IDS, WEAPON_IDS };
+module.exports = { nameLike, wordsMatch, TRAIT_NAME_TO_IDS, offersSql, searchWords, nameMatch, appendEquipmentFilters, SLOT_IDS, WEIGHT_IDS, WEAPON_IDS };
