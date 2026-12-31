@@ -401,6 +401,7 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
                     # Match every individual gear item block containing ["Slot"] = X
                     gear_item_blocks = list(re.finditer(r'\{[^{}]*?\["Slot"\]\s*=\s*\d+[^{}]*?\}', gear_section, re.DOTALL))
                     synced_gear_count = 0
+                    worn_slots = []
                     for gm in gear_item_blocks:
                         gsnippet = gm.group(0)
                         g_slot = re.search(r'\["Slot"\]\s*=\s*(\d+)', gsnippet)
@@ -472,7 +473,12 @@ def parse_and_sync_esotrade(file_path=None, server_url="http://localhost:5001"):
                                     updated_at = CURRENT_TIMESTAMP;
                             """, (char_id, slot_id, item_id, item_name, item_link, quality, trait_id, set_name, enchant_text, item_icon, trait_name, trait_desc, armor_rating, weapon_power))
                             synced_gear_count += 1
+                            worn_slots.append(slot_id)
                     if synced_gear_count > 0:
+                        # The addon exports everything worn, so any other slot is now empty.
+                        marks = ", ".join("?" * len(worn_slots))
+                        cursor.execute(f"DELETE FROM character_gear WHERE character_id = ? AND slot_id NOT IN ({marks})",
+                                       (char_id, *worn_slots))
                         local_sync_messages.append(
                             f"Synced {synced_gear_count} equipped gear items to character '{player_name}' loadout!"
                         )

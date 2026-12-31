@@ -336,6 +336,11 @@ class WatcherFeedbackLoopTests(unittest.TestCase):
             with open(saved_variables, "w", encoding="utf-8") as handle:
                 handle.write(content)
 
+            # A slot from an earlier sync that is no longer worn.
+            with closing(sqlite3.connect(database)) as earlier, earlier:
+                earlier.execute("INSERT INTO characters (id, name) VALUES (1, 'TestHero')")
+                earlier.execute("INSERT INTO character_gear (character_id, slot_id, item_name) VALUES (1, 5, 'Old Shield')")
+
             output = io.StringIO()
             with mock.patch.dict(os.environ, {"ESOTRADE_AUTH_TOKEN": ""}), \
                     mock.patch.object(parse_esotrade_addon, "DEFAULT_DB_PATH", database), \
@@ -352,7 +357,8 @@ class WatcherFeedbackLoopTests(unittest.TestCase):
             )
             with closing(sqlite3.connect(database)) as verification:
                 self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM characters").fetchone()[0])
-                self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM character_gear").fetchone()[0])
+                self.assertEqual([(0, "Test Sword")], verification.execute(
+                    "SELECT slot_id, item_name FROM character_gear").fetchall())
                 self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM character_trait_research").fetchone()[0])
                 self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM guild_trader_active_listings").fetchone()[0])
                 self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM native_listing_outbox").fetchone()[0])

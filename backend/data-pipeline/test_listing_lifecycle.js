@@ -173,6 +173,8 @@ test('all market consumers exclude purchased/expired/stale rows while retaining 
     await query(sandbox.dbPath, `INSERT INTO character_trait_research
         (character_id, crafting_type, equipment_type, trait_id, trait_name, research_status)
         VALUES (?, 'Blacksmithing', 'Sword', 3, 'Precise', 'UNKNOWN')`, [character.id]);
+    await query(sandbox.dbPath, 'UPDATE items SET metadata = ? WHERE game_item_id = 123456',
+        [JSON.stringify({ raw: { type: 1, equip_type: 5, weapon_type: 3, armor_type: 0 } })]);
     const [build] = await query(sandbox.dbPath, `INSERT INTO builds (title, class, role, author)
         VALUES ('Lifecycle Test Build', 'Dragonknight', 'Tank', '@Test') RETURNING id`);
     await query(sandbox.dbPath, `INSERT INTO build_items

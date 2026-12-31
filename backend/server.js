@@ -4,6 +4,7 @@ const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
 const { CHARACTER_GEAR_SQL, compareGear, matchingItems, traitIds, traitName } = require('./build_gear');
+const { dropUnmentionedRows, ensureResearchRows, findResearchListings } = require('./trait_research');
 
 const isTestSandboxChild = Boolean(
     process.env.ESO_TEST_SERVER && path.resolve(process.env.ESO_TEST_SERVER) === __filename
@@ -1189,6 +1190,11 @@ app.post("/api/characters/upload-gear", rateLimits.batchUpload, async (req, res)
                     weapon_power || 0
                 ]);
             }
+            // An upload is everything the character wears, so any other slot is now empty.
+            if (gear.length > 0) {
+                await run("DELETE FROM character_gear WHERE character_id = ? AND slot_id NOT IN (SELECT value FROM json_each(?))",
+                    [characterId, JSON.stringify(gear.map(item => item.slot_id))]);
+            }
             return characterId;
         });
 
@@ -1230,7 +1236,7 @@ app.post("/api/characters/upload-traits", rateLimits.batchUpload, async (req, re
             }
 
             const characterId = charRow.id;
-            await ensureCharacterTraitsInitialized(characterId, run, get);
+            await ensureResearchRows(characterId, run, get);
 
             for (const t of traits) {
                 const { crafting_type, equipment_type, trait_id, trait_name, research_status, started_at, completes_at } = t;
@@ -1258,6 +1264,7 @@ app.post("/api/characters/upload-traits", rateLimits.batchUpload, async (req, re
                     completes_at || null
                 ]);
             }
+            await dropUnmentionedRows(characterId, traits, run);
             return characterId;
         });
 
@@ -2685,7 +2692,8 @@ app.post("/api/characters", async (req, res) => {
     if (!name) return res.status(400).json({ error: "Character name is required." });
 
     try {
-        await dbRun(`
+        // The WHERE keeps a character with its owner when someone else adds the same name.
+        const character = await withTransaction(dbPath, (run, get) => get(`
             INSERT INTO characters (user_id, name, class, level, alliance, master_crafter_unlocked, last_sync_at)
             VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(name) DO UPDATE SET
@@ -2694,10 +2702,12 @@ app.post("/api/characters", async (req, res) => {
                 level = COALESCE(excluded.level, level),
                 alliance = COALESCE(excluded.alliance, alliance),
                 master_crafter_unlocked = COALESCE(excluded.master_crafter_unlocked, master_crafter_unlocked),
-                last_sync_at = CURRENT_TIMESTAMP;
-        `, [userId, name, charClass || "Dragonknight", level || 50, alliance || 1, master_crafter_unlocked || 0]);
+                last_sync_at = CURRENT_TIMESTAMP
+            WHERE characters.user_id IS NULL OR characters.user_id = excluded.user_id
+            RETURNING *;
+        `, [userId, name, charClass || "Dragonknight", level || 50, alliance || 1, master_crafter_unlocked || 0]));
+        if (!character) return res.status(409).json({ error: "Another account already has a character with this name." });
 
-        const character = await dbGet(`SELECT * FROM characters WHERE name = ?;`, [name]);
         res.json({ success: true, message: "Character saved successfully.", character });
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
@@ -3478,120 +3488,6 @@ app.get("/api/builds/:id/deals", async (req, res) => {
 // TRAIT RESEARCH TRACKER & MARKET MATCHING ENGINE (ISSUE #10)
 // ==========================================
 
-const ESO_TRAIT_DEFINITIONS = {
-    Weapon: [
-        { id: 1, name: "Powered", description: "Increases healing done by item." },
-        { id: 2, name: "Charged", description: "Increases chance to apply status effects." },
-        { id: 3, name: "Precise", description: "Increases Critical Chance." },
-        { id: 4, name: "Infused", description: "Increases weapon enchantment effect and reduces cooldown." },
-        { id: 5, name: "Defending", description: "Increases total Armor." },
-        { id: 6, name: "Training", description: "Increases experience gained from kills." },
-        { id: 7, name: "Sharpened", description: "Increases Armor and Spell Penetration." },
-        { id: 8, name: "Decisive", description: "Chance to gain 1 additional Ultimate when gaining Ultimate." },
-        { id: 25, name: "Nirnhoned", description: "Increases Weapon and Spell Damage." }
-    ],
-    Armor: [
-        { id: 11, name: "Sturdy", description: "Reduces the cost of Block." },
-        { id: 12, name: "Impenetrable", description: "Increases Critical Resistance and reduces item durability loss." },
-        { id: 13, name: "Reinforced", description: "Increases this item's Armor value." },
-        { id: 14, name: "Well-Fitted", description: "Reduces the cost of Sprint and Roll Dodge." },
-        { id: 15, name: "Training", description: "Increases experience gained from kills." },
-        { id: 16, name: "Infused", description: "Increases armor enchantment effect." },
-        { id: 17, name: "Invigorating", description: "Increases Magicka, Stamina, and Health Recovery." },
-        { id: 18, name: "Divines", description: "Increases Mundus Stone effects." },
-        { id: 25, name: "Nirnhoned", description: "Increases total Armor rating." }
-    ],
-    Jewelry: [
-        { id: 22, name: "Arcane", description: "Increases Maximum Magicka." },
-        { id: 21, name: "Healthy", description: "Increases Maximum Health." },
-        { id: 23, name: "Robust", description: "Increases Maximum Stamina." },
-        { id: 30, name: "Triune", description: "Increases Maximum Health, Magicka, and Stamina." },
-        { id: 25, name: "Nirnhoned", description: "Increases Weapon and Spell Damage." },
-        { id: 31, name: "Bloodthirsty", description: "Increases damage against enemies under 25% Health." },
-        { id: 32, name: "Harmony", description: "Increases damage, healing, and resource restore from Synergies." },
-        { id: 29, name: "Swift", description: "Increases Movement Speed." },
-        { id: 35, name: "Infused", description: "Increases jewelry enchantment effect." }
-    ]
-};
-
-const ESO_RESEARCH_EQUIPMENT_LINES = [
-    // Blacksmithing Weapons (7)
-    { crafting_type: "Blacksmithing", equipment_type: "Axe", item_category: "Weapon", subcategory: "Axe" },
-    { crafting_type: "Blacksmithing", equipment_type: "Mace", item_category: "Weapon", subcategory: "Mace" },
-    { crafting_type: "Blacksmithing", equipment_type: "Sword", item_category: "Weapon", subcategory: "Sword" },
-    { crafting_type: "Blacksmithing", equipment_type: "Battleaxe", item_category: "Weapon", subcategory: "Two Handed Axe" },
-    { crafting_type: "Blacksmithing", equipment_type: "Greatsword", item_category: "Weapon", subcategory: "Two Handed Sword" },
-    { crafting_type: "Blacksmithing", equipment_type: "Maul", item_category: "Weapon", subcategory: "Two Handed Mace" },
-    { crafting_type: "Blacksmithing", equipment_type: "Dagger", item_category: "Weapon", subcategory: "Dagger" },
-
-    // Blacksmithing Heavy Armor (7)
-    { crafting_type: "Blacksmithing", equipment_type: "Cuirass", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Chest" },
-    { crafting_type: "Blacksmithing", equipment_type: "Sabatons", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Feet" },
-    { crafting_type: "Blacksmithing", equipment_type: "Gauntlets", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Hands" },
-    { crafting_type: "Blacksmithing", equipment_type: "Helm", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Head" },
-    { crafting_type: "Blacksmithing", equipment_type: "Greaves", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Legs" },
-    { crafting_type: "Blacksmithing", equipment_type: "Pauldrons", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Shoulders" },
-    { crafting_type: "Blacksmithing", equipment_type: "Girdle", item_category: "Armor", subcategory: "Heavy Armor", slot_type: "Waist" },
-
-    // Clothier Light Armor (7)
-    { crafting_type: "Clothier", equipment_type: "Robe", item_category: "Armor", subcategory: "Light Armor", slot_type: "Chest" },
-    { crafting_type: "Clothier", equipment_type: "Shoes", item_category: "Armor", subcategory: "Light Armor", slot_type: "Feet" },
-    { crafting_type: "Clothier", equipment_type: "Gloves", item_category: "Armor", subcategory: "Light Armor", slot_type: "Hands" },
-    { crafting_type: "Clothier", equipment_type: "Hat", item_category: "Armor", subcategory: "Light Armor", slot_type: "Head" },
-    { crafting_type: "Clothier", equipment_type: "Breeches", item_category: "Armor", subcategory: "Light Armor", slot_type: "Legs" },
-    { crafting_type: "Clothier", equipment_type: "Epaulets", item_category: "Armor", subcategory: "Light Armor", slot_type: "Shoulders" },
-    { crafting_type: "Clothier", equipment_type: "Sash", item_category: "Armor", subcategory: "Light Armor", slot_type: "Waist" },
-
-    // Clothier Medium Armor (7)
-    { crafting_type: "Clothier", equipment_type: "Jack", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Chest" },
-    { crafting_type: "Clothier", equipment_type: "Boots", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Feet" },
-    { crafting_type: "Clothier", equipment_type: "Bracers", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Hands" },
-    { crafting_type: "Clothier", equipment_type: "Helmet", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Head" },
-    { crafting_type: "Clothier", equipment_type: "Guards", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Legs" },
-    { crafting_type: "Clothier", equipment_type: "Arm Cops", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Shoulders" },
-    { crafting_type: "Clothier", equipment_type: "Belt", item_category: "Armor", subcategory: "Medium Armor", slot_type: "Waist" },
-
-    // Woodworking (6)
-    { crafting_type: "Woodworking", equipment_type: "Bow", item_category: "Weapon", subcategory: "Bow" },
-    { crafting_type: "Woodworking", equipment_type: "Inferno Staff", item_category: "Weapon", subcategory: "Destruction Staff" },
-    { crafting_type: "Woodworking", equipment_type: "Ice Staff", item_category: "Weapon", subcategory: "Destruction Staff" },
-    { crafting_type: "Woodworking", equipment_type: "Lightning Staff", item_category: "Weapon", subcategory: "Destruction Staff" },
-    { crafting_type: "Woodworking", equipment_type: "Restoration Staff", item_category: "Weapon", subcategory: "Restoration Staff" },
-    { crafting_type: "Woodworking", equipment_type: "Shield", item_category: "Armor", subcategory: "Shield", slot_type: "Shield" },
-
-    // Jewelry (2)
-    { crafting_type: "Jewelry", equipment_type: "Necklace", item_category: "Jewelry", subcategory: "Necklace", slot_type: "Necklace" },
-    { crafting_type: "Jewelry", equipment_type: "Ring", item_category: "Jewelry", subcategory: "Ring", slot_type: "Ring" }
-];
-
-/**
- * Ensures a character's trait research table is populated with default UNKNOWN rows.
- */
-async function ensureCharacterTraitsInitialized(characterId, run, get) {
-    const existing = await get(`SELECT COUNT(*) as count FROM character_trait_research WHERE character_id = ?;`, [characterId]);
-    if (existing && existing.count > 0) return;
-
-    const insertStatements = [];
-    for (const eq of ESO_RESEARCH_EQUIPMENT_LINES) {
-        const traits = ESO_TRAIT_DEFINITIONS[eq.item_category] || ESO_TRAIT_DEFINITIONS.Armor;
-        for (const t of traits) {
-            insertStatements.push([characterId, eq.crafting_type, eq.equipment_type, t.id, t.name, 'UNKNOWN']);
-        }
-    }
-
-    const BATCH_SIZE = 50;
-    for (let i = 0; i < insertStatements.length; i += BATCH_SIZE) {
-        const batch = insertStatements.slice(i, i + BATCH_SIZE);
-        const placeholders = batch.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
-        const values = batch.flat();
-        await run(`
-            INSERT OR IGNORE INTO character_trait_research 
-            (character_id, crafting_type, equipment_type, trait_id, trait_name, research_status) 
-            VALUES ${placeholders};
-        `, values);
-    }
-}
-
 /**
  * GET /api/characters/:id/traits
  * Returns the complete 9-trait research matrix for a character.
@@ -3600,7 +3496,7 @@ app.get("/api/characters/:id/traits", ownCharacterFromPath, async (req, res) => 
     const character = req.character;
     const characterId = character.id;
     try {
-        await withTransaction(dbPath, (run, get) => ensureCharacterTraitsInitialized(characterId, run, get));
+        await withTransaction(dbPath, (run, get) => ensureResearchRows(characterId, run, get));
 
         const rows = await dbAll(`
             SELECT * FROM character_trait_research 
@@ -3667,7 +3563,7 @@ app.post("/api/characters/:id/traits", ownCharacterFromPath, async (req, res) =>
     const characterId = req.character.id;
     try {
         const updatedCount = await withTransaction(dbPath, async (run, get) => {
-            await ensureCharacterTraitsInitialized(characterId, run, get);
+            await ensureResearchRows(characterId, run, get);
 
             const { updates = [], equipment_type, trait_id, research_status, started_at, completes_at } = req.body;
             const traitUpdates = updates.length > 0 ? updates : (equipment_type && trait_id !== undefined && research_status ? [{ equipment_type, trait_id, research_status, started_at, completes_at }] : []);
@@ -3711,10 +3607,10 @@ app.get("/api/characters/:id/trait-matches", ownCharacterFromPath, async (req, r
     const character = req.character;
     const characterId = character.id;
     const server = req.query.server === "EU" ? "EU" : "NA";
-    const limitPerTrait = req.query.limit_per_trait ? parseInt(req.query.limit_per_trait, 10) : 3;
+    const limitPerTrait = Math.min(Math.max(parseInt(req.query.limit_per_trait, 10) || 3, 1), 10);
 
     try {
-        await withTransaction(dbPath, (run, get) => ensureCharacterTraitsInitialized(characterId, run, get));
+        await withTransaction(dbPath, (run, get) => ensureResearchRows(characterId, run, get));
 
         // Get missing unknown traits
         const missingTraits = await dbAll(`
@@ -3723,66 +3619,9 @@ app.get("/api/characters/:id/trait-matches", ownCharacterFromPath, async (req, r
             ORDER BY crafting_type ASC, equipment_type ASC, trait_id ASC;
         `, [characterId]);
 
-        const matchesByTrait = [];
-        let totalFodderFound = 0;
-        let estimatedCost = 0;
-
-        for (const mt of missingTraits) {
-            const searchKeyword = mt.equipment_type;
-
-            const listings = await dbAll(`
-                SELECT 
-                    gtl.id as listing_id,
-                    gtl.game_item_id,
-                    COALESCE(gtl.item_name, i.name) as item_name,
-                    COALESCE(i.icon_url, '/esoui/art/icons/gear_generic.dds') as icon_url,
-                    gtl.price,
-                    gtl.quantity,
-                    gtl.guild_name,
-                    gtl.location,
-                    gtl.seller_name,
-                    gtl.quality,
-                    gtl.server
-                FROM guild_trader_active_listings gtl
-                JOIN items i ON i.game_item_id = gtl.game_item_id
-                WHERE gtl.server = ?
-                  AND gtl.trait_id = ?
-                  AND (
-                      i.name LIKE ? 
-                      OR (gtl.item_name IS NOT NULL AND gtl.item_name LIKE ?)
-                      OR (i.subcategory IS NOT NULL AND i.subcategory LIKE ?)
-                  )
-                  AND gtl.price > 0
-                ORDER BY gtl.price ASC
-                LIMIT ?;
-            `, [server, mt.trait_id, `%${searchKeyword}%`, `%${searchKeyword}%`, `%${searchKeyword}%`, limitPerTrait]);
-
-            if (listings.length > 0) {
-                totalFodderFound += listings.length;
-                const cheapestListing = listings[0];
-                estimatedCost += cheapestListing.price;
-
-                matchesByTrait.push({
-                    crafting_type: mt.crafting_type,
-                    equipment_type: mt.equipment_type,
-                    trait_id: mt.trait_id,
-                    trait_name: mt.trait_name,
-                    cheapest_price: cheapestListing.price,
-                    cheapest_listing: cheapestListing,
-                    all_listings: listings
-                });
-            } else {
-                matchesByTrait.push({
-                    crafting_type: mt.crafting_type,
-                    equipment_type: mt.equipment_type,
-                    trait_id: mt.trait_id,
-                    trait_name: mt.trait_name,
-                    cheapest_price: null,
-                    cheapest_listing: null,
-                    all_listings: []
-                });
-            }
-        }
+        const matchesByTrait = await findResearchListings(dbAll, server, missingTraits, limitPerTrait);
+        const totalFodderFound = matchesByTrait.reduce((sum, match) => sum + match.all_listings.length, 0);
+        const estimatedCost = matchesByTrait.reduce((sum, match) => sum + (match.cheapest_price || 0), 0);
 
         const availableMatches = matchesByTrait.filter(m => m.cheapest_price !== null);
 
