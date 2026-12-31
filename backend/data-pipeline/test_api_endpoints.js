@@ -947,6 +947,21 @@ async function runTests() {
         }
         console.log("   Unauthenticated build deletion correctly rejected (401)!");
 
+        const setSearch = await httpGet("/api/builds?search=Order%27s%20Wrath&limit=100");
+        assert.equal(setSearch.data.builds.filter(row => row.id === customBuildId).length, 1);
+        await testDbRun(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<55)
+            INSERT INTO builds(title, class, role, author)
+            SELECT 'Pagination test ' || n, 'Arcanist', 'Tank', 'isolated-build-test' FROM seq`);
+        const buildTail = await httpGet("/api/builds?search=isolated-build-test&limit=5&offset=50");
+        assert.equal(buildTail.data.total, 55);
+        assert.equal(buildTail.data.builds.length, 5);
+        assert.deepEqual(buildTail.data.builds.map(row => row.title),
+            [5, 4, 3, 2, 1].map(n => 'Pagination test ' + n));
+        const emptyBuildPage = await httpGet("/api/builds?search=isolated-build-test&offset=60");
+        assert.equal(emptyBuildPage.data.total, 55);
+        assert.equal(emptyBuildPage.data.count, 0);
+        await testDbRun("DELETE FROM builds WHERE author = 'isolated-build-test'");
+
         // Delete custom build with authentication
         const deleteBuildRes = await httpDelete(`/api/builds/${customBuildId}`, { 'Authorization': `Bearer ${bypassRes.data.token}` });
         if (deleteBuildRes.status !== 200) {
@@ -964,7 +979,9 @@ async function runTests() {
         }, { 'Authorization': `Bearer ${bypassRes.data.token}` });
 
         const testCharId = testCharRes.data.character.id;
-        const diffRes = await httpGet(`/api/builds/${firstBuildId}/diff/${testCharId}`);
+        const diffPath = `/api/builds/${firstBuildId}/diff/${testCharId}`;
+        assert.equal((await httpGet(diffPath)).status, 401);
+        const diffRes = await httpGet(diffPath, { Authorization: `Bearer ${bypassRes.data.token}` });
         if (diffRes.status !== 200 || diffRes.data.completion_rate === undefined || !Array.isArray(diffRes.data.slot_diffs)) {
             throw new Error(`Expected diff response, got ${JSON.stringify(diffRes.data)}`);
         }
@@ -1202,6 +1219,31 @@ async function runTests() {
         });
         if (selfClaimRes.status !== 400) throw new Error(`Expected 400 for self claim, got ${selfClaimRes.status}`);
 
+        const ownedRequestAuth = { Authorization: `Bearer ${bypassRes.data.token}` };
+        const otherRequestAuth = { Authorization: `Bearer ${user2BypassRes.data.token}` };
+        const { data: participantDetail } = await httpGet(`/api/requests/${testRequestId}`, ownedRequestAuth);
+        assert.equal(participantDetail.delivery_notes, "Please send C.O.D. promptly!");
+        for (const caller of [{}, otherRequestAuth]) {
+            const { status, data } = await httpGet(`/api/requests/${testRequestId}`, caller);
+            assert.equal(status, 200);
+            for (const key of ["user_id","claimed_by_user_id","buyer_character_id","delivery_notes","buyer_display_handle","claimed_by_handle"]) {
+                assert.equal(Object.hasOwn(data, key), false);
+            }
+        }
+        assert.equal((await httpGet("/api/requests/mine")).status, 401);
+        assert.equal((await httpGet("/api/requests?limit=-1")).status, 400);
+        const nextOwner = await testDbAll("SELECT id FROM users WHERE id <> ? LIMIT 1", [participantDetail.user_id]);
+        await testDbRun(`WITH RECURSIVE n(v) AS (SELECT 1 UNION ALL SELECT v+1 FROM n WHERE v<105)
+            INSERT INTO trade_requests (user_id,request_type,server,buyer_display_handle,game_item_id,item_name,
+            quantity,offered_gold_price,expires_at) SELECT ?, 'WTB','NA','test',1129,'Paging fixture',1,10,
+            datetime('now','+1 day') FROM n`, [nextOwner[0].id]);
+        const publicPage = await httpGet("/api/requests?limit=100");
+        assert.ok(publicPage.data.total > 100 && !publicPage.data.requests.some(row => row.id === testRequestId));
+        const mine = await httpGet("/api/requests/mine?view=POSTED&limit=12", ownedRequestAuth);
+        assert.ok(mine.data.requests.some(row => row.id === testRequestId));
+        assert.ok(!((await httpGet("/api/requests/mine?view=ALL", otherRequestAuth)).data.requests.some(row => row.id === testRequestId)));
+        assert.equal((await httpGet(`/api/requests/${testRequestId}`)).data.status, "OPEN");
+
         // User 2 claims
         const user2ClaimRes = await httpPatch(`/api/requests/${testRequestId}/claim`, {}, {
             'Authorization': `Bearer ${user2BypassRes.data.token}`
@@ -1279,6 +1321,10 @@ async function runTests() {
         if (authDeleteReq.status !== 200 || !authDeleteReq.data.success) {
             throw new Error(`Expected 200 on owner delete request, got ${JSON.stringify(authDeleteReq.data)}`);
         }
+        assert.equal((await httpGet(`/api/requests/${req2Id}`)).status, 404);
+        assert.equal((await httpGet(`/api/requests/${req2Id}`, otherRequestAuth)).status, 404);
+        assert.equal((await httpGet(`/api/requests/${req2Id}`, ownedRequestAuth)).data.status, "CANCELLED");
+        assert.ok((await httpGet("/api/requests/mine?view=HISTORY", ownedRequestAuth)).data.requests.some(row => row.id === req2Id));
         console.log("   Trade request cancellation and IDOR protection verified!");
 
         console.log("\n54. Testing GET /api/requests filterable feed...");

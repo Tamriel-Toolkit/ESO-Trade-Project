@@ -1,16 +1,42 @@
-# ESO Marketplace — Gilded Exchange
+# Design rules
 
-## Approval and scope
+The site should look and read like a tool made by a player for other players. If a sentence, icon or border could be removed and nobody would miss it, remove it. This replaces the earlier "Gilded Exchange" direction; the files in `docs/design/issue-132` are kept as history only.
 
-On **6 September 2026**, the owner approved concept **C — Gilded Exchange** as the desired general vibe, authorized the **full restyle plus rename**, and selected **ESO Marketplace** as the user-facing product name. On **15 September**, the owner authorized upgrading the running app to the constructed version. A/B remain historical comparisons. Shipping approval does not waive outstanding technical accessibility or individual issue acceptance checks.
+## Words
 
-Reference: [C composition and captures](design/issue-132/README.md), [integrated implementation review](design/issue-132/IMPLEMENTATION.md), and [15 September follow-up](design/issue-132/FOLLOWUP.md). Delivery umbrella: [#132](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/issues/132); shared foundations: #104; page coverage: #119–131. The component-test foundation associated with #80 is included in this delivery: Vitest, React Testing Library, a DOM environment, shared setup, and 71 passing checks across nine suites. This evidence does not automatically close #80 or the individual page issues; their acceptance remains subject to review.
+- A page has a title and at most one short sentence under it. Most pages need only the title.
+- Say what the thing is. No slogans, no lists of three benefits, no scene-setting, no congratulating the user.
+- ESO words are for real names: items, sets, traits, zones, guild traders, alliances, C.O.D. mail. Don't use them as decoration.
 
-**Approved scope exception:** retire user-facing Item Catalog browsing and its promotional counts. Marketplace now shows guild trader listings only. Keep the internal item metadata, taxonomy, icons, set lookup, and request/build item selection that support existing workflows. Legacy catalog links and presets open listings with their other filters preserved.
+| Use | Don't use |
+| --- | --- |
+| price, offer | bounty |
+| characters | roster |
+| gear | loadout |
+| server | realm, megaserver |
+| guild trader | kiosk |
+| seller, buyer | merchant, adventurer |
+| listing, last seen | observation, scan, logged, parsed |
+| Unknown location, Unknown guild | an invented place or guild name |
 
-## Identity
+- Sentence case everywhere. No emoji and no all-caps labels.
+- Buttons say what happens: "Post request", "Clear filters".
+- Errors say what went wrong and what to do: "Couldn't load listings. Try again."
+- An empty page and a search without matches are different messages.
 
-The signature is charcoal-and-gold metalwork, recognizable ESO item art, Cinzel identity, and aligned trading information. It should feel like a crafted guild trading house with a practical working interface. Preserve the ESO square and existing icon language; no new logo or official endorsement is introduced.
+`frontend/src/__tests__/copy.test.js` fails when a banned word appears in the interface.
+
+## Look
+
+- One sans-serif family. Hierarchy comes from size and weight.
+- Separate things with space or one thin line. Don't put boxes inside boxes.
+- At most one gold button per view. Everything else is a plain button or a link.
+- Icons only where they carry meaning, such as item art, close and sort direction. No icon next to a heading.
+- No gradients, glows, shadows, corner brackets or small label above a title.
+- Item art and quality colors are the only decoration. Quality always has a text label too.
+- Lists of things with prices are tables on wide screens and two-line rows on phones.
+
+## Colors
 
 | Token | CSS Variable / Tailwind Utility | Value | Use |
 | --- | --- | --- | --- |
@@ -22,13 +48,12 @@ The signature is charcoal-and-gold metalwork, recognizable ESO item art, Cinzel 
 | Surface Subtle | `--surface-subtle` / `bg-surface-subtle` | `#171719` | Recessed equipment and summary wells |
 | Foreground | `--foreground` / `text-foreground` | `#efe5cf` | Main content |
 | Muted foreground | `--muted-foreground` / `text-muted-foreground` | `#afa797` | Secondary text |
-| Primary | `--primary` / `text-primary`, `bg-primary` | `#e6c15a` | Gold identity, selection, and prices |
+| Primary | `--primary` / `text-primary`, `bg-primary` | `#e6c15a` | Main button, selection and links |
 | Primary foreground | `--primary-foreground` / `text-primary-foreground` | `#171510` | Text on gold buttons |
 | Primary hover | `--primary-hover` / `bg-primary-hover`, `text-primary-hover` | `#f0d07a` | Interactive gold hover state and emphasized totals |
-| Primary inset | `--primary-inset` / `border-primary-inset` | `#9e8139` | Inner bevel frame on primary gold actions |
 | Border | `--border` / `border-border` | `#403c33` | Decorative separators |
-| Border accent | `--border-accent` / `border-border-accent` | `#867044` | Warm gold card hover and ornamental frame border |
-| Border subtle | `--border-subtle` / `border-border-subtle` | `#665132` | Subtle warm gold border for timers, badges, and plinths |
+| Border accent | `--border-accent` / `border-border-accent` | `#867044` | Selected and hovered edges |
+| Border subtle | `--border-subtle` / `border-border-subtle` | `#665132` | Subtle dividers |
 | Input boundary | `--input` / `border-input` | `#8c806b` | Essential field edges |
 | Focus | `--ring` / `outline-ring` | `#e6c15a` | Unobscured keyboard outline |
 
@@ -44,8 +69,8 @@ All semantic foreground, status, and ESO quality tokens maintain $\ge 4.5:1$ con
 | Quality 4 (Epic) | Epic | `--quality-epic` / `text-quality-epic`, `border-quality-epic` | `#c084fc` | Epic (purple) item labels and borders |
 | Quality 5 (Legendary) | Legendary | `--quality-legendary` / `text-quality-legendary`, `border-quality-legendary` | `#e6c15a` | Legendary (gold) item labels and borders |
 | Status | Success / Deal | `--status-success` / `text-status-success` | `#81d6a1` | Below-average deal indicators and completion feedback |
-| Status | Warning / Stale | `--status-warning` / `text-status-warning` | `#f0c36d` | Stale scan warnings and expiring claim timers |
-| Status | Info | `--status-info` / `text-status-info` | `#7dd3fc` | Fresh scan timestamps and informational badges |
+| Status | Warning / Stale | `--status-warning` / `text-status-warning` | `#f0c36d` | Old listings and claims about to expire |
+| Status | Info | `--status-info` / `text-status-info` | `#7dd3fc` | Informational text |
 | Status | Destructive | `--destructive` / `text-destructive` | `#fb9292` | Error banners and destructive actions |
 | Alliance | Aldmeri Dominion | `--alliance-ad` / `text-alliance-ad` | `#e6c15a` | Aldmeri Dominion semantic accent |
 | Alliance | Ebonheart Pact | `--alliance-ep` / `text-alliance-ep` | `#f87171` | Ebonheart Pact semantic accent |
@@ -56,36 +81,12 @@ All semantic foreground, status, and ESO quality tokens maintain $\ge 4.5:1$ con
 - **Control heights**: `--control-xs` (`32px` / `2rem`), `--control-sm` (`36px` / `2.25rem`), `--control-md` (`40px` / `2.5rem`), `--control-lg` (`44px` / `2.75rem`).
 - **Spacing steps**: `--space-1` (`4px`), `--space-2` (`8px`), `--space-3` (`12px`), `--space-4` (`16px`), `--space-6` (`24px`), `--space-8` (`32px`).
 
-Tokens are declared in `frontend/src/styles/tokens.css` and exposed through Tailwind v4 `@theme inline` semantic utilities. ESO quality/alliance/status colors retain textual labels; they are not interchangeable brand accents. Fine separators are decorative; essential controls need stronger boundaries.
+Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in components.
 
-### Token Migration Status & Follow-Up Inventory (#104)
+## Before merging a UI change
 
-- **Fully migrated to semantic tokens (zero raw hex literals)**:
-  - All shared stylesheets: `frontend/src/index.css`, `frontend/src/styles/exchange.css`, `frontend/src/styles/home.css`, `frontend/src/styles/marketplace.css`, `frontend/src/styles/requests-builds.css`, and `frontend/src/styles/characters.css`.
-  - All shared UI primitives (`frontend/src/components/ui/*.jsx`, with `alliance-icons.jsx` retaining only intrinsic SVG crest artwork fills/strokes).
-  - Core pages and modals: `Home.jsx`, `Marketplace.jsx`, `Login.jsx`, `RequestBoard.jsx`, `MyOrders.jsx`, `BuildExplorer.jsx`, `BuildPlanner.jsx`, `RequestCard.jsx`, `BuildCreatorModal.jsx`, and `BuildDetailModal.jsx`.
-- **Inventoried inline JSX hex classes deferred to dedicated page acceptance issues**:
-  - `frontend/src/pages/CharacterManager.jsx` (99 arbitrary hex class occurrences) and `frontend/src/components/character/CharacterProfileModal.jsx` (52 occurrences) → tracked under **[#129](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/issues/129)** (*Restyle Character Manager roster, creation dialog, and profile modal*).
-  - `frontend/src/components/character/AnatomicalEquipmentDiagram.jsx` (83 occurrences) and `frontend/src/pages/TraitTracker.jsx` (96 occurrences) → tracked under **[#130](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/issues/130)** (*Redesign Anatomical Equipment Diagram and Trait Research Matrix*).
-
-## Typography, composition, and motion
-
-- Self-hosted Cinzel 400/600 for brand, page titles, and a limited number of section headings. Sans-serif for item names, body, fields, utility menus, and numeric comparisons. System font fallbacks remain available.
-- Body/control 14–16px; secondary text 12–14px; section headings 18–22px; responsive page headings 28–36px. Use tabular numerals for quantities/prices. Preserve long authored names by wrapping, not shrinking into microtext.
-- Shared container and 16–32px responsive gutters; small spacing steps 4/8/12/16/24/32px. Cards apply padding once. Dense offer cards do not inherit the former empty 32px root bands.
-- Marketplace field labels reserve an 8px gap above controls, clear of the 2px focus outline plus its 3px offset. Do not fix label overlap by hiding or clipping keyboard focus.
-- Home uses the approved two-part guild marketplace/merchandise composition. Marketplace prioritizes search and compact offers. Requests prioritize specifications, offer, status, and role-dependent actions. Builds emphasize titles, set lists, and comparison data. Characters emphasize identity and readable equipment. Trait research remains a labeled matrix, not an ornamental picture.
-- Brief 120–200ms color/border feedback; no perpetual ambient motion, lift, or glow. Reduced motion disables decorative transitions while keeping visible focus/selection. Status, pending, errors, and copied states keep meaningful text.
-- Dialogs remain the same workflows, with viewport-bounded scrolling and reachable close/actions. Preserve existing information and improve keyboard/touch access. Responsive layout must never remove refinements or action destinations.
-
-## Naming and copy
-
-Use **ESO Marketplace** for app branding, the document title, account references, and the branded portion of existing generated clipboard messages. Keep **ESOTrade** for the addon; existing API/storage/package identifiers and Tamriel geography are unchanged. Do not rewrite user-authored build names, requests, handles, or item descriptions.
-
-Prefer concise task wording: Marketplace, Requests, My orders, Characters, Trait research, View equipment, Sign in. Preserve observed/recorded, unit/stack costs, timestamps, estimates, and other material qualifications. Do not imply guaranteed stock, official endorsement, successful sync, or capabilities the existing state does not establish.
-
-## Verification contract
-
-Before handoff, inventory retained controls and business behavior; run component tests, production build, and lint; review all routes and representative populated/empty/error/dialog states at 390/1440px with intermediate, short, and narrow widths. Check keyboard/focus, reduced motion, original icon delivery, overflow, and price/count semantics. Record real results and pre-existing failures; do not equate snapshots or direction approval with measured usability or final owner acceptance.
-
-Test setup follows [Vitest configuration](https://vitest.dev/config/) and [React Testing Library setup](https://testing-library.com/docs/react-testing-library/setup/). Tests and browser review use isolated existing reference data, never seeded production market records.
+- Text and controls keep the contrast checked in `design-tokens.test.js`.
+- Everything works with a keyboard, and focus returns to where it was when a dialog closes.
+- Check 375px and 1440px wide, plus loading, empty and error states. Nothing scrolls sideways.
+- Item icons go through `/api/icons/:filename`, never straight to another site.
+- Never add made-up listings to a real database to make a page look full.

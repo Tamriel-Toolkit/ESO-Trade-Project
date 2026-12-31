@@ -1,15 +1,15 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { RequestCard } from '../components/requests/RequestCard';
 import { RequestModal } from '../components/requests/RequestModal';
-import { RequestBoard } from '../pages/RequestBoard';
+import { RequestBoard, RequestDetails } from '../pages/RequestBoard';
 import { MyOrders } from '../pages/MyOrders';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: 1, eso_handle: '@Blake' } },
-  fetchTradeRequests: vi.fn(), fetchTradeRequestStats: vi.fn(), createTradeRequest: vi.fn(),
+  fetchTradeRequests: vi.fn(), fetchTradeRequest: vi.fn(), fetchTradeRequestStats: vi.fn(), createTradeRequest: vi.fn(),
   fetchCraftableSets: vi.fn(), apiFetch: vi.fn(),
   claimTradeRequest: vi.fn(), unclaimTradeRequest: vi.fn(), completeTradeRequest: vi.fn(),
   fulfillTradeRequest: vi.fn(), cancelTradeRequest: vi.fn(),
@@ -48,12 +48,12 @@ describe('request-card role and value parity', () => {
   it.each([
     ['OPEN', 1, 'Cancel request', 'onCancel'],
     ['OPEN', 3, 'Claim order', 'onClaim'],
-    ['IN_PROGRESS', 2, 'Mark completed', 'onComplete'],
+    ['IN_PROGRESS', 2, 'Mark as sent', 'onComplete'],
     ['IN_PROGRESS', 2, 'Release claim', 'onUnclaim'],
-    ['IN_PROGRESS', 1, 'Confirm & close', 'onFulfill'],
-    ['IN_PROGRESS', 1, 'Unassign', 'onUnclaim'],
-    ['COMPLETED', 1, 'Confirm delivery & close', 'onFulfill'],
-    ['COMPLETED', 1, 'Unassign', 'onUnclaim'],
+    ['IN_PROGRESS', 1, 'Confirm delivery', 'onFulfill'],
+    ['IN_PROGRESS', 1, 'Remove', 'onUnclaim'],
+    ['COMPLETED', 1, 'Confirm delivery', 'onFulfill'],
+    ['COMPLETED', 1, 'Remove', 'onUnclaim'],
     ['COMPLETED', 2, 'Release', 'onUnclaim'],
   ])('retains %s role %s action %s', (status, id, label, handler) => {
     const handlers = card({ request: { ...request, status }, currentUser: { id } });
@@ -79,16 +79,16 @@ describe('request-card role and value parity', () => {
     expect(screen.getByText('Trait: Divines')).toBeVisible();
     expect(new URL(screen.getByRole('img').src).pathname).toBe('/api/icons/gear_breton_light_head_a.png');
     fireEvent.click(screen.getByRole('button', { name: 'Copy whisper' }));
-    expect(writeText).toHaveBeenLastCalledWith('/w @Blake Hello! I can fulfill your crafting order for 2x Jade General’s Helm (70,000g C.O.D.).');
+    expect(writeText).toHaveBeenLastCalledWith('/w @Blake Hello! I can fulfill your crafting order for 2x Jade General’s Helm (140,000g C.O.D.).');
     fireEvent.click(screen.getByRole('button', { name: 'Copy C.O.D. note' }));
     expect(writeText).toHaveBeenLastCalledWith('2x Jade General’s Helm (Green Pact) - Requested on ESO Marketplace');
   });
 
   it('retains claim expiry and terminal status without adding transactional actions', () => {
     card({ request: { ...request, status: 'IN_PROGRESS', claim_expires_at: '2000-01-01T00:00:00Z' }, currentUser: { id: 3 } });
-    expect(screen.getByText('Claim Expired (Reverting)')).toBeVisible();
+    expect(screen.getByText('Claim expired')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Claim order' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Confirm & close' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm delivery' })).not.toBeInTheDocument();
   });
 });
 
@@ -101,30 +101,55 @@ describe('request workflow parity', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Request category' }), { target: { value: 'Apparel' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Request status' }), { target: { value: 'IN_PROGRESS' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort requests' }), { target: { value: 'gold_desc' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search requests by item, set, or handle' }), { target: { value: '  Jade  ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search requests by item or set' }), { target: { value: '  Jade  ' } });
     await waitFor(() => expect(mocks.fetchTradeRequests).toHaveBeenLastCalledWith({ server: 'NA', limit: 12, offset: 0, request_type: 'CRAFTING', category: 'Apparel', status: 'IN_PROGRESS', sort: 'gold_desc', search: 'Jade' }));
     await screen.findByRole('article');
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].offset).toBe(12));
     fireEvent.click(screen.getByRole('button', { name: 'EU', exact: true }));
     await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ server: 'EU', offset: 0 }));
-    expect(screen.getByRole('link', { name: 'My orders & claims →' })).toHaveAttribute('href', '/my-orders');
+    expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/my-orders');
   });
 
   it('keeps My Orders ownership/status tabs and signed-out routes', async () => {
-    mocks.fetchTradeRequests.mockResolvedValue({ requests: [request, { ...request, id: 2, user_id: 3, claimed_by_user_id: 1, status: 'IN_PROGRESS' }, { ...request, id: 3, status: 'FULFILLED' }, { ...request, id: 4, user_id: 4, claimed_by_user_id: 5 }], total: 4 });
+    mocks.fetchTradeRequests.mockImplementation(async ({ view, offset }) => {
+      const row = view === "CLAIMED" ? { ...request, user_id: 3, claimed_by_user_id: 1, status: "IN_PROGRESS" } :
+        view === "FULFILLED" ? { ...request, status: "FULFILLED" } : request;
+      return { requests: [{ ...row, id: offset + 1 }], total: 24 };
+    });
     const { unmount } = render(<MemoryRouter><MyOrders /></MemoryRouter>);
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Posted (1)' }));
-    expect(screen.getAllByRole('article')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Claimed (1)' }));
-    expect(screen.getByRole('button', { name: 'Mark completed' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Fulfilled (1)' }));
-    expect(screen.getByText('Fulfilled & closed')).toBeVisible();
+    await screen.findByRole('article');
+    expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ mine: true, view: 'ALL', offset: 0, limit: 12 });
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].offset).toBe(12));
+    fireEvent.click(screen.getByRole('button', { name: 'Posted' }));
+    await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ view:'POSTED', offset: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Claimed' }));
+    await screen.findByRole('button', { name: 'Mark as sent' });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ view: 'FULFILLED' }));
+    await waitFor(() => expect(within(screen.getByRole('article')).getAllByText('Done').length).toBeGreaterThan(0));
     unmount();
     mocks.auth.user = null;
     render(<MemoryRouter><MyOrders /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Sign in or register' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  });
+
+  it('offers retry after an error and links read-only details without performing a transition', async () => {
+    mocks.fetchTradeRequests.mockResolvedValueOnce({ error: 'Orders unavailable', requests: [], total: 0 })
+      .mockResolvedValueOnce({ requests: [request], total: 1 });
+    mocks.fetchTradeRequest.mockResolvedValue(request);
+    render(<MemoryRouter initialEntries={['/requests']}><Routes>
+      <Route path="/requests" element={<RequestBoard />} />
+      <Route path="/requests/:id" element={<RequestDetails />} />
+    </Routes></MemoryRouter>);
+    await screen.findByRole('alert');
+    expect(screen.queryByText('No requests')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(await screen.findByRole('link', { name: request.item_name }));
+    await screen.findByRole('heading', { name: 'Request details' });
+    expect(mocks.fetchTradeRequest).toHaveBeenCalledWith('1');
+    expect(mocks.claimTradeRequest).not.toHaveBeenCalled();
   });
 
   it('keeps selected-item configuration, offer arithmetic and request payload intact', async () => {
@@ -133,16 +158,16 @@ describe('request workflow parity', () => {
     const onClose = vi.fn(), onRequestCreated = vi.fn();
     render(<RequestModal isOpen defaultServer="EU" onClose={onClose} onRequestCreated={onRequestCreated} />);
     const dialog = screen.getByRole('dialog', { name: 'Post request' });
-    expect(within(dialog).getByRole('button', { name: 'Publish request' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Post request' })).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Item' }), { target: { value: 'tide' } });
     const result = await screen.findByRole('button', { name: /Tide-Born Feathers/ });
     result.focus();
     fireEvent.click(result);
-    expect(screen.getByRole('spinbutton', { name: 'Desired quantity' })).toHaveValue(8);
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(8);
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Gold offer per item' }), { target: { value: '2100' } });
     expect(screen.getByText('16,800g')).toBeVisible();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Delivery instructions' }), { target: { value: '  C.O.D. please  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish request' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note (optional)' }), { target: { value: '  C.O.D. please  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
     await waitFor(() => expect(mocks.createTradeRequest).toHaveBeenCalledExactlyOnceWith({ request_type: 'WTB', server: 'EU', buyer_display_handle: '@Blake', game_item_id: 1, item_name: selected.name, category: 'Materials', subcategory: 'Style Material', quantity: 8, quality: 1, trait_name: null, style_name: null, set_name: null, level_req: 50, cp_req: 160, offered_gold_price: 2100, delivery_notes: 'C.O.D. please' }));
     expect(onRequestCreated).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();

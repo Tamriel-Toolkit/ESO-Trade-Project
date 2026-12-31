@@ -475,16 +475,22 @@ export async function fetchTraitMarketMatches(characterId, { server = "NA", limi
 /**
  * Trade Request Board Client Functions
  */
+export async function fetchTradeRequest(id) {
+    const response = await apiFetch(`/api/requests/${encodeURIComponent(id)}`);
+    return safeJsonResponse(response, 'Unable to load this request.');
+}
+
 export async function fetchTradeRequests(queryParams = {}) {
     try {
         const params = new URLSearchParams();
-        Object.entries(queryParams).forEach(([key, val]) => {
+        const { mine, ...filters } = queryParams;
+        Object.entries(filters).forEach(([key, val]) => {
             if (val !== undefined && val !== null && val !== '') {
                 params.append(key, val);
             }
         });
 
-        const response = await apiFetch(`/api/requests?${params.toString()}`);
+        const response = await apiFetch(`/api/requests${mine ? "/mine" : ""}?${params.toString()}`);
         return await safeJsonResponse(response, 'Failed to fetch trade requests');
     } catch (error) {
         return { success: false, requests: [], total: 0, error: error.message };

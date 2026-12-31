@@ -30,7 +30,7 @@ const FOREGROUNDS = [
   'quality-legendary',
 ];
 
-describe('Gilded Exchange token contract (#104)', () => {
+describe('color tokens (#104)', () => {
   it.each(SURFACES)('keeps body, metadata, gold, status, and ESO quality text readable on %s', background => {
     for (const foreground of FOREGROUNDS) {
       expect(contrast(foreground, background), `${foreground} on ${background}`).toBeGreaterThanOrEqual(4.5);
@@ -85,9 +85,8 @@ describe('Gilded Exchange token contract (#104)', () => {
     }
   });
 
-  it('serves the existing heading family locally and keeps reduced-motion feedback', () => {
-    expect(css).toContain("url('/fonts/cinzel-latin-400-normal.woff2')");
-    expect(css).toContain("url('/fonts/cinzel-latin-600-normal.woff2')");
+  it('uses one font family and keeps reduced-motion and focus styles', () => {
+    expect(css).not.toMatch(/@font-face|--heading|Cinzel/);
     const globalStyles = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
     expect(globalStyles).toContain('prefers-reduced-motion: reduce');
     expect(globalStyles).toContain(':focus-visible');

@@ -34,7 +34,7 @@ const helmet = require("helmet");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const crypto = require("crypto");
-const { rateLimit } = require("express-rate-limit");
+const { createRateLimits } = require("./rate_limits");
 const sqlite3 = require("sqlite3").verbose();
 const { seedCuratedMetaBuilds } = require("./curated_builds");
 const { createSchemaMigrationRunner } = require("./database_helpers");
@@ -107,36 +107,8 @@ app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
 
-// Rate Limiting Middleware
-const generalLimiter = rateLimit({
-    windowMs: 60 * 1000, // 1 minute
-    limit: 100, // 100 requests per minute per IP
-    standardHeaders: true,
-    legacyHeaders: true,
-    skip: () => process.env.NODE_ENV === "test",
-    message: { error: "Too many requests from this IP, please try again after a minute." }
-});
-
-const authLimiter = rateLimit({
-    windowMs: 60 * 1000, // 1 minute
-    limit: 10, // 10 auth attempts per minute per IP
-    standardHeaders: true,
-    legacyHeaders: true,
-    skip: () => process.env.NODE_ENV === "test",
-    message: { error: "Too many authentication attempts. Please try again after a minute." }
-});
-
-const batchUploadLimiter = rateLimit({
-    windowMs: 60 * 1000, // 1 minute
-    limit: 10, // 10 batch uploads per minute per IP
-    standardHeaders: true,
-    legacyHeaders: true,
-    skip: () => process.env.NODE_ENV === "test",
-    message: { error: "Too many batch upload requests. Please slow down." }
-});
-
-app.use("/api/", generalLimiter);
-app.use("/api/auth/", authLimiter);
+const rateLimits = createRateLimits(() => process.env.NODE_ENV === "test");
+rateLimits.apply(app);
 
 const iconCacheDirectory = path.join(__dirname, "exports", "icon-cache");
 const iconFallbackPath = path.join(__dirname, "assets", "item-icon-fallback.svg");
@@ -188,12 +160,12 @@ app.get("/api/icons/:filename", async (req, res) => {
         const cachedPath = await cacheCatalogIcon(filename);
         res.set("Cross-Origin-Resource-Policy", "cross-origin");
         res.set("Cache-Control", "public, max-age=2592000, immutable");
-        return res.type("png").sendFile(cachedPath);
+        return res.type("png").sendFile(path.basename(cachedPath), { root: iconCacheDirectory });
     } catch (err) {
         console.warn(`Using the local icon fallback for ${filename}: ${err.message}`);
         res.set("Cross-Origin-Resource-Policy", "cross-origin");
         res.set("Cache-Control", "public, max-age=300");
-        return res.type("svg").sendFile(iconFallbackPath);
+        return res.type("svg").sendFile(path.basename(iconFallbackPath), { root: path.dirname(iconFallbackPath) });
     }
 });
 
@@ -970,16 +942,16 @@ const TTL_PURGE_INTERVAL_MS = 60 * 60 * 1000;
  */
 app.get("/api/status", async (req, res) => {
     try {
-        const listingRow = await dbGet("SELECT COUNT(*) as count, MAX(discovered_at) as latest_scan FROM guild_trader_active_listings");
+        const listingRow = await dbGet("SELECT COUNT(*) as count, MAX(discovered_at) as latest_scan FROM guild_trader_active_listings WHERE server = 'NA'");
         const catalogRow = await dbGet(`SELECT COUNT(*) as count FROM ${catalogIdentityTable}`);
-        const charRow = await dbGet("SELECT MAX(last_sync_at) as latest_char_sync FROM characters");
+
         
         res.json({
             success: true,
             status: "online",
             active_listings: listingRow ? listingRow.count : 0,
             catalog_items: catalogRow ? catalogRow.count : 0,
-            latest_scan_at: listingRow?.latest_scan || charRow?.latest_char_sync || null
+            latest_scan_at: listingRow?.latest_scan || null
         });
     } catch (err) {
         res.status(500).json({ success: false, status: "offline", error: err.message });
@@ -1152,7 +1124,7 @@ app.get("/api/characters/:id/profile", async (req, res) => {
  * POST /api/characters/upload-gear
  * Receives JSON loadout payload containing BAG_WORN slots [0-13] and updates character_gear table.
  */
-app.post("/api/characters/upload-gear", batchUploadLimiter, async (req, res) => {
+app.post("/api/characters/upload-gear", rateLimits.batchUpload, async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
         return res.status(401).json({ error: "Authentication required to upload character gear." });
@@ -1238,7 +1210,7 @@ app.post("/api/characters/upload-gear", batchUploadLimiter, async (req, res) => 
  * POST /api/characters/upload-traits
  * Receives JSON trait research payload from watcher/addon and updates character_trait_research table.
  */
-app.post("/api/characters/upload-traits", batchUploadLimiter, async (req, res) => {
+app.post("/api/characters/upload-traits", rateLimits.batchUpload, async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
         return res.status(401).json({ error: "Authentication required to upload character traits." });
@@ -1943,9 +1915,18 @@ const TRAIT_NAME_TO_IDS = {
 app.get("/api/market/listings", async (req, res) => {
     let { search, category, subcategory, rarity, trait, location, server, min_price, max_price, min_value_index, hide_stale, max_age, limit, offset, sort } = req.query;
 
-    limit = Math.min(parseInt(limit, 10) || 20, 100);
-    offset = Math.max(parseInt(offset, 10) || 0, 0);
-    const targetServer = server || "NA";
+    const targetServer = server ?? "NA";
+    const targetPlatform = req.query.platform ?? "PC";
+    if (targetServer !== "NA" || targetPlatform !== "PC") {
+        return res.status(422).json({ code: "unsupported_market", error: "Listings are available for PC/Mac North America." });
+    }
+    const validInteger = value => typeof value === "string" && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+    if ((limit !== undefined && (!validInteger(limit) || Number(limit) < 1 || Number(limit) > 100)) ||
+        (offset !== undefined && !validInteger(offset))) {
+        return res.status(400).json({ error: "Use a limit from 1 to 100 and a nonnegative integer offset." });
+    }
+    limit = Number(limit ?? 20);
+    offset = Number(offset ?? 0);
 
     const conditions = ["gtl.server = ?"];
     const params = [targetServer];
@@ -2008,40 +1989,34 @@ app.get("/api/market/listings", async (req, res) => {
 
     const whereClause = " WHERE " + conditions.join(" AND ");
 
-    let orderBy = "ORDER BY value_index DESC, gtl.price ASC";
-    if (sort === "rarity_desc") orderBy = "ORDER BY item_rarity DESC, value_index DESC";
-    if (sort === "rarity_asc") orderBy = "ORDER BY item_rarity ASC, value_index DESC";
-    if (sort === "price_asc") orderBy = "ORDER BY gtl.price ASC";
-    if (sort === "price_desc") orderBy = "ORDER BY gtl.price DESC";
-    if (sort === "newest") orderBy = "ORDER BY gtl.discovered_at DESC";
-    if (sort === "trait_asc") orderBy = "ORDER BY gtl.trait_id ASC, value_index DESC";
-    if (sort === "trait_desc") orderBy = "ORDER BY gtl.trait_id DESC, value_index DESC";
-    orderBy += ", gtl.id ASC";
+    const sortOrders = {
+        newest: "discovered_at DESC",
+        price_asc: "price ASC",
+        price_desc: "price DESC",
+        stack_asc: "total_price ASC",
+        stack_desc: "total_price DESC",
+        value_index: "value_index DESC, price ASC",
+        rarity_desc: "item_rarity DESC, value_index DESC",
+        rarity_asc: "item_rarity ASC, value_index DESC",
+        trait_asc: "trait_id ASC, value_index DESC",
+        trait_desc: "trait_id DESC, value_index DESC"
+    };
+    if (sort !== undefined && (typeof sort !== "string" || !Object.hasOwn(sortOrders, sort))) {
+        return res.status(400).json({ error: "Unknown Marketplace sort order." });
+    }
+    const orderBy = sortOrders[sort ?? "newest"] + ", listing_id ASC";
 
     try {
-        const countQuery = `
-            SELECT COUNT(*) as total
-            FROM guild_trader_active_listings gtl
-            JOIN items i ON gtl.game_item_id = i.game_item_id
-            LEFT JOIN (
-                SELECT game_item_id, server,
-                       ROUND(AVG(price)) AS observed_avg_price
-                FROM guild_trader_active_listings
-                WHERE price > 0
-                GROUP BY game_item_id, server
-            ) obs ON gtl.game_item_id = obs.game_item_id AND gtl.server = obs.server
-            ${whereClause}
-        `;
-        const countResult = await dbGet(countQuery, params);
-        const total = countResult ? countResult.total : 0;
-
+        // The page and its true total share one SQLite read snapshot, even if
+        // the requested page becomes empty while another process ingests data.
         const query = `
+            WITH matched AS (
             SELECT 
                 gtl.id AS listing_id,
                 gtl.game_item_id,
                 gtl.server,
                 gtl.seller_name,
-                gtl.price,
+                CASE WHEN gtl.total_price IS NOT NULL AND gtl.quantity > 0 THEN CAST(gtl.total_price AS REAL) / gtl.quantity ELSE gtl.price END AS price,
                 COALESCE(gtl.total_price, ROUND(gtl.price * gtl.quantity)) AS total_price,
                 gtl.quantity,
                 gtl.active_stacks,
@@ -2076,12 +2051,17 @@ app.get("/api/market/listings", async (req, res) => {
                 GROUP BY game_item_id, server
             ) obs ON gtl.game_item_id = obs.game_item_id AND gtl.server = obs.server
             ${whereClause}
-            ${orderBy}
-            LIMIT ? OFFSET ?;
+            ), page AS (
+                SELECT * FROM matched ORDER BY ${orderBy} LIMIT ? OFFSET ?
+            ), tally AS (
+                SELECT COUNT(*) AS matched_count FROM matched
+            )
+            SELECT page.*, tally.matched_count FROM tally LEFT JOIN page ON 1=1 ORDER BY ${orderBy};
         `;
-        const rows = await dbAll(query, [...params, limit, offset]);
-
-        const listings = rows.map(row => {
+        const snapshot = await dbAll(query, [...params, limit, offset]);
+        const total = snapshot[0].matched_count;
+        const rows = snapshot.filter(row => row.listing_id !== null);
+        const listings = rows.map(({ matched_count, ...row }) => {
             try {
                 row.item_metadata = JSON.parse(row.item_metadata);
             } catch (e) {
@@ -2117,7 +2097,7 @@ app.get("/api/market/listings", async (req, res) => {
  * Accepts lifecycle-version-1 observations and purchases from authenticated native clients.
  * Commits them atomically so they are immediately visible to other web app users.
  */
-app.post("/api/market/upload-scans", batchUploadLimiter, async (req, res) => {
+app.post("/api/market/upload-scans", rateLimits.batchUpload, async (req, res) => {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
         return res.status(400).json({error: 'Expected an upload object.', code: 'INVALID_SOURCE_RECORD'});
     }
@@ -2849,7 +2829,7 @@ app.delete("/api/characters/:id", async (req, res) => {
             return res.status(403).json({ error: "Forbidden: You do not have permission to delete this character." });
         }
         await dbRun(`DELETE FROM characters WHERE id = ? AND user_id = ?;`, [charId, userId]);
-        res.json({ success: true, message: "Character removed from roster." });
+        res.json({ success: true, message: "Character removed." });
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
     }
@@ -2923,45 +2903,49 @@ app.get("/api/sets", (req, res) => {
  */
 app.get("/api/builds", async (req, res) => {
     const { class: buildClass, role, is_curated, search, limit = 50, offset = 0 } = req.query;
-    let query = `
-        SELECT 
-            b.*,
-            (SELECT COUNT(*) FROM build_items WHERE build_id = b.id) as total_items,
-            (SELECT COUNT(*) FROM build_items WHERE build_id = b.id AND is_tradeable = 1) as tradeable_items,
-            (SELECT COUNT(*) FROM build_items WHERE build_id = b.id AND is_tradeable = 0) as bop_items,
-            (SELECT GROUP_CONCAT(DISTINCT set_name) FROM build_items WHERE build_id = b.id) as distinct_sets
-        FROM builds b
-        WHERE 1=1
-    `;
+    const pageSize = Number(limit);
+    const start = Number(offset);
+    if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100 ||
+        !Number.isSafeInteger(start) || start < 0) {
+        return res.status(400).json({ error: "Use a limit from 1 to 100 and a nonnegative offset." });
+    }
+    const conditions = [];
     const params = [];
-
     if (buildClass && buildClass !== "All") {
-        query += ` AND (b.class = ? OR b.class = 'All')`;
+        conditions.push("(b.class = ? OR b.class = 'All')");
         params.push(buildClass);
     }
     if (role && role !== "All") {
-        query += ` AND b.role = ?`;
+        conditions.push("b.role = ?");
         params.push(role);
     }
     if (is_curated !== undefined && is_curated !== "") {
-        query += ` AND b.is_curated = ?`;
+        conditions.push("b.is_curated = ?");
         params.push(Number(is_curated));
     }
     if (search) {
-        query += ` AND (b.title LIKE ? OR b.description LIKE ? OR b.author LIKE ?)`;
-        params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+        conditions.push(`(b.title LIKE ? OR b.description LIKE ? OR b.author LIKE ? OR EXISTS (
+            SELECT 1 FROM build_items bi WHERE bi.build_id = b.id AND bi.set_name LIKE ?
+        ))`);
+        params.push(...Array(4).fill(`%${search}%`));
     }
-
-    query += ` ORDER BY b.is_curated DESC, b.created_at DESC LIMIT ? OFFSET ?;`;
-    params.push(Math.min(Number(limit) || 50, 100), Number(offset) || 0);
-
+    const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
     try {
-        const rows = await dbAll(query, params);
-        const builds = rows.map((r) => ({
-            ...r,
-            sets: r.distinct_sets ? r.distinct_sets.split(",") : []
+        const rows = await dbAll(`
+            WITH matches AS (SELECT b.* FROM builds b ${where}),
+                 page AS (SELECT * FROM matches ORDER BY is_curated DESC, created_at DESC, id DESC LIMIT ? OFFSET ?)
+            SELECT counts.total, p.*,
+                (SELECT COUNT(*) FROM build_items WHERE build_id = p.id) AS total_items,
+                (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 1) AS tradeable_items,
+                (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 0) AS bop_items,
+                (SELECT GROUP_CONCAT(DISTINCT set_name) FROM build_items WHERE build_id = p.id) AS distinct_sets
+            FROM (SELECT COUNT(*) AS total FROM matches) counts LEFT JOIN page p ON 1=1
+            ORDER BY p.is_curated DESC, p.created_at DESC, p.id DESC
+        `, [...params, pageSize, start]);
+        const builds = rows.filter(row => row.id != null).map(({ total, ...row }) => ({
+            ...row, sets: row.distinct_sets ? row.distinct_sets.split(",") : []
         }));
-        res.json({ success: true, count: builds.length, builds });
+        res.json({ success: true, total: rows[0].total, count: builds.length, builds });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -3355,7 +3339,7 @@ app.post("/api/builds", async (req, res) => {
                         it.enchantment || "Max Magicka",
                         it.quality || 4,
                         it.is_tradeable !== undefined ? it.is_tradeable : 1,
-                        it.source_location || "Tamriel",
+                        it.source_location || "Unknown location",
                         armorWeight,
                         weaponType
                     ]);
@@ -3418,7 +3402,10 @@ app.get("/api/builds/:id/diff/:character_id", async (req, res) => {
             return res.status(404).json({ error: "Build not found." });
         }
 
-        const character = await dbGet(`SELECT * FROM characters WHERE id = ?;`, [charId]);
+        res.set("Cache-Control", "private, no-store");
+        const viewer = await getAuthUserId(req);
+        if (!viewer) return res.status(401).json({ error: "Sign in to compare your character." });
+        const character = await dbGet(`SELECT * FROM characters WHERE id = ? AND user_id = ?;`, [charId, viewer]);
         if (!character) {
             return res.status(404).json({ error: "Character not found." });
         }
@@ -3513,6 +3500,11 @@ app.get("/api/builds/:id/deals", async (req, res) => {
         // If charId is passed, filter down to items not already equipped and matched
         let targetItemsToSearch = buildItems;
         if (charId) {
+            res.set("Cache-Control", "private, no-store");
+            const viewer = await getAuthUserId(req);
+            if (!viewer) return res.status(401).json({ error: "Sign in to compare your character." });
+            const owned = await dbGet("SELECT id FROM characters WHERE id = ? AND user_id = ?", [charId, viewer]);
+            if (!owned) return res.status(404).json({ error: "Character not found." });
             const charGear = await dbAll(`SELECT * FROM character_gear WHERE character_id = ?;`, [charId]);
             const equippedSlots = new Set();
             charGear.forEach((g) => {
@@ -3568,7 +3560,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                 else if (discount >= 15) dealBadge = "great";
                 else if (discount < 0) dealBadge = "above_market";
 
-                const zone = l.location || "Tamriel";
+                const zone = l.location || "Unknown location";
                 if (!zoneListings[zone]) zoneListings[zone] = [];
                 zoneListings[zone].push({
                     item_name: l.item_name || item.item_name,
@@ -4039,7 +4031,6 @@ app.get("/api/requests/craftable-sets", (req, res) => {
  * High-level statistics summary of active requests.
  */
 app.get("/api/requests/stats", (req, res) => {
-    cleanupTradeRequests();
     const { server } = req.query;
     const params = [];
     let serverClause = "";
@@ -4071,161 +4062,117 @@ app.get("/api/requests/stats", (req, res) => {
 });
 
 /**
- * GET /api/requests
- * Filterable feed of public crafting & WTB trade requests.
+ * The board and both personal-order routes share filters and paging. A single
+ * SQLite statement gives the count and the selected page the same snapshot.
  */
-app.get("/api/requests", (req, res) => {
-    cleanupTradeRequests();
-
-    let { 
-        server, 
-        request_type, 
-        status, 
-        category, 
-        subcategory, 
-        search, 
-        min_gold, 
-        max_gold, 
-        user_id, 
-        claimed_by, 
-        limit, 
-        offset, 
-        sort 
-    } = req.query;
-
-    limit = Math.min(parseInt(limit, 10) || 20, 100);
-    offset = Math.max(parseInt(offset, 10) || 0, 0);
-
+async function readTradeRequests(req, res) {
+    res.set("Cache-Control", "private, no-store");
+    const userId = await getAuthUserId(req);
+    const mine = req.path === "/api/requests/mine";
+    if (mine && !userId) return res.status(401).json({ error: "Sign in to view your orders." });
+    const q = req.query;
+    const positiveInt = value => typeof value === "string" && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+    const limit = q.limit === undefined ? 20 : Number(q.limit);
+    const offset = q.offset === undefined ? 0 : Number(q.offset);
+    if (Object.values(q).some(value => typeof value !== "string" || value.length > 200)
+            || (q.limit !== undefined && !positiveInt(q.limit)) || limit < 1 || limit > 100
+            || (q.offset !== undefined && !positiveInt(q.offset))
+            || (q.server && !["NA", "EU"].includes(q.server))
+            || (q.request_type && !["WTB", "CRAFTING"].includes(q.request_type))) {
+        return res.status(400).json({ error: "Invalid request filters or page." });
+    }
     const conditions = [];
     const params = [];
-
-    if (server && ['NA', 'EU'].includes(server)) {
-        conditions.push("tr.server = ?");
-        params.push(server);
+    function add(condition, ...values) {
+        conditions.push(condition);
+        params.push(...values);
     }
-    if (request_type && ['CRAFTING', 'WTB'].includes(request_type)) {
-        conditions.push("tr.request_type = ?");
-        params.push(request_type);
+    if (req.params.id !== undefined) {
+        if (!positiveInt(req.params.id) || Number(req.params.id) < 1) return res.status(404).json({ error: "Request not found." });
+        add("tr.id = ?", Number(req.params.id));
     }
-    if (status) {
-        if (status.includes(",")) {
-            const parts = status.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
-            const placeholders = parts.map(() => "?").join(", ");
-            conditions.push(`tr.status IN (${placeholders})`);
-            params.push(...parts);
-        } else if (status !== "ALL") {
-            conditions.push("tr.status = ?");
-            params.push(status.toUpperCase());
+    const active = "tr.status IN ('OPEN','IN_PROGRESS','COMPLETED')";
+    if (mine) {
+        add("(tr.user_id = ? OR tr.claimed_by_user_id = ?)", userId, userId);
+        switch (q.view || "ALL") {
+            case "ALL": add(active); break;
+            case "POSTED": add(active); add("tr.user_id = ?", userId); break;
+            case "CLAIMED": add("tr.status IN ('IN_PROGRESS','COMPLETED') AND tr.claimed_by_user_id = ?", userId); break;
+            case "FULFILLED": add("tr.status = 'FULFILLED'"); break;
+            case "HISTORY": add("tr.status IN ('FULFILLED','EXPIRED','CANCELLED')"); break;
+            default: return res.status(400).json({ error: "Unknown order view." });
         }
     } else {
-        // Default to active open/in-progress/completed requests
-        conditions.push("tr.status IN ('OPEN', 'IN_PROGRESS', 'COMPLETED')");
+        add("(tr.status NOT IN ('CANCELLED','EXPIRED') OR tr.user_id = ? OR tr.claimed_by_user_id = ?)", userId, userId);
+        if (q.status && q.status !== "ALL") {
+            const statuses = q.status.split(",").map(value => value.trim().toUpperCase());
+            if (!statuses.every(s => ["OPEN","IN_PROGRESS","COMPLETED","FULFILLED","CANCELLED","EXPIRED"].includes(s))) {
+                return res.status(400).json({ error: "Unknown request status." });
+            }
+            add(`tr.status IN (${statuses.map(() => "?").join(",")})`, ...statuses);
+        } else if (!q.status && !req.params.id) add(active);
     }
-    if (category) {
-        buildCategoryCondition("tr", category, conditions, params);
+    if (q.server) add("tr.server = ?", q.server);
+    if (q.request_type) add("tr.request_type = ?", q.request_type);
+    if (q.category) buildCategoryCondition("tr", q.category, conditions, params);
+    if (q.subcategory) buildSubcategoryCondition("tr", q.subcategory, conditions, params);
+    if (q.search) {
+        const pattern = `%${q.search}%`;
+        if (mine) add("(tr.item_name LIKE ? OR tr.set_name LIKE ? OR tr.delivery_notes LIKE ?)", pattern, pattern, pattern);
+        else add("(tr.item_name LIKE ? OR tr.set_name LIKE ?)", pattern, pattern);
     }
-    if (subcategory) {
-        buildSubcategoryCondition("tr", subcategory, conditions, params);
+    for (const [key, comparison] of [["min_gold", ">="], ["max_gold", "<="]]) {
+        if (!q[key]) continue;
+        if (!positiveInt(q[key])) return res.status(400).json({ error: "Invalid gold filter." });
+        add(`tr.offered_gold_price ${comparison} ?`, Number(q[key]));
     }
-    if (search) {
-        conditions.push("(tr.item_name LIKE ? OR tr.set_name LIKE ? OR tr.buyer_display_handle LIKE ?)");
-        params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    for (const [key, column] of [["user_id", "user_id"], ["claimed_by", "claimed_by_user_id"]]) {
+        if (!q[key]) continue;
+        if (!userId || !positiveInt(q[key]) || Number(q[key]) !== userId) return res.status(403).json({ error: "Participant filters apply to your own orders." });
+        add(`tr.${column} = ?`, userId);
     }
-    if (min_gold) {
-        conditions.push("tr.offered_gold_price >= ?");
-        params.push(parseInt(min_gold, 10));
-    }
-    if (max_gold) {
-        conditions.push("tr.offered_gold_price <= ?");
-        params.push(parseInt(max_gold, 10));
-    }
-    if (user_id) {
-        conditions.push("tr.user_id = ?");
-        params.push(parseInt(user_id, 10));
-    }
-    if (claimed_by) {
-        conditions.push("tr.claimed_by_user_id = ?");
-        params.push(parseInt(claimed_by, 10));
-    }
-
-    const whereClause = conditions.length > 0 ? " WHERE " + conditions.join(" AND ") : "";
-
-    let orderBy = "ORDER BY tr.created_at DESC";
-    if (sort === "gold_desc") orderBy = "ORDER BY tr.offered_gold_price DESC";
-    else if (sort === "gold_asc") orderBy = "ORDER BY tr.offered_gold_price ASC";
-    else if (sort === "expiring_soon") orderBy = "ORDER BY tr.expires_at ASC";
-    else if (sort === "quality_desc") orderBy = "ORDER BY tr.quality DESC";
-
-    const countQuery = `SELECT COUNT(*) as total FROM trade_requests tr ${whereClause}`;
-    const dataQuery = `
-        SELECT 
-            tr.id,
-            tr.user_id,
-            tr.request_type,
-            tr.server,
-            tr.buyer_character_id,
-            tr.buyer_display_handle,
-            tr.game_item_id,
-            tr.item_name,
-            tr.category,
-            tr.subcategory,
-            tr.quantity,
-            tr.quality,
-            tr.trait_id,
-            tr.trait_name,
-            tr.style_id,
-            tr.style_name,
-            tr.set_name,
-            tr.level_req,
-            tr.cp_req,
-            tr.offered_gold_price,
-            tr.delivery_notes,
-            tr.status,
-            tr.claimed_by_user_id,
-            tr.claimed_by_handle,
-            tr.claimed_at,
-            tr.claim_expires_at,
-            tr.fulfilled_at,
-            tr.created_at,
-            tr.expires_at,
-            i.icon_url,
-            i.rarity as item_rarity,
-            obs.observed_min_price,
-            obs.observed_max_price,
-            obs.observed_avg_price,
-            obs.observed_listing_count
-        FROM trade_requests tr
-        LEFT JOIN items i ON i.game_item_id = tr.game_item_id
-        LEFT JOIN (
-            SELECT game_item_id, server,
-                   MIN(price) AS observed_min_price,
-                   MAX(price) AS observed_max_price,
-                   ROUND(AVG(price)) AS observed_avg_price,
-                   COUNT(*) AS observed_listing_count
-            FROM guild_trader_active_listings
-            WHERE price > 0
-            GROUP BY game_item_id, server
-        ) obs ON obs.game_item_id = tr.game_item_id AND obs.server = tr.server
-        ${whereClause}
-        ${orderBy}
-        LIMIT ? OFFSET ?
-    `;
-
-    db.get(countQuery, params, (err, countRes) => {
-        if (err) return res.status(500).json({ error: err.message });
-        const total = countRes ? countRes.total : 0;
-
-        db.all(dataQuery, [...params, limit, offset], (err, rows) => {
-            if (err) return res.status(500).json({ error: err.message });
-            res.json({
-                total,
-                limit,
-                offset,
-                requests: rows
-            });
-        });
+    const sortColumns = { newest: "created_at DESC", gold_desc: "offered_gold_price DESC",
+        gold_asc: "offered_gold_price ASC", expiring_soon: "expires_at ASC", quality_desc: "quality DESC" };
+    if (q.sort && !Object.hasOwn(sortColumns, q.sort)) return res.status(400).json({ error: "Invalid request sort." });
+    const order = sortColumns[q.sort || "newest"];
+    const rows = await dbAll(`
+        WITH matched AS (SELECT tr.* FROM trade_requests tr WHERE ${conditions.join(" AND ")}),
+        page AS (SELECT * FROM matched ORDER BY ${order}, id DESC LIMIT ? OFFSET ?),
+        estimates AS (
+            SELECT a.game_item_id, a.server, MIN(a.price) AS observed_min_price, MAX(a.price) AS observed_max_price,
+                ROUND(AVG(a.price)) AS observed_avg_price, COUNT(*) AS observed_listing_count
+            FROM guild_trader_active_listings a JOIN (SELECT DISTINCT game_item_id,server FROM page) p
+                ON p.game_item_id=a.game_item_id AND p.server=a.server
+            WHERE a.price > 0 GROUP BY a.game_item_id,a.server
+        )
+        SELECT n.total, p.id,p.request_type,p.server,p.game_item_id,p.item_name,p.category,p.subcategory,
+            p.quantity,p.quality,p.trait_id,p.trait_name,p.style_id,p.style_name,p.set_name,p.level_req,p.cp_req,
+            p.offered_gold_price,p.status,p.created_at,p.expires_at,p.fulfilled_at,
+            p.user_id,p.claimed_by_user_id,p.buyer_character_id,p.delivery_notes,p.buyer_display_handle,
+            p.claimed_by_handle,p.claimed_at,p.claim_expires_at,i.icon_url,i.rarity AS item_rarity,
+            e.observed_min_price,e.observed_max_price,e.observed_avg_price,e.observed_listing_count
+        FROM (SELECT COUNT(*) AS total FROM matched) n LEFT JOIN page p ON 1
+        LEFT JOIN items i ON i.game_item_id=p.game_item_id
+        LEFT JOIN estimates e ON e.game_item_id=p.game_item_id AND e.server=p.server
+        ORDER BY p.${order},p.id DESC
+    `, [...params, limit, offset]);
+    const total = rows[0].total;
+    const requests = rows.filter(row => row.id !== null).map(row => {
+        delete row.total;
+        if (!userId || (row.user_id !== userId && row.claimed_by_user_id !== userId)) {
+            for (const key of ["user_id","claimed_by_user_id","buyer_character_id","delivery_notes","buyer_display_handle",
+                "claimed_by_handle","claimed_at","claim_expires_at"]) delete row[key];
+        }
+        return row;
     });
-});
+    if (req.params.id) return requests.length ? res.json(requests[0]) : res.status(404).json({ error: "Request not found." });
+    res.json({ requests, total, limit, offset });
+}
+
+app.get("/api/requests", readTradeRequests);
+app.get("/api/requests/mine", readTradeRequests);
+app.get("/api/requests/:id", readTradeRequests);
+
 
 /**
  * POST /api/requests
@@ -4268,11 +4215,23 @@ app.post("/api/requests", async (req, res) => {
     if (!game_item_id || !item_name) {
         return res.status(400).json({ error: "game_item_id and item_name are required." });
     }
-    const goldPrice = parseInt(offered_gold_price, 10);
-    if (isNaN(goldPrice) || goldPrice <= 0) {
-        return res.status(400).json({ error: "offered_gold_price must be a positive integer." });
+    const isPositiveInteger = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value)))
+        && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+    if (!isPositiveInteger(offered_gold_price) || !isPositiveInteger(quantity ?? 1)
+            || !Number.isSafeInteger(Number(offered_gold_price) * Number(quantity ?? 1))) {
+        return res.status(400).json({ error: "Quantity and offer must give a positive whole-gold total." });
     }
-    const qty = Math.max(parseInt(quantity, 10) || 1, 1);
+    if (typeof item_name !== 'string' || !item_name.trim() || !isPositiveInteger(game_item_id)
+            || (buyer_display_handle != null && typeof buyer_display_handle !== 'string')
+            || (delivery_notes != null && typeof delivery_notes !== 'string')) {
+        return res.status(400).json({ error: "Check the requested item and delivery details." });
+    }
+    if (buyer_character_id != null && (!isPositiveInteger(buyer_character_id) ||
+            !await dbGet("SELECT id FROM characters WHERE id=? AND user_id=?", [Number(buyer_character_id), userId]))) {
+        return res.status(400).json({ error: "Choose one of your characters." });
+    }
+    const goldPrice = Number(offered_gold_price);
+    const qty = Number(quantity ?? 1);
     const qual = Math.min(Math.max(parseInt(quality, 10) || 1, 1), 5);
 
     // Fetch user account info for handle
@@ -4320,7 +4279,7 @@ app.post("/api/requests", async (req, res) => {
             res.status(201).json({
                 success: true,
                 request_id: this.lastID,
-                message: "Trade request posted successfully!"
+                message: "Request posted."
             });
         });
     });
@@ -4335,8 +4294,8 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
     if (!userId) {
         return res.status(401).json({ error: "Authentication required to claim a trade request." });
     }
-    const requestId = parseInt(req.params.id, 10);
-    if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request ID." });
+    const requestId = Number(req.params.id);
+    if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
@@ -4345,7 +4304,7 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
             return res.status(400).json({ error: "You cannot claim your own trade request." });
         }
         if (row.status !== 'OPEN') {
-            return res.status(400).json({ error: `Cannot claim request with status '${row.status}'.` });
+            return res.status(409).json({ error: `Cannot claim request with status '${row.status}'.` });
         }
 
         db.get("SELECT username, eso_handle FROM users WHERE id = ?", [userId], (err, crafter) => {
@@ -4356,7 +4315,7 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
             queuedRun(`
                 UPDATE trade_requests 
                 SET status = 'IN_PROGRESS', claimed_by_user_id = ?, claimed_by_handle = ?, claimed_at = CURRENT_TIMESTAMP, claim_expires_at = ?
-                WHERE id = ? AND status = 'OPEN'
+                WHERE id = ? AND status = 'OPEN' AND datetime(expires_at) > datetime('now')
             `, [userId, crafterHandle, claimExpiresAt, requestId], function(err) {
                 if (err) return res.status(err.status || 500).json({ error: err.message });
                 if (this.changes === 0) {
@@ -4364,7 +4323,7 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
                 }
                 res.json({ 
                     success: true, 
-                    message: "Order claimed successfully! You have 24 hours to craft and deliver via in-game C.O.D. mail." 
+                    message: "Claimed. Send the item by C.O.D. mail within 24 hours." 
                 });
             });
         });
@@ -4379,8 +4338,8 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
 app.patch("/api/requests/:id/unclaim", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) return res.status(401).json({ error: "Authentication required." });
-    const requestId = parseInt(req.params.id, 10);
-    if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request ID." });
+    const requestId = Number(req.params.id);
+    if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
@@ -4393,15 +4352,17 @@ app.patch("/api/requests/:id/unclaim", async (req, res) => {
         const isBuyer = row.user_id === userId;
 
         if (!isClaimer && !isBuyer) {
-            return res.status(403).json({ error: "Only the claiming crafter or the requester who posted the bounty can unassign this claim." });
+            return res.status(403).json({ error: "Only the claiming crafter or the requester can unassign this claim." });
         }
 
         queuedRun(`
             UPDATE trade_requests 
             SET status = 'OPEN', claimed_by_user_id = NULL, claimed_by_handle = NULL, claimed_at = NULL, claim_expires_at = NULL
-            WHERE id = ?
-        `, [requestId], function(err) {
+            WHERE id = ? AND status = ? AND claimed_by_user_id IS ? AND user_id IS ?
+                AND (status <> 'IN_PROGRESS' OR claim_expires_at IS NULL OR datetime(claim_expires_at) > datetime('now'))
+        `, [requestId, row.status, row.claimed_by_user_id, row.user_id], function(err) {
             if (err) return res.status(err.status || 500).json({ error: err.message });
+            if (this.changes !== 1) return res.status(409).json({ error: "This request has changed. Check its current status." });
             res.json({ success: true, message: "Claim unassigned. Request is now open again." });
         });
     });
@@ -4414,8 +4375,8 @@ app.patch("/api/requests/:id/unclaim", async (req, res) => {
 app.patch("/api/requests/:id/complete", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) return res.status(401).json({ error: "Authentication required." });
-    const requestId = parseInt(req.params.id, 10);
-    if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request ID." });
+    const requestId = Number(req.params.id);
+    if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
@@ -4430,9 +4391,11 @@ app.patch("/api/requests/:id/complete", async (req, res) => {
         queuedRun(`
             UPDATE trade_requests 
             SET status = 'COMPLETED'
-            WHERE id = ?
-        `, [requestId], function(err) {
+            WHERE id = ? AND status = ? AND claimed_by_user_id IS ? AND user_id IS ?
+                AND (status <> 'IN_PROGRESS' OR claim_expires_at IS NULL OR datetime(claim_expires_at) > datetime('now'))
+        `, [requestId, row.status, row.claimed_by_user_id, row.user_id], function(err) {
             if (err) return res.status(err.status || 500).json({ error: err.message });
+            if (this.changes !== 1) return res.status(409).json({ error: "This request has changed. Check its current status." });
             res.json({ success: true, message: "Order marked as completed! Awaiting buyer confirmation." });
         });
     });
@@ -4445,14 +4408,14 @@ app.patch("/api/requests/:id/complete", async (req, res) => {
 app.patch("/api/requests/:id/fulfill", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) return res.status(401).json({ error: "Authentication required." });
-    const requestId = parseInt(req.params.id, 10);
-    if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request ID." });
+    const requestId = Number(req.params.id);
+    if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
         if (!row) return res.status(404).json({ error: "Trade request not found." });
-        if (row.status === 'FULFILLED') {
-            return res.status(400).json({ error: "Request is already marked as fulfilled." });
+        if (!['IN_PROGRESS','COMPLETED'].includes(row.status)) {
+            return res.status(409).json({ error: "This order must be claimed before delivery can be confirmed." });
         }
         if (row.user_id !== userId) {
             return res.status(403).json({ error: "Only the buyer who posted this request can confirm delivery and close it." });
@@ -4461,10 +4424,12 @@ app.patch("/api/requests/:id/fulfill", async (req, res) => {
         queuedRun(`
             UPDATE trade_requests 
             SET status = 'FULFILLED', fulfilled_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-        `, [requestId], function(err) {
+            WHERE id = ? AND status = ? AND claimed_by_user_id IS ? AND user_id IS ?
+                AND (status <> 'IN_PROGRESS' OR claim_expires_at IS NULL OR datetime(claim_expires_at) > datetime('now'))
+        `, [requestId, row.status, row.claimed_by_user_id, row.user_id], function(err) {
             if (err) return res.status(err.status || 500).json({ error: err.message });
-            res.json({ success: true, message: "Order confirmed and closed! Thank you for trading." });
+            if (this.changes !== 1) return res.status(409).json({ error: "This request has changed. Check its current status." });
+            res.json({ success: true, message: "Delivery confirmed." });
         });
     });
 });
@@ -4476,8 +4441,8 @@ app.patch("/api/requests/:id/fulfill", async (req, res) => {
 app.delete("/api/requests/:id", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) return res.status(401).json({ error: "Authentication required." });
-    const requestId = parseInt(req.params.id, 10);
-    if (isNaN(requestId)) return res.status(400).json({ error: "Invalid request ID." });
+    const requestId = Number(req.params.id);
+    if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
@@ -4485,25 +4450,22 @@ app.delete("/api/requests/:id", async (req, res) => {
         if (row.user_id !== userId) {
             return res.status(403).json({ error: "You can only cancel your own trade requests." });
         }
-        if (row.status === 'FULFILLED') {
-            return res.status(400).json({ error: "Cannot cancel an already fulfilled request." });
+        if (row.status !== 'OPEN') {
+            return res.status(409).json({ error: "Only open requests can be cancelled." });
         }
 
-        queuedRun("DELETE FROM trade_requests WHERE id = ?", [requestId], function(err) {
+        queuedRun("UPDATE trade_requests SET status='CANCELLED' WHERE id=? AND user_id=? AND status='OPEN'", [requestId, userId], function(err) {
             if (err) return res.status(err.status || 500).json({ error: err.message });
-            res.json({ success: true, message: "Trade request cancelled and removed." });
+            if (this.changes !== 1) return res.status(409).json({ error: "This request has changed. Check its current status." });
+            res.json({ success: true, message: "Request cancelled." });
         });
     });
 });
 
 function startServer() {
     if (server) return server;
-    // Start maintenance only after the catalog and schema are admitted.
-    const purgeListings = () => purgeExpiredListings().catch(err => console.error("[TTL Purge Error]", err.message));
-    setInterval(purgeListings, TTL_PURGE_INTERVAL_MS);
-    setTimeout(purgeListings, 2000);
-    setInterval(purgeExpiredSessions, 60 * 60 * 1000);
-    setTimeout(purgeExpiredSessions, 3000);
+    cleanupTradeRequests();
+    setInterval(cleanupTradeRequests, 60_000).unref();
     server = app.listen(PORT, () => {
         console.log(`Server is running on port ${PORT}`);
     });

@@ -1,9 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
-import { 
-    X, Shield, Search, AlertTriangle,
-    Lock, ShoppingCart, Save, RefreshCw
-} from "lucide-react";
+import { X, Shield, Search, AlertTriangle, ShoppingCart, Save, RefreshCw } from "lucide-react";
 import { createCustomBuild, fetchSets, resolveSetItem } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import { getEsoIconUrl } from "@/lib/utils";
@@ -191,12 +188,12 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
 
     const handleSaveBuild = async () => {
         if (!user) {
-            setError("Authentication required: Please sign in or switch accounts in the top-right menu to create custom builds.");
+            setError("Sign in to create a build.");
             return;
         }
 
         if (!title.trim()) {
-            setError("Please provide a build title.");
+            setError("Enter a title.");
             return;
         }
 
@@ -220,7 +217,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
             if (onBuildCreated) onBuildCreated(res.build_id);
             onClose();
         } else {
-            setError(res?.error || "Failed to save build.");
+            setError(res?.error || "Couldn’t save the build.");
         }
     };
 
@@ -256,7 +253,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-build-title" className="exchange-modal rb-modal rb-build-creator">
                 <div className="exchange-modal-heading">
                     <div>
-                        <span className="text-xs font-sans font-bold tracking-normal text-primary">
+                        <span className="text-xs font-bold text-primary">
                             Your equipment plan
                         </span>
                         <h2 id="create-build-title">
@@ -274,14 +271,14 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
 
                 <div className="rb-modal-body space-y-6">
                     {!user && (
-                        <div className="p-3.5 bg-amber-950/40 border border-amber-500/40 text-amber-300 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-sans">
+                        <div className="p-3.5 bg-amber-950/40 border border-amber-500/40 text-amber-300 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                             <div className="flex items-center gap-2">
                                 <AlertTriangle className="size-4 text-amber-400 shrink-0" />
                                 <span>Sign in to save builds to your account.</span>
                             </div>
                             <Link 
                                 to="/login" 
-                                className="px-3 py-1 bg-primary hover:bg-primary-hover text-black font-sans font-bold text-sm tracking-normal transition-all shrink-0"
+                                className="px-3 py-1 bg-primary hover:bg-primary-hover text-black font-bold text-sm transition-all shrink-0"
                             >
                                 Sign In
                             </Link>
@@ -289,7 +286,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                     )}
 
                     {error && (
-                        <div role="alert" className="p-3 rounded-none bg-red-950/40 border border-red-500/50 text-red-300 text-sm flex items-center gap-2 font-sans">
+                        <div role="alert" className="p-3 bg-red-950/40 border border-red-500/50 text-red-300 text-sm flex items-center gap-2">
                             <AlertTriangle className="size-4 shrink-0 text-red-400" />
                             {error}
                         </div>
@@ -298,27 +295,27 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="sm:col-span-2">
                             <label htmlFor="build-title" className="block mb-1">
-                                Build title (required)
+                                Title
                             </label>
                             <input
                                 type="text"
                                 id="build-title"
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
-                                placeholder="e.g. Stamina Arcanist Solo Brawler"
-                                className="w-full px-3.5 py-2 rounded-none bg-card border border-border text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:border-primary font-sans"
+                                placeholder="Stamina Arcanist"
+                                className="w-full px-3.5 py-2 bg-card border border-border text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:border-primary"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-sm font-sans font-bold text-foreground tracking-normal mb-1">
+                            <label className="block text-sm font-bold text-foreground mb-1">
                                 Class
                             </label>
                             <select
                                 value={buildClass}
                                 aria-label="Build class"
                                 onChange={(e) => setBuildClass(e.target.value)}
-                                className="w-full px-3.5 py-2 rounded-none bg-card border border-border text-foreground text-sm focus:outline-none focus:border-primary font-sans"
+                                className="w-full px-3.5 py-2 bg-card border border-border text-foreground text-sm focus:outline-none focus:border-primary"
                             >
                                 {ESO_CLASSES.map((c) => (
                                     <option key={c} value={c}>{c}</option>
@@ -327,14 +324,14 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-sans font-bold text-foreground tracking-normal mb-1">
+                            <label className="block text-sm font-bold text-foreground mb-1">
                                 Role
                             </label>
                             <select
                                 value={role}
                                 aria-label="Build role"
                                 onChange={(e) => setRole(e.target.value)}
-                                className="w-full px-3.5 py-2 rounded-none bg-card border border-border text-foreground text-sm focus:outline-none focus:border-primary font-sans"
+                                className="w-full px-3.5 py-2 bg-card border border-border text-foreground text-sm focus:outline-none focus:border-primary"
                             >
                                 {ESO_ROLES.map((r) => (
                                     <option key={r} value={r}>{r}</option>
@@ -343,16 +340,16 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                         </div>
 
                         <div className="sm:col-span-2">
-                            <label className="block text-sm font-sans font-bold text-foreground tracking-normal mb-1">
-                                Notes & Rotation
+                            <label className="block text-sm font-bold text-foreground mb-1">
+                                Notes
                             </label>
                             <textarea
                                 value={description}
-                                aria-label="Notes and rotation"
+                                aria-label="Notes"
                                 onChange={(e) => setDescription(e.target.value)}
                                 rows={2}
-                                placeholder="Playstyle notes, skill highlights, and set interactions..."
-                                className="w-full px-3.5 py-2 rounded-none bg-card border border-border text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:border-primary"
+                                placeholder="Skills, rotation or anything else"
+                                className="w-full px-3.5 py-2 bg-card border border-border text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:border-primary"
                             />
                         </div>
                     </div>
@@ -360,9 +357,9 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                     <div>
                         <div className="rb-slot-heading">
                             <h3 className="flex items-center gap-2">
-                                <Shield className="size-4 text-primary" /> Equipment
+                                Gear
                             </h3>
-                            <span className="text-xs text-muted-foreground font-sans">
+                            <span className="text-xs text-muted-foreground">
                                 Set, weight, weapon, trait, and enchantment for each slot.
                             </span>
                         </div>
@@ -393,17 +390,17 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
 
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-1.5">
-                                                        <span className="text-xs font-sans font-bold tracking-normal text-primary bg-recess px-2 py-0.5 rounded-none border border-border">
+                                                        <span className="text-xs font-bold text-primary bg-recess px-2 py-0.5 border border-border">
                                                             {slot.slot_name}
                                                         </span>
                                                         {slot.armor_weight && !isWeapon && !isJewelry && (
-                                                            <span className="text-xs font-sans font-bold tracking-normal px-1.5 py-0.2 rounded-none bg-secondary text-primary border border-primary/30">
+                                                            <span className="text-xs font-bold px-1.5 py-0.2 bg-secondary text-primary border border-primary/30">
                                                                 {slot.armor_weight}
                                                             </span>
                                                         )}
                                                     </div>
                                                     <EsoTooltip content={slot.item_name} side="top">
-                                                        <h4 className="font-sans font-bold text-sm text-foreground mt-0.5 truncate cursor-default">
+                                                        <h4 className="font-bold text-sm text-foreground mt-0.5 truncate cursor-default">
                                                             {slot.item_name}
                                                         </h4>
                                                     </EsoTooltip>
@@ -416,7 +413,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                             <button
                                                 onClick={() => handleOpenSlotPicker(idx)}
                                                 aria-label={`Change set for ${slot.slot_name}`}
-                                                className="px-2.5 py-1 rounded-none bg-secondary hover:bg-primary/20 text-primary border border-primary/30 text-sm font-sans tracking-normal transition-all cursor-pointer shrink-0"
+                                                className="px-2.5 py-1 bg-secondary hover:bg-secondary text-primary border border-primary/30 text-sm transition-all cursor-pointer shrink-0"
                                             >
                                                 Change set
                                             </button>
@@ -424,7 +421,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
 
                                         {!isJewelry && (
                                             <div className="pt-1.5 border-t border-border/60 flex items-center justify-between gap-2 text-sm">
-                                                <span className="text-xs font-sans tracking-normal text-muted-foreground">
+                                                <span className="text-xs text-muted-foreground">
                                                     {isWeapon ? "Weapon Type:" : "Armor Weight:"}
                                                 </span>
 
@@ -433,7 +430,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                                         value={slot.weapon_type || "Dagger"}
                                                         aria-label={`${slot.slot_name} weapon type`}
                                                         onChange={(e) => handleWeightOrWeaponChange(idx, "weapon_type", e.target.value)}
-                                                        className="px-2 py-0.5 rounded-none bg-recess border border-border text-foreground text-xs font-sans focus:border-primary"
+                                                        className="px-2 py-0.5 bg-recess border border-border text-foreground text-xs focus:border-primary"
                                                     >
                                                         {WEAPON_OPTIONS.map((w) => (
                                                             <option key={w} value={w}>{w}</option>
@@ -448,9 +445,9 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                                                 onClick={() => handleWeightOrWeaponChange(idx, "armor_weight", w)}
                                                                 aria-pressed={(slot.armor_weight || allowedWeights[0]) === w}
                                                                 aria-label={`${slot.slot_name}: ${w} armor`}
-                                                                className={`px-2 py-0.5 text-xs font-sans font-bold transition-all cursor-pointer ${
+                                                                className={`px-2 py-0.5 text-xs font-bold transition-all cursor-pointer ${
                                                                     (slot.armor_weight || allowedWeights[0]) === w
-                                                                        ? "bg-primary text-black shadow-sm"
+                                                                        ? "bg-primary text-black "
                                                                         : "text-muted-foreground hover:text-white"
                                                                 }`}
                                                             >
@@ -459,7 +456,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <span className="text-xs font-sans font-bold tracking-normal px-2 py-0.5 bg-recess text-primary border border-border">
+                                                    <span className="text-xs font-bold px-2 py-0.5 bg-recess text-primary border border-border">
                                                         {allowedWeights[0]} Only
                                                     </span>
                                                 )}
@@ -468,12 +465,12 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
 
                                         <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border text-sm">
                                             <div>
-                                                <label className="text-xs text-muted-foreground font-sans tracking-normal block mb-0.5">Trait:</label>
+                                                <label className="text-xs text-muted-foreground block mb-0.5">Trait:</label>
                                                 <select
                                                     value={slot.trait_name}
                                                     aria-label={`${slot.slot_name} trait`}
                                                     onChange={(e) => handleUpdateSlotField(idx, "trait_name", e.target.value)}
-                                                    className="w-full px-2 py-1 rounded-none bg-recess border border-border text-gray-200 text-sm font-sans"
+                                                    className="w-full px-2 py-1 bg-recess border border-border text-gray-200 text-sm"
                                                 >
                                                     {traits.map((t) => (
                                                         <option key={t} value={t}>{t}</option>
@@ -482,25 +479,25 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                             </div>
 
                                             <div>
-                                                <label className="text-xs text-muted-foreground font-sans tracking-normal block mb-0.5">Enchant:</label>
+                                                <label className="text-xs text-muted-foreground block mb-0.5">Enchant:</label>
                                                 <input
                                                     type="text"
                                                     value={slot.enchantment}
                                                     aria-label={`${slot.slot_name} enchantment`}
                                                     onChange={(e) => handleUpdateSlotField(idx, "enchantment", e.target.value)}
-                                                    className="w-full px-2 py-1 rounded-none bg-recess border border-border text-gray-200 text-sm font-sans"
+                                                    className="w-full px-2 py-1 bg-recess border border-border text-gray-200 text-sm"
                                                 />
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 font-sans">
+                                        <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
                                             {slot.is_tradeable ? (
                                                 <span className="text-emerald-400 flex items-center gap-1">
                                                     <ShoppingCart className="size-3" /> Tradeable
                                                 </span>
                                             ) : (
                                                 <span className="text-red-400 flex items-center gap-1">
-                                                    <Lock className="size-3" /> Bound
+                                                    Bound
                                                 </span>
                                             )}
                                             <span className="italic truncate max-w-[140px]">
@@ -539,7 +536,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                         {/* Modal Header */}
                         <div className="flex items-center justify-between border-b border-border pb-3">
                             <div>
-                                <span className="text-xs font-sans font-bold tracking-normal text-primary">
+                                <span className="text-xs font-bold text-primary">
                                     Available sets · {allSets.length}
                                 </span>
                                 <h3 id="set-picker-title">
@@ -561,11 +558,11 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                             <input
                                 type="text"
                                 value={searchTerm}
-                                aria-label="Search sets by name, bonus, or source"
+                                aria-label="Search sets by name, bonus or source"
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Set name, bonus, or source"
+                                placeholder="Set name, bonus or source"
                                 ref={pickerSearchRef}
-                                className="w-full pl-10 pr-4 py-2.5 rounded-none bg-recess border border-primary/40 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary font-sans"
+                                className="w-full pl-10 pr-4 py-2.5 bg-recess border border-primary/40 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
                             />
                         </div>
 
@@ -578,9 +575,9 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                         key={cat.value}
                                         onClick={() => setSelectedCategory(cat.value)}
                                         aria-pressed={active}
-                                        className={`px-2.5 py-1 rounded-none text-xs font-sans font-semibold whitespace-nowrap tracking-normal transition-all cursor-pointer ${
+                                        className={`px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                                             active
-                                                ? "bg-primary text-black font-bold shadow-md"
+                                                ? "bg-primary text-black font-bold "
                                                 : "bg-recess text-muted-foreground hover:text-foreground border border-border hover:border-primary/40"
                                         }`}
                                     >
@@ -593,12 +590,12 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                         {/* Sets List */}
                         <div className="rb-set-list">
                             {setsLoading ? (
-                                <div className="py-16 text-center text-muted-foreground font-sans text-sm">
+                                <div className="py-16 text-center text-muted-foreground text-sm">
                                     <RefreshCw className="size-6 animate-spin text-primary mx-auto mb-2" />
-                                    Loading sets...
+                                    Loading sets…
                                 </div>
                             ) : filteredSets.length === 0 ? (
-                                <div className="py-12 text-center text-muted-foreground font-sans text-sm">
+                                <div className="py-12 text-center text-muted-foreground text-sm">
                                     No sets found for "{searchTerm}".
                                 </div>
                             ) : (
@@ -606,11 +603,11 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                     <button
                                         key={setObj.name}
                                         onClick={() => handleSelectSetForSlot(setObj)}
-                                        className="w-full p-3 rounded-none bg-recess hover:bg-surface-elevated border border-border hover:border-primary/60 transition-all text-left flex flex-col gap-1.5 group cursor-pointer"
+                                        className="w-full p-3 bg-recess hover:bg-surface-elevated border border-border hover:border-primary/60 transition-all text-left flex flex-col gap-1.5 group cursor-pointer"
                                     >
                                         <div className="flex items-start justify-between gap-2">
                                             <div>
-                                                <div className="font-sans font-bold text-sm text-foreground group-hover:text-primary-hover transition-colors">
+                                                <div className="font-bold text-sm text-foreground group-hover:text-primary-hover transition-colors">
                                                     {setObj.name}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
@@ -620,7 +617,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                                     {setObj.allowed_weights && (
                                                         <>
                                                             <span>•</span>
-                                                            <span className="text-primary font-sans font-semibold">
+                                                            <span className="text-primary font-semibold">
                                                                 {setObj.allowed_weights.length > 1 ? "Light / Med / Heavy" : `${setObj.allowed_weights[0]} Armor`}
                                                             </span>
                                                         </>
@@ -628,11 +625,11 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                                                 </div>
                                             </div>
                                             {setObj.is_tradeable ? (
-                                                <span className="shrink-0 px-2 py-0.5 rounded-none text-xs font-bold bg-emerald-950/40 text-emerald-400 border border-emerald-500/30 font-sans tracking-normal">
+                                                <span className="shrink-0 px-2 py-0.5 text-xs font-bold bg-emerald-950/40 text-emerald-400 border border-emerald-500/30">
                                                     Tradeable
                                                 </span>
                                             ) : (
-                                                <span className="shrink-0 px-2 py-0.5 rounded-none text-xs font-bold bg-red-950/40 text-red-400 border border-red-500/30 font-sans tracking-normal">
+                                                <span className="shrink-0 px-2 py-0.5 text-xs font-bold bg-red-950/40 text-red-400 border border-red-500/30">
                                                     Bound
                                                 </span>
                                             )}
@@ -650,7 +647,7 @@ export function BuildCreatorModal({ onClose, onBuildCreated }) {
                         </div>
 
                         {/* Set Count Status Footer */}
-                        <div className="text-xs text-muted-foreground font-sans flex items-center justify-between pt-2 border-t border-border">
+                        <div className="text-xs text-muted-foreground flex items-center justify-between pt-2 border-t border-border">
                             <span>Showing {filteredSets.length} of {allSets.length} sets</span>
                             <span className="text-primary">Select a set to equip</span>
                         </div>

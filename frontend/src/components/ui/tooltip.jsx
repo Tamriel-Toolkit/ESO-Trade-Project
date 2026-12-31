@@ -55,13 +55,13 @@ export function TooltipContent({
       >
         <TooltipPrimitive.Popup
           className={cn(
-            "bg-card border border-primary/40 text-foreground px-3 py-2 text-xs shadow-2xl backdrop-blur-md max-w-xs transition-colors duration-150 animate-in fade-in-0 zoom-in-95 pointer-events-none select-none",
+            "bg-card border border-primary/40 text-foreground px-3 py-2 text-xs   max-w-xs transition-colors duration-150 animate-in fade-in-0 zoom-in-95 pointer-events-none select-none",
             className
           )}
           {...props}
         >
           {title && (
-            <div className="font-sans font-bold text-primary text-xs   mb-1 border-b border-border/70 pb-1 flex items-center justify-between gap-2">
+            <div className="font-bold text-primary text-xs mb-1 border-b border-border/70 pb-1 flex items-center justify-between gap-2">
               <span>{title}</span>
               {shortcut && (
                 <span className="text-xs font-mono text-muted-foreground bg-recess px-1 py-0.2 border border-border">
@@ -84,7 +84,7 @@ export function TooltipContent({
  * EsoTooltip: All-in-one convenient tooltip wrapper for wrapping any element
  *
  * Example Usage:
- * <EsoTooltip content="Click to view full character gear details" title="Gear Loadout" side="top">
+ * <EsoTooltip content="Click to view full character gear details" title="Gear" side="top">
  *   <button>Equipped</button>
  * </EsoTooltip>
  */

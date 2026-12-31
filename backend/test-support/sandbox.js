@@ -16,6 +16,7 @@ const SANDBOX_FILES = [
     'listing_lifecycle.js',
     'listing_lifecycle.sql',
     'proxy_config.js',
+    'rate_limits.js',
     'curated_builds.js',
     'eso_sets.json',
     'set_weights.json',

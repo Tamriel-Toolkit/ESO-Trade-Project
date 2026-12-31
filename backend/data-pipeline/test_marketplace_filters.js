@@ -27,10 +27,10 @@ test('exact equipment filters, pagination counts, and saved filters use one API 
         observations.push({ uid: String(id), guild_id: '88', game_item_id: id, item_name: name, seller_name: '@Test', total_price: 100, quantity: 1, guild_name: 'Test', location: 'Summerset', level: 50, quality: 4, trait_id: 4, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400 });
     }
     const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + login.token };
-    const upload = await fetch(base + '/api/market/upload-scans', { method: 'POST', headers, body: JSON.stringify({ lifecycle_version: 1, server: 'EU', observations, purchases: [] }) });
+    const upload = await fetch(base + '/api/market/upload-scans', { method: 'POST', headers, body: JSON.stringify({ lifecycle_version: 1, server: 'NA', observations, purchases: [] }) });
     assert.equal(upload.status, 200, await upload.text());
     const listings = async filters => {
-        const response = await fetch(base + '/api/market/listings?' + new URLSearchParams({ server: 'EU', ...filters }));
+        const response = await fetch(base + '/api/market/listings?' + new URLSearchParams({ server: 'NA', ...filters }));
         assert.equal(response.status, 200);
         return response.json();
     };
@@ -43,9 +43,22 @@ test('exact equipment filters, pagination counts, and saved filters use one API 
     assert.equal(result.listings[0].item_name, 'Light Chest');
     assert.equal((await listings({ weapon: 'ice-staff' })).listings[0].item_name, 'Ice Staff');
     assert.equal((await listings({ set: 'Staff Set', limit: '1', offset: '1' })).total, 3);
-    assert.equal((await listings({ set: 'Deadly Strike', server: 'NA' })).total, 0);
+    for (const market of ['server=EU','platform=Xbox','platform=PlayStation','server=EU&platform=Xbox']) {
+        const response = await fetch(base + '/api/market/listings?' + market);
+        assert.equal(response.status, 422);
+        assert.equal((await response.json()).code, 'unsupported_market');
+    }
+    const deep = await listings({ set: 'Staff Set', offset: '500' });
+    assert.equal(deep.total, 3);
+    assert.deepEqual(deep.listings, []);
+    await query(sandbox.dbPath, 'UPDATE native_listing_observations SET total_price=150, quantity=10 WHERE game_item_id=900006');
+    await query(sandbox.dbPath, 'UPDATE native_listing_observations SET total_price=55, quantity=1 WHERE game_item_id=900007');
+    assert.equal((await listings({ set: 'Staff Set', sort: 'price_asc' })).listings[0].item_name, 'Fire Staff');
+    assert.equal((await listings({ set: 'Staff Set', sort: 'stack_asc' })).listings[0].item_name, 'Ice Staff');
+    assert.deepEqual((await listings({ set: 'Staff Set' })).listings.map(row => row.listing_id),
+                     (await listings({ set: 'Staff Set', sort: 'newest' })).listings.map(row => row.listing_id));
     assert.equal((await listings({ set: "' OR 1=1 --" })).total, 0);
-    for (const bad of ['slot=999', 'weight=invalid', 'weapon=invalid', 'slot=head&slot=feet']) {
+    for (const bad of ['limit=-3', 'limit=101', 'limit=5abc', 'offset=2.5', 'sort=unknown', 'slot=999', 'weight=invalid', 'weapon=invalid', 'slot=head&slot=feet']) {
         assert.equal((await fetch(base + '/api/market/listings?' + bad)).status, 400);
     }
     const filter_params = { server: 'EU', set: "Order's Wrath", slot: 'chest', weight: 'light', weapon: '', deals_only: true, min_value_index: '1.75' };

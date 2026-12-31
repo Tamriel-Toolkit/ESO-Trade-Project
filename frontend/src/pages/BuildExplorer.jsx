@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { 
-    Shield, Sparkles, Sword, Search, Plus, ShoppingCart, Lock, RefreshCw, 
-    User, BookOpen, Trash2, Flame, Zap, Skull, Sun, Award, Crosshair
-} from "lucide-react";
+import { Link, useMatch, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Shield, Sparkles, Sword, Search, Plus, RefreshCw, User, BookOpen, Trash2, Flame, Zap, Skull, Sun, Award, Crosshair } from "lucide-react";
 import { fetchBuilds, deleteCustomBuild } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
@@ -47,51 +44,87 @@ export function BuildExplorer() {
     const { user } = useAuth();
     const [builds, setBuilds] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [selectedClass, setSelectedClass] = useState("All Classes");
-    const [selectedRole, setSelectedRole] = useState("All Roles");
-    const [searchQuery, setSearchQuery] = useState("");
+    const [params, setParams] = useSearchParams();
+    const selectedClass = params.get("class") || "All Classes";
+    const selectedRole = params.get("role") || "All Roles";
+    const submittedSearch = params.get("search") || "";
+    const [searchQuery, setSearchQuery] = useState(submittedSearch);
+    useEffect(() => { setSearchQuery(submittedSearch); }, [submittedSearch]);
+    const rawPage = Number(params.get("page"));
+    const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+    const updateBrowse = (patch, replace = false) => {
+        setParams(current => {
+            const next = new URLSearchParams(current);
+            for (const [key, value] of Object.entries(patch)) {
+                if (!value || (key === "page" && value === 1)) next.delete(key);
+                else next.set(key, String(value));
+            }
+            return next;
+        }, { replace });
+    };
+    const setPage = (value, replace = false) => updateBrowse({ page: value }, replace);
+    const [total, setTotal] = useState(0);
+    const [error, setError] = useState(false);
+    const [revision, setRevision] = useState(0);
+    const pageSize = 24;
+    const loadBuilds = () => setRevision(value => value + 1);
     
     // Modal states
-    const [inspectBuildId, setInspectBuildId] = useState(null);
-    const [inspectInitialTab, setInspectInitialTab] = useState("gear");
+    const location = useLocation();
+    const navigate = useNavigate();
+    const inspectBuildId = useMatch("/builds/:buildId")?.params.buildId;
+    const inspectInitialTab = new URLSearchParams(location.search).get("tab") === "diff" ? "diff" : "gear";
+    const browse = new URLSearchParams(params);
+    browse.delete("tab");
+    const browseLocation = "/builds" + (browse.size ? "?" + browse : "");
+    const closeBuild = () => location.state?.fromBuildList ? navigate(-1) : navigate(browseLocation, { replace: true });
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
 
-    const loadBuilds = async () => {
+    useEffect(() => {
+        let active = true;
         setLoading(true);
-        const res = await fetchBuilds({
+        setError(false);
+        fetchBuilds({
             class: selectedClass !== "All Classes" ? selectedClass : undefined,
             role: selectedRole !== "All Roles" ? selectedRole : undefined,
-            search: searchQuery.trim() || undefined
+            search: submittedSearch || undefined,
+            limit: pageSize, offset: (page - 1) * pageSize,
+        }).then(result => {
+            if (!active) return;
+            if (!result?.success) throw new Error("Build search failed");
+            const total = result.total ?? result.builds.length;
+            const lastPage = Math.max(1, Math.ceil(total / pageSize));
+            if (page > lastPage) { setPage(lastPage, true); return; }
+            setTotal(total);
+            setBuilds(result.builds);
+            setLoading(false);
+        }).catch(() => {
+            if (active) { setError(true); setLoading(false); }
         });
-        if (res && res.success) {
-            setBuilds(res.builds || []);
-        }
-        setLoading(false);
-    };
+        return () => { active = false; };
+    }, [selectedClass, selectedRole, submittedSearch, page, revision]);
 
-    useEffect(() => {
-        loadBuilds();
-    }, [selectedClass, selectedRole]);
-
-    const handleSearchSubmit = (e) => {
-        e.preventDefault();
-        loadBuilds();
+    const handleSearchSubmit = event => {
+        event.preventDefault();
+        updateBrowse({ search: searchQuery.trim(), page: 1 });
+        if (submittedSearch === searchQuery.trim() && page === 1) loadBuilds();
     };
 
     const handleDeleteBuild = async (e, buildId) => {
         e.stopPropagation();
-        if (!confirm("Are you sure you want to delete this custom build?")) return;
+        if (!confirm("Delete this build?")) return;
         const res = await deleteCustomBuild(buildId);
         if (res && res.success) {
             loadBuilds();
         } else {
-            alert(res?.error || "Failed to delete build.");
+            alert(res?.error || "Couldn’t delete the build.");
         }
     };
 
     const openBuildModal = (buildId, tab = "gear") => {
-        setInspectInitialTab(tab);
-        setInspectBuildId(buildId);
+        const next = new URLSearchParams(browse);
+        if (tab === "diff") next.set("tab", "diff");
+        navigate({ pathname: `/builds/${buildId}`, search: next.toString() }, { state: { fromBuildList: true } });
     };
 
     return (
@@ -102,11 +135,8 @@ export function BuildExplorer() {
             <header className="exchange-container">
                 <div className="exchange-page-heading">
                     <div>
-                        <p className="exchange-eyebrow"><Shield className="size-4" /> Equipment & inspiration</p>
+
                         <h1>Builds</h1>
-                        <p className="text-sm sm:text-sm text-muted-foreground mt-1 max-w-2xl leading-relaxed">
-                            Explore builds, compare your equipment, and find the missing pieces.
-                        </p>
                     </div>
 
                     {user ? (
@@ -118,10 +148,10 @@ export function BuildExplorer() {
                         </button>
                     ) : (
                         <Link
-                            to="/login"
+                            to="/login" state={{ from: location }}
                             className="exchange-secondary"
                         >
-                            <Lock className="size-4 text-primary" /> Sign in to create a build
+                            Sign in to create a build
                         </Link>
                     )}
                 </div>
@@ -135,10 +165,10 @@ export function BuildExplorer() {
                         <Search className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                         <input
                             type="text"
-                            aria-label="Search builds, sets, or authors"
+                            aria-label="Search builds, sets or authors"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search builds, sets, or authors..."
+                            placeholder="Build, set or author"
                             className="exchange-input"
                         />
                         <button
@@ -158,7 +188,7 @@ export function BuildExplorer() {
                             </span>
                             <EsoSelect
                                 value={selectedClass}
-                                onChange={(val) => setSelectedClass(String(val))}
+                                onChange={val => updateBrowse({ class: val === "All Classes" ? "" : val, page: 1 })}
                                 options={CLASS_OPTIONS}
                                 placeholder="Select Class"
                                 aria-label="Filter builds by class"
@@ -172,7 +202,7 @@ export function BuildExplorer() {
                             </span>
                             <EsoSelect
                                 value={selectedRole}
-                                onChange={(val) => setSelectedRole(String(val))}
+                                onChange={val => updateBrowse({ role: val === "All Roles" ? "" : val, page: 1 })}
                                 options={ROLE_OPTIONS}
                                 placeholder="Select Role"
                                 aria-label="Filter builds by role"
@@ -185,20 +215,22 @@ export function BuildExplorer() {
                 {loading ? (
                     <div className="py-24 text-center text-muted-foreground">
                         <RefreshCw className="size-8 animate-spin text-primary mx-auto mb-3" />
-                        <p className="font-sans text-sm">Loading builds...</p>
+                        <p className="text-sm">Loading builds…</p>
                     </div>
+                ) : error ? (
+                    <div role="alert" className="p-6"><p>Couldn’t load builds.</p>
+                        <button className="exchange-secondary mt-3" onClick={loadBuilds}>Retry</button></div>
                 ) : builds.length === 0 ? (
-                    <div className="py-20 text-center rounded-none bg-card/50 border border-primary/20 p-8 space-y-3">
-                        <BookOpen className="size-10 text-primary mx-auto opacity-60" />
-                        <h3 className="font-cinzel text-xl text-foreground">No matching builds</h3>
+                    <div className="py-20 text-center bg-card/50 border border-primary/20 p-8 space-y-3">
+                        <h3 className="text-xl text-foreground">No matching builds</h3>
                         <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                            Try adjusting your class, role, or search filters.
+                            Try another name or remove a filter.
                         </p>
                         <button
-                            onClick={() => { setSelectedClass("All Classes"); setSelectedRole("All Roles"); setSearchQuery(""); }}
-                            className="px-4 py-2 rounded-none bg-primary/20 hover:bg-primary/30 text-primary border border-primary/40 text-sm font-sans font-bold transition-all inline-block mt-2 tracking-normal cursor-pointer"
+                            onClick={() => { setSearchQuery(""); updateBrowse({ class: "", role: "", search: "", page: 1 }); }}
+                            className="px-4 py-2 bg-secondary hover:bg-secondary text-primary border border-primary/40 text-sm font-bold transition-all inline-block mt-2 cursor-pointer"
                         >
-                            Reset Filters
+                            Clear filters
                         </button>
                     </div>
                 ) : (
@@ -206,36 +238,35 @@ export function BuildExplorer() {
                         {builds.map((build) => (
                             <article
                                 key={build.id}
-                                onClick={() => openBuildModal(build.id, "gear")}
-                                className="rb-build-card exchange-frame group cursor-pointer"
+                                className="rb-build-card group"
                             >
                                 <div>
                                     {/* Card Header Badges */}
                                     <div className="rb-build-meta">
                                         <div className="flex items-center gap-1.5">
                                             {build.is_curated ? (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-xs font-sans font-bold bg-primary/15 text-primary border border-primary/40 tracking-normal">
-                                                    <Sparkles className="size-2.5" /> Curated
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold bg-secondary text-primary border border-primary/40">
+                                                    Featured
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-xs font-sans font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40 tracking-normal">
-                                                    <User className="size-2.5" /> Custom
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold bg-purple-950/40 text-purple-300 border border-purple-500/40">
+                                                    Player build
                                                 </span>
                                             )}
-                                            <span className={`px-2 py-0.5 rounded-none text-xs font-semibold border tracking-normal ${ROLE_STYLES[build.role] || "text-gray-300 border-gray-700 bg-gray-900/40"}`}>
+                                            <span className={`px-2 py-0.5 text-xs font-semibold border ${ROLE_STYLES[build.role] || "text-gray-300 border-gray-700 bg-gray-900/40"}`}>
                                                 {build.role}
                                             </span>
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            <span className="text-xs font-sans font-bold text-primary tracking-normal">
+                                            <span className="text-xs font-bold text-primary">
                                                 {build.class}
                                             </span>
                                             {Boolean(user && !build.is_curated && (build.user_id === user.id || user.role === "admin")) && (
                                                 <EsoTooltip content={`Delete custom build "${build.title}"`} side="left">
                                                     <button
                                                         onClick={(e) => handleDeleteBuild(e, build.id)}
-                                                        className="p-1 text-muted-foreground hover:text-red-400 hover:bg-red-950/50 border border-transparent hover:border-red-500/30 transition-all rounded-none cursor-pointer"
+                                                        className="p-1 text-muted-foreground hover:text-red-400 hover:bg-red-950/50 border border-transparent hover:border-red-500/30 transition-all cursor-pointer"
                                                         aria-label={`Delete ${build.title}`}
                                                     >
                                                         <Trash2 className="size-3.5" />
@@ -246,8 +277,8 @@ export function BuildExplorer() {
                                     </div>
 
                                     {/* Title & Author */}
-                                    <h3 className="font-sans font-bold text-lg text-foreground group-hover:text-primary-hover transition-colors mb-1">
-                                        {build.title}
+                                    <h3 className="font-bold text-lg text-foreground group-hover:text-primary-hover transition-colors mb-1">
+                                        <Link to={{ pathname: `/builds/${build.id}`, search: browse.toString() }} state={{ fromBuildList: true }}>{build.title}</Link>
                                     </h3>
                                     <p className="text-sm text-muted-foreground mb-3">
                                         By <span className="text-foreground font-medium">{build.author}</span>
@@ -282,11 +313,11 @@ export function BuildExplorer() {
                                 <div>
                                     {/* Market Availability Bar */}
                                     <div className="rb-build-availability">
-                                        <span className="text-emerald-400 flex items-center gap-1 font-medium font-sans">
-                                            <ShoppingCart className="size-3" /> {build.tradeable_items} Tradeable
+                                        <span className="text-muted-foreground">
+                                            {build.tradeable_items} tradeable
                                         </span>
-                                        <span className="text-red-400 flex items-center gap-1 font-medium font-sans">
-                                            <Lock className="size-3" /> {build.bop_items} Bound
+                                        <span className="text-muted-foreground">
+                                            {build.bop_items} bound
                                         </span>
                                     </div>
 
@@ -296,13 +327,13 @@ export function BuildExplorer() {
                                             onClick={(e) => { e.stopPropagation(); openBuildModal(build.id, "gear"); }}
                                             className="exchange-secondary"
                                         >
-                                            <Shield className="size-3.5" /> Equipment
+                                            Gear
                                         </button>
                                         <button
                                             onClick={(e) => { e.stopPropagation(); openBuildModal(build.id, "diff"); }}
-                                            className="exchange-primary"
+                                            className="exchange-secondary"
                                         >
-                                            <Sword className="size-3.5" /> Comparison
+                                            Compare
                                         </button>
                                     </div>
                                 </div>
@@ -311,17 +342,23 @@ export function BuildExplorer() {
                     </div>
                 )}
             </div>
+            {!error && !loading && total > pageSize && <nav aria-label="Build pages" className="flex items-center justify-between gap-2 py-5">
+                <button className="exchange-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+                <span>Page {page} of {Math.ceil(total / pageSize)}</span>
+                <button className="exchange-secondary" disabled={page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
+            </nav>}
             </main>
 
             {/* Modals */}
             {inspectBuildId && (
                 <BuildDetailModal
+                    key={inspectBuildId + inspectInitialTab}
                     buildId={inspectBuildId}
                     initialTab={inspectInitialTab}
-                    onClose={() => setInspectBuildId(null)}
+                    onClose={closeBuild}
                     onBuildDeleted={() => {
                         loadBuilds();
-                        setInspectBuildId(null);
+                        closeBuild();
                     }}
                 />
             )}

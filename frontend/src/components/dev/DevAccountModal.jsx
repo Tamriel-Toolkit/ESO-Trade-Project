@@ -32,12 +32,12 @@ export default function DevAccountModal({ isOpen, onClose }) {
     const dialogRef = useDialogFocus(isOpen && !import.meta.env.PROD, onClose);
 
     const handleClearListings = async () => {
-        if (window.confirm("⚠️ [DEV ACTION]\nAre you sure you want to clear all market listings and price entries from the database?")) {
+        if (window.confirm("Are you sure you want to clear all market listings and price entries from the database?")) {
             const res = await clearAllListings();
             if (res && res.success) {
-                alert("✅ All market listings and price records have been cleared!");
+                alert("All market listings and price records have been cleared!");
             } else {
-                alert("❌ Failed to clear listings: " + (res?.error || "Unknown error"));
+                alert("Failed to clear listings: " + (res?.error || "Unknown error"));
             }
         }
     };
@@ -69,7 +69,7 @@ export default function DevAccountModal({ isOpen, onClose }) {
     };
 
     const handleDelete = async (userId, username) => {
-        if (window.confirm(`⚠️ [DEV ACTION]\nAre you sure you want to delete user '@${username}' and all associated characters?`)) {
+        if (window.confirm(`Are you sure you want to delete user '@${username}' and all associated characters?`)) {
             const res = await devDeleteUser(userId);
             if (res.success) {
                 loadUsers();
@@ -107,11 +107,11 @@ export default function DevAccountModal({ isOpen, onClose }) {
                 {/* Modal Header */}
                 <div className="flex items-start justify-between gap-3 border-b border-border pb-4 mb-4">
                     <div className="flex items-center gap-3 min-w-0">
-                        <div className="p-2 rounded-none bg-recess border border-primary/40 text-primary" aria-hidden="true">
+                        <div className="p-2 bg-recess border border-primary/40 text-primary" aria-hidden="true">
                             <Shield className="w-6 h-6" />
                         </div>
                         <div>
-                            <h2 className="font-sans text-xl font-bold  text-foreground flex items-center gap-2 ">
+                            <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
                                 Developer accounts
                             </h2>
                             <p className="text-xs text-primary">
@@ -123,7 +123,7 @@ export default function DevAccountModal({ isOpen, onClose }) {
                         type="button"
                         onClick={onClose}
                         aria-label="Close Developer Account Manager modal"
-                        className="p-2 rounded-none bg-recess border border-border hover:border-primary/40 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        className="p-2 bg-recess border border-border hover:border-primary/40 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     >
                         <X className="w-5 h-5" aria-hidden="true" />
                     </button>
@@ -139,7 +139,7 @@ export default function DevAccountModal({ isOpen, onClose }) {
                         <EsoTooltip content="Clear all active listings and price records from SQLite database" side="bottom">
                             <button
                                 onClick={handleClearListings}
-                                className="px-3 py-1.5 rounded-none bg-red-950/30 hover:bg-red-900/50 border border-red-900/60 text-red-400 hover:text-red-300 text-xs font-sans font-bold   flex items-center gap-1.5 transition-colors"
+                                className="px-3 py-1.5 bg-red-950/30 hover:bg-red-900/50 border border-red-900/60 text-red-400 hover:text-red-300 text-xs font-bold flex items-center gap-1.5 transition-colors"
                             >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 <span>Clear Market DB</span>
@@ -149,7 +149,7 @@ export default function DevAccountModal({ isOpen, onClose }) {
                             onClick={() => setShowCreate(!showCreate)}
                             aria-expanded={showCreate}
                             aria-controls="dev-create-account-form"
-                            className="px-3 py-1.5 rounded-none bg-primary/20 hover:bg-primary/30 border border-primary/40 text-primary text-xs font-sans font-bold   flex items-center gap-1.5 transition-colors"
+                            className="px-3 py-1.5 bg-secondary hover:bg-secondary border border-primary/40 text-primary text-xs font-bold flex items-center gap-1.5 transition-colors"
                         >
                             <Plus className="w-4 h-4" />
                             {showCreate ? "Cancel New User" : "Create Test Account"}
@@ -212,7 +212,7 @@ export default function DevAccountModal({ isOpen, onClose }) {
                 {/* Account Cards List */}
                 <div className="space-y-3 min-w-0">
                     {loading ? (
-                        <div className="text-center py-8 text-muted-foreground font-sans text-xs  ">Loading developer accounts...</div>
+                        <div className="text-center py-8 text-muted-foreground text-xs">Loading developer accounts...</div>
                     ) : users.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground text-xs">No accounts found.</div>
                     ) : (
@@ -223,9 +223,9 @@ export default function DevAccountModal({ isOpen, onClose }) {
                             return (
                                 <div
                                     key={u.id}
-                                    className={`p-4 rounded-none border transition-colors ${
+                                    className={`p-4 border transition-colors ${
                                         isCurrent
-                                            ? "bg-primary/10 border-primary shadow-lg"
+                                            ? "bg-secondary border-primary "
                                             : "bg-recess border-border hover:border-primary/40"
                                     }`}
                                 >
@@ -261,13 +261,13 @@ export default function DevAccountModal({ isOpen, onClose }) {
                                             <div className="flex items-end gap-2">
                                                 <button
                                                     onClick={() => handleSaveEdit(u.id)}
-                                                    className="px-3 py-1 bg-primary text-recess font-bold text-xs "
+                                                    className="px-3 py-1 bg-primary text-recess font-bold text-xs"
                                                 >
                                                     Save
                                                 </button>
                                                 <button
                                                     onClick={() => setEditingUserId(null)}
-                                                    className="px-3 py-1 bg-secondary border border-border text-muted-foreground text-xs "
+                                                    className="px-3 py-1 bg-secondary border border-border text-muted-foreground text-xs"
                                                 >
                                                     Cancel
                                                 </button>
@@ -282,12 +282,12 @@ export default function DevAccountModal({ isOpen, onClose }) {
                                                         {u.eso_handle || `@${u.username}`}
                                                     </span>
                                                     {u.role === 'admin' && (
-                                                        <span className="text-xs px-1.5 py-0.5 bg-red-950/40 text-red-400 border border-red-600/40 font-semibold ">
+                                                        <span className="text-xs px-1.5 py-0.5 bg-red-950/40 text-red-400 border border-red-600/40 font-semibold">
                                                             ADMIN
                                                         </span>
                                                     )}
                                                     {isCurrent && (
-                                                        <span className="text-xs px-2 py-0.5 bg-emerald-950/60 text-emerald-400 border border-emerald-500/40 font-bold  ">
+                                                        <span className="text-xs px-2 py-0.5 bg-emerald-950/60 text-emerald-400 border border-emerald-500/40 font-bold">
                                                             ACTIVE SESSION
                                                         </span>
                                                     )}
@@ -311,7 +311,7 @@ export default function DevAccountModal({ isOpen, onClose }) {
                                                     <EsoTooltip content="Instantly switch active session into this account without password" side="top">
                                                         <button
                                                             onClick={() => handleBypass(u.id)}
-                                                            className="px-3 py-1.5 rounded-none bg-primary hover:bg-primary text-recess font-sans font-bold text-xs  flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
+                                                            className="px-3 py-1.5 bg-primary hover:bg-primary text-recess font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                                                         >
                                                             <Zap className="w-3.5 h-3.5 fill-current" />
                                                             Bypass Login

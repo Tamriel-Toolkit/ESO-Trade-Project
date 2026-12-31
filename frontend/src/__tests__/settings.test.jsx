@@ -15,9 +15,8 @@ function openSettings(syncStatus = { status: 'online', latestScan: '3 October' }
 }
 
 async function openPreferences(user) {
-  await user.click(screen.getByRole('button', { name: 'Settings', exact: true }));
-  await user.click(screen.getByRole('button', { name: 'Marketplace preferences' }));
-  return screen.getByRole('dialog', { name: 'Marketplace preferences' });
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  return screen.getByRole('dialog', { name: 'Settings' });
 }
 
 function PreferencesProbe() {
@@ -32,79 +31,48 @@ function PreferencesProbe() {
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllEnvs());
 
-describe('header marketplace preferences', () => {
+describe('settings dialog', () => {
   it('opens from the header, traps focus, and returns focus and scrolling on Escape', async () => {
     const user = userEvent.setup();
     openSettings();
     const dialog = await openPreferences(user);
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(document.body.style.overflow).toBe('hidden');
-    const close = within(dialog).getByRole('button', { name: 'Close preferences' });
+    const close = within(dialog).getByRole('button', { name: 'Close settings' });
     expect(close).toHaveFocus();
     await user.tab({ shift: true });
-    expect(within(dialog).getByRole('button', { name: 'Done' })).toHaveFocus();
+    expect(within(dialog).getByRole('button', { name: 'Developer accounts' })).toHaveFocus();
     await user.tab();
     expect(close).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Settings', exact: true })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
     expect(document.body.style.overflow).not.toBe('hidden');
   });
 
-  it('applies and persists supported preferences while unsupported themes stay unavailable', async () => {
+  it('applies every setting and keeps it after a reload', async () => {
     const user = userEvent.setup();
+    const choices = [['Server', 'EU'], ['Platform', 'PlayStation'], ['Row height', 'compact'], ['Results per page', '50'], ['Refresh results', '15'], ['Count as a deal', '1.25']];
     const view = openSettings();
     await openPreferences(user);
-    await user.click(screen.getByRole('button', { name: 'EU Megaserver' }));
-    await user.click(screen.getByRole('button', { name: 'PlayStation' }));
-    await user.click(screen.getByRole('button', { name: 'Display & Theme' }));
-    expect(screen.getByRole('button', { name: 'Light Mode (Daylight)' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Compact Row List' }));
-    expect(document.documentElement).toHaveClass('dark');
-    await user.click(screen.getByRole('button', { name: 'Refresh & Sync' }));
-    await user.click(screen.getByRole('button', { name: '15 Sec' }));
-    await user.click(screen.getByRole('button', { name: 'Deals & Results' }));
-    await user.click(screen.getByRole('button', { name: '1.25x (20% Off Deal)' }));
-    await user.click(screen.getByRole('button', { name: '50 Items / Page' }));
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(localStorage.getItem('eso-platform')).toBe('PlayStation');
-    expect(localStorage.getItem('eso-server-location')).toBe('EU');
-    expect(localStorage.getItem('eso-trade-theme')).toBe('dark');
+    for (const [name, value] of choices) await user.selectOptions(screen.getByRole('combobox', { name }), value);
+    expect(screen.getByRole('option', { name: '20% below average or better' }).selected).toBe(true);
     view.unmount();
     openSettings();
     await openPreferences(user);
-    expect(screen.getByRole('button', { name: 'EU Megaserver' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'PlayStation' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Display & Theme' }));
-    expect(screen.getByRole('button', { name: 'Dark Mode (Tamriel Night)' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Light Mode (Daylight)' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Compact Row List' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Refresh & Sync' }));
-    expect(screen.getByRole('button', { name: '15 Sec' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Deals & Results' }));
-    expect(screen.getByRole('button', { name: '1.25x (20% Off Deal)' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '50 Items / Page' })).toHaveAttribute('aria-pressed', 'true');
+    for (const [name, value] of choices) expect(screen.getByRole('combobox', { name })).toHaveValue(value);
   });
 
-  it.each(['online', 'offline'])('never infers a local watcher from an %s API', async (status) => {
-    const user = userEvent.setup();
+  it.each([['online', 'Newest listing: 3 October'], ['offline', 'Can’t reach the server.'], ['checking', 'Checking the server…']])('shows the %s server state', async (status, text) => {
     openSettings({ status, latestScan: '3 October' });
-    await openPreferences(user);
-    await user.click(screen.getByRole('button', { name: 'Refresh & Sync' }));
-    expect(screen.getByText('Market API: ' + (status === 'online' ? 'Connected' : 'Unavailable'))).toBeVisible();
-    expect(screen.getByText('Latest server scan: 3 October')).toBeVisible();
-    expect(screen.getByText('Unknown')).toBeVisible();
-    expect(screen.queryByText(/Ready|Monitored Path/)).not.toBeInTheDocument();
+    await openPreferences(userEvent.setup());
+    expect(screen.getByText(text)).toBeVisible();
   });
 
   it('exposes no developer account shortcut in production', async () => {
     vi.stubEnv('PROD', true);
-    const user = userEvent.setup();
     openSettings();
-    await user.click(screen.getByRole('button', { name: 'Settings', exact: true }));
-    expect(screen.queryByText('Developer accounts')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Marketplace preferences' }));
-    await user.click(screen.getByRole('button', { name: 'Deals & Results' }));
+    await openPreferences(userEvent.setup());
     expect(screen.queryByText(/Developer/)).not.toBeInTheDocument();
   });
 });

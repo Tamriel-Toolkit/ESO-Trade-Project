@@ -1,15 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { 
-  X, 
-  Hammer, 
-  ShoppingCart, 
-  Search, 
-  Coins, 
-  Sparkles, 
-  AlertCircle,
-  Loader2,
-  Package
-} from "lucide-react";
+import { X, ShoppingCart, Search, AlertCircle, Loader2 } from "lucide-react";
 import { createTradeRequest, fetchCraftableSets, apiFetch } from "../../api/api";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
@@ -119,11 +109,11 @@ const STYLES = [
 ];
 
 const QUALITIES = [
-  { value: 1, label: "Normal (White)", color: "text-gray-300" },
-  { value: 2, label: "Fine (Green)", color: "text-emerald-400" },
-  { value: 3, label: "Superior (Blue)", color: "text-blue-400" },
-  { value: 4, label: "Epic (Purple)", color: "text-purple-400" },
-  { value: 5, label: "Legendary (Gold)", color: "text-primary" }
+  { value: 1, label: "Normal", color: "text-gray-300" },
+  { value: 2, label: "Fine", color: "text-emerald-400" },
+  { value: 3, label: "Superior", color: "text-blue-400" },
+  { value: 4, label: "Epic", color: "text-purple-400" },
+  { value: 5, label: "Legendary", color: "text-primary" }
 ];
 
 export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated }) {
@@ -251,23 +241,23 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
     setErrorMsg("");
 
     if (!user) {
-      setErrorMsg("You must be logged in to create a trade request.");
+      setErrorMsg("Sign in to post a request.");
       return;
     }
 
     if (!selectedItem) {
-      setErrorMsg("Please search for and select an item.");
+      setErrorMsg("Choose an item.");
       return;
     }
 
     const gold = parseInt(offeredGold, 10);
     if (isNaN(gold) || gold <= 0) {
-      setErrorMsg("Please enter a valid positive gold offer.");
+      setErrorMsg("Enter an offer above 0 gold.");
       return;
     }
 
     if (!inGameHandle.trim()) {
-      setErrorMsg("Please enter your in-game @Handle for C.O.D. delivery.");
+      setErrorMsg("Enter your ESO account name so the item can be mailed to you.");
       return;
     }
 
@@ -297,10 +287,10 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
         if (onRequestCreated) onRequestCreated();
         onClose();
       } else {
-        setErrorMsg(res?.error || "Failed to create trade request.");
+        setErrorMsg(res?.error || "Couldn’t post the request.");
       }
     } catch (err) {
-      setErrorMsg(err.message || "An unexpected error occurred.");
+      setErrorMsg(err.message || "Something went wrong. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -310,7 +300,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
     <div className="exchange-modal-backdrop">
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="request-modal-title" className="exchange-modal rb-modal max-w-2xl">
         {/* Gold Trim Accent Top */}
-        <div className="h-px bg-primary/50" />
+        <div className="h-px bg-secondary" />
 
         {/* Modal Header */}
         <div className="exchange-modal-heading">
@@ -318,9 +308,6 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
             <ShoppingCart className="size-6 text-primary" />
             <div>
               <h2 id="request-modal-title">Post request</h2>
-              <p className="text-sm text-muted-foreground">
-                Choose an item, set your offer, and arrange delivery.
-              </p>
             </div>
           </div>
 
@@ -354,21 +341,19 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                   <div className="size-11 bg-black/50 border border-border p-1 flex items-center justify-center shrink-0">
                     {selectedItem.icon_url ? (
                       <img src={getEsoIconUrl(selectedItem.icon_url)} alt="" className="size-full object-contain" />
-                    ) : (
-                      <Package className="size-5 text-primary" />
-                    )}
+                    ) : null}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-sans font-bold text-sm text-foreground">
+                      <h4 className="font-bold text-sm text-foreground">
                         {selectedItem.name}
                       </h4>
                       {isGearItem ? (
-                        <span className="px-1.5 py-0.5 bg-primary/20 border border-primary/40 text-primary text-xs font-sans font-bold">
+                        <span className="px-1.5 py-0.5 bg-secondary border border-primary/40 text-primary text-xs font-bold">
                           Gear request
                         </span>
                       ) : (
-                        <span className="px-1.5 py-0.5 bg-blue-950/40 border border-blue-500/40 text-blue-300 text-xs font-sans font-bold">
+                        <span className="px-1.5 py-0.5 bg-blue-950/40 border border-blue-500/40 text-blue-300 text-xs font-bold">
                           Item request
                         </span>
                       )}
@@ -382,7 +367,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                 <button
                   type="button"
                   onClick={() => setSelectedItem(null)}
-                  className="px-2 py-1 bg-secondary hover:bg-red-950/40 border border-border hover:border-red-500/40 text-sm text-muted-foreground hover:text-red-300 font-sans font-bold cursor-pointer transition-colors"
+                  className="px-2 py-1 bg-secondary hover:bg-red-950/40 border border-border hover:border-red-500/40 text-sm text-muted-foreground hover:text-red-300 font-bold cursor-pointer transition-colors"
                 >
                   Change item
                 </button>
@@ -396,7 +381,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search items by name"
-                  className="w-full pl-9 pr-8 py-2.5 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground font-sans focus:outline-none focus:border-primary"
+                  className="w-full pl-9 pr-8 py-2.5 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
                   ref={searchRef}
                 />
                 {isSearching && (
@@ -419,7 +404,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                             onError={(e) => { e.target.style.display = "none"; }}
                           />
                           <div>
-                            <span className="font-sans text-sm text-foreground block font-bold">
+                            <span className="text-sm text-foreground block font-bold">
                               {item.name}
                             </span>
                             <span className="text-xs text-muted-foreground">
@@ -444,8 +429,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
               /* Gear / Crafted Set Controls */
               <div className="rb-form-section">
                 <div className="flex items-center gap-2 pb-2 border-b border-border">
-                  <Hammer className="size-4 text-primary" />
-                  <span className="text-sm font-sans font-bold tracking-normal text-primary">
+                  <span className="text-sm font-bold text-primary">
                     Equipment details
                   </span>
                 </div>
@@ -453,27 +437,26 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* If item is already part of a set, show badge and omit selector; otherwise show craftable set dropdown */}
                   {getItemSetName(selectedItem, craftableSets) ? (
-                    <div className="sm:col-span-2 p-2.5 bg-card border border-primary/40 flex items-center justify-between shadow-inner">
+                    <div className="sm:col-span-2 p-2.5 bg-card border border-primary/40 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="size-4 text-primary" />
-                        <span className="text-sm font-sans text-foreground">
-                          Set Piece: <strong className="text-primary">{getItemSetName(selectedItem, craftableSets)}</strong>
+                        <span className="text-sm text-foreground">
+                          Set: <strong className="text-primary">{getItemSetName(selectedItem, craftableSets)}</strong>
                         </span>
                       </div>
-                      <span className="text-xs font-sans text-emerald-400 bg-emerald-950/40 px-2 py-0.5 border border-emerald-800/40 font-bold">
+                      <span className="text-xs text-emerald-400 bg-emerald-950/40 px-2 py-0.5 border border-emerald-800/40 font-bold">
                         Inherent Set Item
                       </span>
                     </div>
                   ) : (
                     <div className="sm:col-span-2">
-                      <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
+                      <label className="text-sm text-muted-foreground block mb-1 font-bold">
                         Crafted set (optional)
                       </label>
                       <select
                         value={selectedSet}
                         aria-label="Crafted set"
                         onChange={(e) => setSelectedSet(e.target.value)}
-                        className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+                        className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                       >
                         <option value="">No set</option>
                         {craftableSets.map((s) => (
@@ -487,7 +470,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
 
                   {/* Trait Selector (Filtered to applicable item discipline) */}
                   <div>
-                    <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold flex items-center justify-between">
+                    <label className="text-sm text-muted-foreground block mb-1 font-bold flex items-center justify-between">
                       <span>Trait</span>
                       <span className="text-xs text-primary tabular-nums lowercase">
                         {getApplicableTraits(selectedItem) === WEAPON_TRAITS ? "weapon traits" : getApplicableTraits(selectedItem) === JEWELRY_TRAITS ? "jewelry traits" : "armor traits"}
@@ -497,7 +480,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                       value={selectedTrait}
                       aria-label="Trait"
                       onChange={(e) => setSelectedTrait(e.target.value)}
-                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                     >
                       {getApplicableTraits(selectedItem).map((t) => (
                         <option key={t} value={t}>{t}</option>
@@ -505,17 +488,17 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                     </select>
                   </div>
 
-                  {/* Style Motif Selector (Hidden for Jewelry) */}
+                  {/* Style Selector (Hidden for Jewelry) */}
                   {getApplicableTraits(selectedItem) !== JEWELRY_TRAITS && (
                     <div>
-                      <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                        Style Motif
+                      <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                        Style
                       </label>
                       <select
                         value={selectedStyle}
-                        aria-label="Style motif"
+                        aria-label="Style"
                         onChange={(e) => setSelectedStyle(e.target.value)}
-                        className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+                        className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                       >
                         {STYLES.map((st) => (
                           <option key={st} value={st}>{st}</option>
@@ -526,14 +509,14 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
 
                   {/* Quality Selector */}
                   <div>
-                    <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                      Target Quality
+                    <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                      Quality
                     </label>
                     <select
                       value={selectedQuality}
-                      aria-label="Target quality"
+                      aria-label="Quality"
                       onChange={(e) => setSelectedQuality(Number(e.target.value))}
-                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                     >
                       {QUALITIES.map((q) => (
                         <option key={q.value} value={q.value}>{q.label}</option>
@@ -543,19 +526,19 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
 
                   {/* Level / CP */}
                   <div>
-                    <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                      Item Level
+                    <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                      Level
                     </label>
                     <select
                       value={levelType}
-                      aria-label="Item level"
+                      aria-label="Level"
                       onChange={(e) => setLevelType(e.target.value)}
-                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                     >
-                      <option value="CP160">Champion Point 160 (Max)</option>
-                      <option value="CP150">Champion Point 150</option>
+                      <option value="CP160">CP 160</option>
+                      <option value="CP150">CP 150</option>
                       <option value="LVL50">Level 50</option>
-                      <option value="LVL1">Level 1-49 (Leveling Gear)</option>
+                      <option value="LVL1">Below level 50</option>
                     </select>
                   </div>
                 </div>
@@ -565,19 +548,19 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
               <div className="rb-form-section">
                 <div className="flex items-center gap-2 pb-2 border-b border-border">
                   <ShoppingCart className="size-4 text-blue-400" />
-                  <span className="text-sm font-sans font-bold tracking-normal text-blue-300">
+                  <span className="text-sm font-bold text-blue-300">
                     Item details
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                      Desired Quantity
+                    <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                      Quantity
                     </label>
                     <input
                       type="number"
-                      aria-label="Desired quantity"
+                      aria-label="Quantity"
                       min="1"
                       max="5000"
                       value={quantity}
@@ -587,14 +570,14 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                   </div>
 
                   <div>
-                    <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                      Item Quality
+                    <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                      Quality
                     </label>
                     <select
                       value={selectedQuality}
-                      aria-label="Item quality"
+                      aria-label="Quality"
                       onChange={(e) => setSelectedQuality(Number(e.target.value))}
-                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground font-sans focus:outline-none focus:border-primary"
+                      className="w-full py-2 px-3 bg-card border border-border text-sm text-foreground focus:outline-none focus:border-primary"
                     >
                       {QUALITIES.map((q) => (
                         <option key={q.value} value={q.value}>{q.label}</option>
@@ -610,8 +593,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
           <div className="p-4 bg-background border border-border space-y-3">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
               <div className="flex-1">
-                <label className="text-sm font-sans text-primary block mb-1 font-bold flex items-center gap-1">
-                  <Coins className="size-3.5" />
+                <label className="text-sm text-primary block mb-1 font-bold flex items-center gap-1">
                   Gold offer per item
                 </label>
                 <div className="relative">
@@ -632,7 +614,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
 
               {/* Total Calculation & Guidance */}
               <div className="sm:w-56 text-right">
-                <span className="text-xs font-sans text-muted-foreground block">
+                <span className="text-xs text-muted-foreground block">
                   Total offer
                 </span>
                 <span className="tabular-nums text-xl font-semibold text-primary block">
@@ -645,29 +627,29 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
           {/* 4. In-Game Handle & Delivery Instructions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                In-Game ESO Handle (@Handle)
+              <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                ESO account name
               </label>
               <input
                 type="text"
-                aria-label="In-game ESO handle"
+                aria-label="ESO account name"
                 value={inGameHandle}
                 onChange={(e) => setInGameHandle(e.target.value)}
-                placeholder="@YourAccountHandle"
+                placeholder="@name"
                 className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground tabular-nums focus:outline-none focus:border-primary"
               />
             </div>
 
             <div>
-              <label className="text-sm font-sans text-muted-foreground block mb-1 font-bold">
-                Optional Delivery Instructions
+              <label className="text-sm text-muted-foreground block mb-1 font-bold">
+                Note (optional)
               </label>
               <input
                 type="text"
-                aria-label="Delivery instructions"
+                aria-label="Note (optional)"
                 value={deliveryNotes}
                 onChange={(e) => setDeliveryNotes(e.target.value)}
-                placeholder="e.g. Please send C.O.D. by 8pm EST!"
+                placeholder=""
                 className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
               />
             </div>
@@ -690,12 +672,11 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
               {submitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Publishing…</span>
+                  <span>Posting…</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="size-4" />
-                  <span>Publish request</span>
+                  <span>Post request</span>
                 </>
               )}
             </button>

@@ -39,23 +39,24 @@ const currentParams = () => new URL(screen.getByLabelText('Current location').te
 describe('bookmark and history synchronization', () => {
   it('restores every filter, removes absent parameters, and resets page offsets before fetching', async () => {
     const user = userEvent.setup();
-    const url = '/marketplace?server=EU&search=ring&set=Deadly+Strike&category=Jewelry&subcategory=Ring&slot=ring&trait=Infused&rarity=4&location=Summerset&max_age=7&sort=price_asc&deals=1&min_value_index=1.75';
+    const url = '/marketplace?server=NA&search=ring&set=Deadly+Strike&category=Jewelry&subcategory=Ring&slot=ring&trait=Infused&rarity=4&location=Summerset&max_age=7&sort=price_asc&deals=1&min_value_index=1.75';
     openMarket(url, <HistoryControls />);
-    await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    const original = { limit: 20, offset: 0, server: 'EU', search: 'ring', set: 'Deadly Strike', category: 'Jewelry', subcategory: 'Ring', slot: 'ring', trait: 'Infused', rarity: '4', location: 'Summerset', max_age: '7', sort: 'price_asc', min_value_index: 1.75 };
+    await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    const original = { limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', set: 'Deadly Strike', category: 'Jewelry', subcategory: 'Ring', slot: 'ring', trait: 'Infused', rarity: '4', location: 'Summerset', max_age: '7', sort: 'price_asc', min_value_index: 1.75 };
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(original);
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('7');
-    expect(screen.getByRole('button', { name: 'Deals only · 1.75x+ value' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Deals only (43% below average or better)' })).toBeChecked();
     await user.click(screen.getByLabelText('Go to next page'));
     api.fetchMarketListings.mockClear();
     await user.click(screen.getByRole('button', { name: 'Bare search' }));
-    expect(api.fetchMarketListings).toHaveBeenCalledExactlyOnceWith({ limit: 20, offset: 0, server: 'NA', sort: 'value_index' });
+    expect(api.fetchMarketListings).toHaveBeenCalledExactlyOnceWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', sort: 'newest' });
     expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('');
     expect(screen.getByRole('searchbox')).toHaveValue('');
     expect(screen.queryByLabelText('Remove set filter')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
-    expect(api.fetchMarketListings).toHaveBeenLastCalledWith(original);
+    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ ...original, offset: 20 });
     expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveValue('4');
     await user.click(screen.getByRole('button', { name: 'Forward', exact: true }));
     expect(api.fetchMarketListings.mock.lastCall[0]).not.toHaveProperty('set');
@@ -64,8 +65,9 @@ describe('bookmark and history synchronization', () => {
   it('groups typing into one history entry and preserves spaces; discrete changes and reset are navigable', async () => {
     const user = userEvent.setup();
     openMarket('/marketplace', <HistoryControls />);
-    await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    await user.type(screen.getByRole('searchbox'), 'deadly ring');
+    await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    await user.type(screen.getByRole('searchbox'), 'deadly ring{Enter}');
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(currentParams().get('search')).toBe('deadly ring');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Quality' }), '4');
     expect(currentParams().get('rarity')).toBe('4');
@@ -75,7 +77,7 @@ describe('bookmark and history synchronization', () => {
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
     expect(screen.getByRole('searchbox')).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Forward', exact: true }));
-    await user.click(screen.getByRole('button', { name: 'Reset Filters' }));
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(currentParams().toString()).toBe('server=NA&platform=PC');
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
     expect(screen.getByRole('searchbox')).toHaveValue('deadly ring');
@@ -85,17 +87,20 @@ describe('bookmark and history synchronization', () => {
     const user = userEvent.setup();
     auth.user = { id: 1 };
     localStorage.setItem('eso-setting-min-deal-score', '1.0');
-    const stored = { server: 'EU', set: 'Staff Set', weapon: 'ice-staff', deals_only: true, min_value_index: '1.75' };
+    const stored = { server: 'NA', set: 'Staff Set', weapon: 'ice-staff', deals_only: true, min_value_index: '1.75' };
     api.fetchSavedSearches.mockResolvedValue({ success: true, saved_searches: [{ id: 1, name: 'Ice staff deals', filter_params: stored }] });
     api.createSavedSearch.mockImplementation(async (name, filter_params) => ({ success: true, saved_search: { id: 2, name, filter_params } }));
     openMarket('/marketplace', <HistoryControls />);
+    await user.click(screen.getByRole('button', { name: 'Saved searches' }));
     await user.click(await screen.findByRole('button', { name: 'Apply Ice staff deals' }));
     expect(currentParams().get('min_value_index')).toBe('1.75');
     expect(currentParams().get('weapon')).toBe('ice-staff');
-    expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'EU', set: 'Staff Set', weapon: 'ice-staff', min_value_index: 1.75 }));
+    expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', set: 'Staff Set', weapon: 'ice-staff', min_value_index: 1.75 }));
+    await user.click(screen.getByRole('button', { name: 'Save this search' }));
     await user.type(screen.getByRole('textbox', { name: 'Search name' }), 'Copy');
     await user.click(screen.getByRole('button', { name: 'Save search' }));
     expect(api.createSavedSearch).toHaveBeenCalledWith('Copy', expect.objectContaining(stored));
+    await user.click(screen.getByRole('button', { name: 'Close saved searches' }));
     await user.click(screen.getByLabelText('Remove weapon filter'));
     expect(currentParams().has('weapon')).toBe(false);
     expect(api.fetchMarketListings.mock.lastCall[0]).not.toHaveProperty('weapon');
@@ -105,21 +110,23 @@ describe('bookmark and history synchronization', () => {
 
   it('normalizes malformed links without loops or hidden invalid control values', async () => {
     openMarket('/marketplace?server=bad&trait=invalid&rarity=99&max_age=nope&sort=bad&slot=999&deals=1&min_value_index=-1');
-    await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
+    await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
     expect(currentParams().toString()).toBe('server=NA&platform=PC&deals=1&min_value_index=1.2');
     expect(api.fetchMarketListings).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Trait' })).toHaveValue('');
   });
 
   it('changes the linked server without discarding other criteria and restores it on Back', async () => {
     const user = userEvent.setup();
     openMarket('/marketplace?server=EU&set=Deadly+Strike&slot=ring&trait=Bloodthirsty', <HistoryControls />);
-    await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Marketplace server' }), 'NA');
+    expect(screen.getByRole('heading', { name: /No PC\/Mac Europe listings yet/ })).toBeVisible();
+    expect(api.fetchMarketListings).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Show North America' }));
     expect(Object.fromEntries(currentParams())).toMatchObject({ server: 'NA', set: 'Deadly Strike', slot: 'ring', trait: 'Bloodthirsty' });
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', set: 'Deadly Strike', slot: 'ring', trait: 'Bloodthirsty' }));
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
-    expect(screen.getByRole('combobox', { name: 'Marketplace server' })).toHaveValue('EU');
+    expect(screen.getByRole('combobox', { name: 'Server' })).toHaveValue('PC-EU');
   });
 });
 
@@ -152,31 +159,32 @@ describe('marketplace preference behavior', () => {
     localStorage.setItem('eso-setting-layout-mode', 'compact');
     const user = userEvent.setup();
     openMarket('/marketplace', <PreferenceControls />);
-    const card = await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    expect(card.parentElement).toHaveClass('is-compact');
+    const card = await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    expect(card.closest('table')).toHaveClass('is-compact');
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 50, offset: 0 }));
     await user.click(screen.getByLabelText('Go to next page'));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })));
     await user.click(screen.getByRole('button', { name: 'Use 100 results' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, offset: 0 })));
-    await user.click(screen.getByRole('button', { name: 'Deals only · 1.25x+ value' }));
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Deals only (20% below average or better)' }));
     await user.click(screen.getByLabelText('Go to next page'));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 100, min_value_index: 1.25 })));
     await user.click(screen.getByRole('button', { name: 'Use 1.5 score' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, offset: 0, min_value_index: 1.5 })));
-    expect(screen.getByRole('button', { name: 'Deals only · 1.5x+ value' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Deals only (33% below average or better)' })).toBeChecked();
     // The client must not truncate or re-filter results returned by the API.
-    expect(screen.getByRole('button', { name: 'View Coup De Grâce Ring' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Details for Coup De Grâce Ring' })).toBeVisible();
   });
 
   it('changes the layout immediately without an unnecessary API request', async () => {
     const user = userEvent.setup();
     openMarket('/marketplace', <PreferenceControls />);
-    const card = await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    expect(card.parentElement).not.toHaveClass('is-compact');
+    const card = await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    expect(card.closest('table')).not.toHaveClass('is-compact');
     const count = api.fetchMarketListings.mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Use compact layout' }));
-    expect(card.parentElement).toHaveClass('is-compact');
+    expect(card.closest('table')).toHaveClass('is-compact');
     expect(api.fetchMarketListings).toHaveBeenCalledTimes(count);
   });
 
@@ -185,7 +193,7 @@ describe('marketplace preference behavior', () => {
     localStorage.setItem('eso-setting-auto-refresh', '15');
     const view = openMarket('/marketplace', <PreferenceControls />);
     await act(async () => {});
-    const card = screen.getByRole('button', { name: 'View Coup De Grâce Ring' });
+    const card = screen.getByRole('button', { name: 'Details for Coup De Grâce Ring' });
     act(() => card.focus());
     let finishRefresh;
     api.fetchMarketListings.mockImplementationOnce(() => new Promise(resolve => { finishRefresh = resolve; }));
@@ -197,7 +205,7 @@ describe('marketplace preference behavior', () => {
     await act(async () => finishRefresh({ error: 'API unavailable', total: 0, listings: [] }));
     expect(card).toHaveFocus();
     expect(card).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('last successful request');
+    expect(screen.getByRole('alert')).toHaveTextContent('last results that loaded');
     await act(() => vi.advanceTimersByTimeAsync(15000));
     expect(api.fetchMarketListings).toHaveBeenCalledTimes(3);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -220,7 +228,7 @@ describe('marketplace preference behavior', () => {
     await act(async () => fireEvent.change(screen.getByRole('combobox', { name: 'Category' }), { target: { value: 'Materials' } }));
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'Materials' }));
     await act(async () => finishOldQuery({ total: 278, listings: [ring] }));
-    expect(screen.queryByRole('button', { name: 'View Coup De Grâce Ring' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Details for Coup De Grâce Ring' })).not.toBeInTheDocument();
     view.unmount();
     const count = api.fetchMarketListings.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(120000));
@@ -237,17 +245,17 @@ describe('marketplace preference behavior', () => {
     api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [ring] });
     await act(() => vi.advanceTimersByTimeAsync(60000));
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0 }));
-    expect(screen.getByRole('button', { name: 'View Coup De Grâce Ring' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Details for Coup De Grâce Ring' })).toBeVisible();
   });
 
   it('shows a retryable error instead of claiming an initial API failure is an empty market', async () => {
     api.fetchMarketListings.mockResolvedValueOnce({ total: 0, listings: [], error: 'Unavailable' });
     const user = userEvent.setup();
     openMarket();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to refresh listings');
-    expect(screen.queryByText('No Guild Trader Scans Logged')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retry listings' }));
-    expect(await screen.findByRole('button', { name: 'View Coup De Grâce Ring' })).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load listings');
+    expect(screen.queryByText('No listings yet')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' })).toBeVisible();
   });
 });
 
@@ -256,63 +264,56 @@ describe('marketplace presentation parity', () => {
     // Same observed record as docs/design/issue-132/fixtures.js; read from the isolated API copy.
     api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [{ listing_id: 10000762, game_item_id: 212134, item_name: 'Tide-Born Feathers', item_icon: 'styleitemicon_u46_solsticeargonians.png', item_category: 'Materials', item_subcategory: 'Style Material', price: 2100, quantity: 100, active_stacks: 3, quality: 1, guild_name: 'Lost Ark', seller_name: '@wangpm001', location: 'Gonfalon Bay, High Isle', discovered_at: '2026-09-03 01:32:23', observed_avg_price: 2100, value_index: 1 }] });
     openMarket('/marketplace', <PreferenceControls />);
-    const offer = await screen.findByRole('button', { name: 'View Tide-Born Feathers' });
-    expect(offer).toHaveTextContent('3 stacks');
-    expect(offer).toHaveTextContent('100 each · 300 items total');
-    expect(offer).toHaveTextContent('2,100g / item');
-    expect(offer).toHaveTextContent('210,000g / stack');
-    expect(offer).not.toHaveTextContent(/\dx deal/);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Use 1.0 score' }));
-    expect(await screen.findByText('1.0x deal')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Use 1.5 score' }));
-    await screen.findByRole('button', { name: 'View Tide-Born Feathers' });
-    expect(screen.queryByText('1.0x deal')).not.toBeInTheDocument();
+    const offer = await screen.findByRole('button', { name: 'Details for Tide-Born Feathers' });
+    const row = offer.closest('tr');
+    expect(row).toHaveTextContent('100 × 3 stacks');
+    expect(row).toHaveTextContent('2,100g');
+    expect(row).toHaveTextContent('210,000g');
+    expect(row).toHaveTextContent('Gonfalon Bay, High Isle');
   });
-  it('keeps observed pricing and deal badges, opens details by keyboard, and retains the search command', async () => {
+  it('opens trader details by keyboard, copies the item name and restores focus', async () => {
     const user = userEvent.setup();
     openMarket();
-    const offer = await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    expect(within(offer).getByText('4.3x deal')).toBeVisible();
-    expect(offer).toHaveTextContent('1 stack');
-    expect(offer).toHaveTextContent('1 each · 1 item total');
-    expect(offer).toHaveTextContent('1,999g / item');
-    expect(offer).toHaveTextContent('1,999g / stack');
-    expect(offer).toHaveTextContent('Observed average8,500g / item');
+    const offer = await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
     offer.focus();
     await user.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: 'Close detail panel' })).toBeVisible();
-    expect(screen.getByText('+5,906g')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Copy in-game search' }));
-    expect(await navigator.clipboard.readText()).toBe('/script TradingHouseSearch("Coup De Grâce Ring")');
-    expect(screen.getByRole('button', { name: 'Search command copied' })).toBeVisible();
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Close listing' })).toHaveFocus();
+    expect(within(dialog).getByText('1,999g for 1')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Copy item name' }));
+    expect(await navigator.clipboard.readText()).toBe('Coup De Grâce Ring');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Copied');
+    await user.keyboard('{Escape}');
+    expect(offer).toHaveFocus();
   });
 
   it('retains query filters, resets pagination on refinement, and uses the existing deal threshold', async () => {
     const user = userEvent.setup();
     openMarket('/marketplace?search=ring&category=Jewelry&subcategory=Ring&rarity=4&sort=price_asc');
-    await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, server: 'NA', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', sort: 'price_asc' });
+    await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', sort: 'price_asc' });
     await user.click(screen.getByLabelText('Go to next page'));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 20 })));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'Materials');
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'Materials', offset: 0 })));
     expect(api.fetchMarketListings.mock.lastCall[0]).not.toHaveProperty('subcategory');
-    await user.click(screen.getByRole('button', { name: 'Deals only · 1.2x+ value' }));
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Deals only (17% below average or better)' }));
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ min_value_index: 1.2 })));
-    await user.click(screen.getByRole('button', { name: 'Reset Filters' }));
-    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, server: 'NA', sort: 'value_index' }));
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', sort: 'newest' }));
   });
 
   it('opens legacy catalog links as listings without losing other query parameters', async () => {
     openMarket({ pathname: '/marketplace', search: '?view=catalog&search=ring&category=Jewelry&subcategory=Ring&rarity=4&trait=Infused&location=Summerset&sort=price_asc&source=bookmark', hash: '#offers', state: { from: '/characters' } });
-    await screen.findByRole('button', { name: 'View Coup De Grâce Ring' });
-    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, server: 'NA', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', sort: 'price_asc' });
+    await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', sort: 'price_asc' });
     const location = new URL(screen.getByLabelText('Current location').textContent, 'https://example.test');
     expect(Object.fromEntries(location.searchParams)).toEqual({ server: 'NA', platform: 'PC', view: 'listings', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', sort: 'price_asc', source: 'bookmark' });
     expect(location.hash).toBe('#offers');
     expect(screen.getByLabelText('Current location')).toHaveAttribute('data-route-state', JSON.stringify({ from: '/characters' }));
     expect(screen.getByRole('heading', { name: 'Marketplace', level: 1 })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Trait' })).toHaveValue('Infused');
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Item catalog' })).not.toBeInTheDocument();
@@ -323,8 +324,8 @@ describe('marketplace presentation parity', () => {
   it('shows the listing empty state for legacy catalog links, without requesting catalog items', async () => {
     api.fetchMarketListings.mockResolvedValue({ listings: [], total: 0 });
     openMarket('/marketplace?view=catalog');
-    expect(await screen.findByText('No Guild Trader Scans Logged')).toBeVisible();
-    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, server: 'NA', sort: 'value_index' });
+    expect(await screen.findByText('No listings yet')).toBeVisible();
+    expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', sort: 'newest' });
     expect(screen.queryByText(/No Catalog Items/)).not.toBeInTheDocument();
     expect(api.fetchCatalogItems).not.toHaveBeenCalled();
   });
@@ -336,11 +337,14 @@ describe('marketplace presentation parity', () => {
     api.fetchSavedSearches.mockResolvedValue({ success: true, saved_searches: [{ id: 1, name: 'Legacy search', filter_params: filters }] });
     api.createSavedSearch.mockImplementation(async (name, filter_params) => ({ success: true, saved_search: { id: 2, name, filter_params } }));
     openMarket();
+    await user.click(screen.getByRole('button', { name: 'Saved searches' }));
     await user.click(await screen.findByRole('button', { name: 'Apply Legacy search' }));
-    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, server: 'EU', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', max_age: '7', sort: 'price_asc', min_value_index: 1.2 }));
-    expect(screen.getByText('PlayStation · EU')).toBeVisible();
+    expect(screen.getByRole('heading', { name: /No PlayStation Europe listings yet/ })).toBeVisible();
+    expect(api.fetchMarketListings.mock.calls.every(([params]) => params.platform === 'PC' && params.server === 'NA')).toBe(true);
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('7');
-    expect(screen.getByRole('button', { name: 'Deals only · 1.2x+ value' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: /Deals only/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save this search' }));
     await user.type(screen.getByRole('textbox', { name: 'Search name' }), 'Current search');
     await user.click(screen.getByRole('button', { name: 'Save search' }));
     expect(api.createSavedSearch).toHaveBeenCalledWith('Current search', { ...filters, view: 'listings', set: '', slot: '', weight: '', weapon: '', min_value_index: '1.2' });
@@ -352,8 +356,9 @@ describe('marketplace presentation parity', () => {
     auth.user = { id: 1 };
     api.fetchSavedSearches.mockResolvedValue({ success: true, saved_searches: [{ id: 1, name: 'ring', filter_params: { view: 'catalog' } }] });
     openMarket();
+    await user.click(screen.getByRole('button', { name: 'Saved searches' }));
     await user.click(await screen.findByRole('button', { name: 'Apply ring' }));
-    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, server: 'NA', search: 'ring', sort: 'value_index' }));
+    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', sort: 'newest' }));
     expect(api.fetchCatalogItems).not.toHaveBeenCalled();
   });
 
@@ -402,14 +407,13 @@ describe('marketplace presentation parity', () => {
     };
     api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [traitedItem] });
     openMarket();
-    const card = await screen.findByRole('button', { name: 'View Rubedite Cuirass' });
-    expect(within(card).getByText('Trait: Divines')).toBeVisible();
+    const card = await screen.findByRole('button', { name: 'Details for Rubedite Cuirass' });
+    expect(within(card.closest('tr')).getByText(/Divines/)).toBeVisible();
 
     await user.click(card);
-    const detail = document.getElementById('market-item-detail');
-    expect(within(detail).getByText('• Trait: Divines')).toBeVisible();
-    expect(within(detail).getByText('Trait: Divines')).toBeVisible();
-    expect(within(detail).getByText('Increases Mundus Stone effects by up to 9.1%.')).toBeVisible();
+    const detail = screen.getByRole('dialog');
+    expect(within(detail).getByText('Divines')).toBeVisible();
+    expect(within(detail).getByText(/Increases Mundus Stone effects/)).toBeVisible();
   });
 
   it('renders trait name from item_metadata fallback and above trait description', async () => {
@@ -441,16 +445,15 @@ describe('marketplace presentation parity', () => {
     };
     api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [catalogTraitedItem] });
     openMarket();
-    const card = await screen.findByRole('button', { name: 'View homespun shoes' });
-    expect(within(card).getByText('homespun shoes')).toBeVisible();
+    const card = await screen.findByRole('button', { name: 'Details for homespun shoes' });
+    expect(within(card.closest('tr')).getByText('homespun shoes')).toBeVisible();
     expect(screen.queryByText(/homespun shoes\^p/)).not.toBeInTheDocument();
-    expect(within(card).getByText('Trait: Intricate')).toBeVisible();
+    expect(within(card.closest('tr')).getByText(/Intricate/)).toBeVisible();
 
     await user.click(card);
-    const detail = document.getElementById('market-item-detail');
+    const detail = screen.getByRole('dialog');
     expect(within(detail).getByText('homespun shoes')).toBeVisible();
-    expect(within(detail).getByText('• Trait: Intricate')).toBeVisible();
-    expect(within(detail).getByText('Trait: Intricate')).toBeVisible();
+    expect(within(detail).getByText('Intricate')).toBeVisible();
     expect(within(detail).getByText(/Increases inspiration gained from deconstruction/)).toBeVisible();
   });
 
@@ -491,20 +494,20 @@ describe('marketplace presentation parity', () => {
     api.fetchMarketListings.mockResolvedValue({ total: 2, listings: suffixItems });
     openMarket();
 
-    const shoesCard = await screen.findByRole('button', { name: 'View homespun shoes' });
-    expect(within(shoesCard).getByText('homespun shoes')).toBeVisible();
+    const shoesCard = await screen.findByRole('button', { name: 'Details for homespun shoes' });
+    expect(within(shoesCard.closest('tr')).getByText('homespun shoes')).toBeVisible();
     expect(screen.queryByText(/homespun shoes\^p/)).not.toBeInTheDocument();
 
-    const bowCard = await screen.findByRole('button', { name: 'View oak bow' });
-    expect(within(bowCard).getByText('oak bow')).toBeVisible();
+    const bowCard = await screen.findByRole('button', { name: 'Details for oak bow' });
+    expect(within(bowCard.closest('tr')).getByText('oak bow')).toBeVisible();
     expect(screen.queryByText(/oak bow\^n/)).not.toBeInTheDocument();
 
     await user.click(shoesCard);
-    const detail = document.getElementById('market-item-detail');
+    const detail = screen.getByRole('dialog');
     expect(within(detail).getByText('homespun shoes')).toBeVisible();
 
-    await user.click(within(detail).getByRole('button', { name: 'Copy in-game search' }));
-    expect(await navigator.clipboard.readText()).toBe('/script TradingHouseSearch("homespun shoes")');
+    await user.click(within(detail).getByRole('button', { name: 'Copy item name' }));
+    expect(await navigator.clipboard.readText()).toBe('homespun shoes');
   });
 
   it('preserves exact stack purchase prices and fractional unit prices without rounding inflation (#138)', async () => {
@@ -527,15 +530,104 @@ describe('marketplace presentation parity', () => {
     api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [lockpicks] });
     openMarket();
 
-    const offer = await screen.findByRole('button', { name: 'View Lockpicks' });
+    const offer = await screen.findByRole('button', { name: 'Details for Lockpicks' });
     // Unit price displays 3.72g / item, stack price displays exact 744g / stack (not 800g)
-    expect(offer).toHaveTextContent('3.72g / item');
-    expect(offer).toHaveTextContent('744g / stack');
+    expect(offer.closest('tr')).toHaveTextContent('3.72g');
+    expect(offer.closest('tr')).toHaveTextContent('744g');
 
     await user.click(offer);
-    const detail = document.getElementById('market-item-detail');
-    expect(within(detail).getByText('3.72g / ea')).toBeVisible();
-    expect(within(detail).getByText('744g')).toBeVisible();
+    const detail = screen.getByRole('dialog');
+    expect(within(detail).getByText('3.72g')).toBeVisible();
+    expect(within(detail).getByText('744g for 200')).toBeVisible();
     expect(within(detail).queryByText('800g')).not.toBeInTheDocument();
+  });
+});
+
+describe('listing table', () => {
+  it('sorts from the column headings and reports the direction', async () => {
+    const user = userEvent.setup();
+    openMarket();
+    await screen.findByRole('table', { name: 'Listings' });
+    expect(screen.getByRole('columnheader', { name: 'Last seen' })).toHaveAttribute('aria-sort', 'descending');
+    await user.click(screen.getByRole('button', { name: 'Price each' }));
+    expect(currentParams().get('sort')).toBe('price_asc');
+    expect(screen.getByRole('columnheader', { name: 'Price each' })).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(screen.getByRole('button', { name: 'Price each' }));
+    expect(currentParams().get('sort')).toBe('price_desc');
+    expect(screen.getByRole('columnheader', { name: 'Price each' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('columnheader', { name: 'Last seen' })).not.toHaveAttribute('aria-sort');
+  });
+
+  it('counts hidden filters on the button, and separates no matches from no data', async () => {
+    api.fetchMarketListings.mockResolvedValue({ listings: [], total: 0 });
+    openMarket('/marketplace?search=ring&trait=Infused&rarity=4&deals=1');
+    expect(await screen.findByText('No matches')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Filters (3)' })).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('marketplace release states', () => {
+  it.each(['Xbox-NA', 'Xbox-EU', 'PlayStation-NA', 'PlayStation-EU', 'PC-EU'])('keeps %s visible and skips the listings request', async market => {
+    const [platform, server] = market.split('-');
+    openMarket(`/marketplace?platform=${platform}&server=${server}&search=ring`);
+    expect(screen.getByRole('combobox', { name: 'Server' })).toHaveValue(market);
+    expect(screen.getByRole('heading', { name: /listings yet/ })).toBeVisible();
+    expect(api.fetchMarketListings).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Show North America' }));
+    expect(api.fetchMarketListings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ platform: 'PC', server: 'NA', search: 'ring' }));
+  });
+
+  it('preserves complete unsupported search context for a guest entering sign-in', async () => {
+    openMarket('/marketplace?server=EU&platform=Xbox&search=ring&sort=stack_asc&page=2#offers');
+    await userEvent.click(screen.getByRole('button', { name: 'Save this search' }));
+    const from = JSON.parse(screen.getByLabelText('Current location').dataset.routeState).from;
+    expect(from.pathname).toBe('/marketplace');
+    expect(Object.fromEntries(new URLSearchParams(from.search))).toEqual({ server: 'EU', platform: 'Xbox', search: 'ring', sort: 'stack_asc', page: '2' });
+    expect(from.hash).toBe('#offers');
+  });
+
+  it('allows selection when copying fails, and shows unknown observation time', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
+    api.fetchMarketListings.mockResolvedValue({ total: 1, listings: [{ ...ring, discovered_at: 'invalid', location: null }] });
+    openMarket();
+    const details = await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+    expect(details.closest('tr')).toHaveTextContent('Unknown');
+    expect(details.closest('tr')).toHaveTextContent('Unknown location');
+    await user.click(details);
+    await user.click(screen.getByRole('button', { name: 'Copy item name' }));
+    expect(screen.getByLabelText('Item name to copy')).toHaveValue('Coup De Grâce Ring');
+    expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  });
+
+  it('waits for the shopper before applying an auto-refresh that changes row order', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('eso-setting-auto-refresh', '15');
+    const other = { ...ring, listing_id: ring.listing_id + 1, total_price: 1550 };
+    api.fetchMarketListings.mockResolvedValueOnce({ total: 2, listings: [ring, other] });
+    api.fetchMarketListings.mockResolvedValueOnce({ total: 2, listings: [other, ring] });
+    openMarket();
+    await act(async () => {});
+    const trigger = screen.getAllByRole('button', { name: /Details for/ })[0];
+    trigger.focus();
+    await act(() => vi.advanceTimersByTimeAsync(15000));
+    expect(trigger).toHaveFocus();
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('1,999g');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show new results' })));
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('1,550g');
+  });
+
+  it('keeps a multilingual draft editable and submits a single normalized search', async () => {
+    const user = userEvent.setup();
+    openMarket();
+    const input = screen.getByRole('searchbox');
+    await user.click(input);
+    await user.paste('  Épée de  glace  ');
+    expect(input).toHaveValue('  Épée de  glace  ');
+    expect(currentParams().has('search')).toBe(false);
+    await user.keyboard('{Enter}');
+    expect(currentParams().get('search')).toBe('Épée de  glace');
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('Épée de  glace');
   });
 });

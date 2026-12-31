@@ -3,23 +3,19 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
-import { Card, CardHeader, CardDescription, CardContent } from '../components/ui/card';
-import {
-  LogIn,
-  UserPlus,
-  Lock,
-  Mail,
-  User,
-  ShieldCheck,
-  AlertCircle,
-  CheckCircle2,
-  Sparkles,
-  ArrowRight,
-  Loader2,
-  AtSign,
-  Eye,
-  EyeOff
-} from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+
+function PasswordField({ id, label, name, visible, onToggle, ...input }) {
+  return <div className="auth-field">
+    <label htmlFor={id}>{label}</label>
+    <div className="auth-password">
+      <input id={id} type={visible ? 'text' : 'password'} required {...input} />
+      <button type="button" onClick={onToggle} aria-label={`${visible ? 'Hide' : 'Show'} ${name}`}>
+        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </div>
+  </div>;
+}
 
 export default function Login() {
   const { user, login, register, devBypass } = useAuth();
@@ -65,44 +61,46 @@ export default function Login() {
     }
   }, [tab]);
 
-  // Redirect if already logged in
+  const from = location.state?.from;
+  const returnPath = typeof from?.pathname === 'string' && /^\/(?![/\\])[^\\?#]*$/.test(from.pathname)
+    ? { pathname: from.pathname, search: typeof from.search === 'string' ? from.search : '', hash: typeof from.hash === 'string' ? from.hash : '' }
+    : { pathname: '/marketplace' };
+
+  // AuthContext sets the signed-in user after both login and registration.
   useEffect(() => {
-    if (user) {
-      const from = location.state?.from?.pathname || '/marketplace';
-      navigate(from, { replace: true });
-    }
-  }, [user, navigate, location]);
+    if (user) navigate(returnPath, { replace: true });
+  }, [user, navigate, returnPath.pathname, returnPath.search, returnPath.hash]);
 
   const validateForm = () => {
     setError('');
     if (tab === 'login') {
       if (!usernameOrEmail.trim()) {
-        setError('Please enter your username or email address.');
+        setError('Enter your username or email.');
         return false;
       }
       if (!password) {
-        setError('Please enter your password.');
+        setError('Enter your password.');
         return false;
       }
     } else {
       if (!username.trim() || username.trim().length < 3 || username.trim().length > 32) {
-        setError('Username must be between 3 and 32 alphanumeric characters.');
+        setError('Username must be 3 to 32 characters.');
         return false;
       }
       if (!/^[a-zA-Z0-9_-]+$/.test(username.trim())) {
-        setError('Username may only contain letters, numbers, hyphens, and underscores.');
+        setError('Username can only use letters, numbers, hyphens and underscores.');
         return false;
       }
       if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-        setError('Please provide a valid email address.');
+        setError('Enter a valid email address.');
         return false;
       }
       if (password.length < 8) {
-        setError('Password must be at least 8 characters long.');
+        setError('Password must be at least 8 characters.');
         return false;
       }
       if (password.length > 128) {
-        setError('Password cannot exceed 128 characters.');
+        setError('Password can be at most 128 characters.');
         return false;
       }
       if (password !== confirmPassword) {
@@ -125,10 +123,9 @@ export default function Login() {
       if (tab === 'login') {
         const res = await login(usernameOrEmail.trim(), password);
         if (res.success) {
-          setSuccessMsg('Welcome back to ESO Marketplace!');
-          setTimeout(() => navigate(location.state?.from?.pathname || '/marketplace'), 400);
+          setSuccessMsg('Signed in.');
         } else {
-          setError(res.error || 'Authentication failed. Please check your credentials.');
+          setError(res.error || 'That username or password is wrong.');
         }
       } else {
         const res = await register(
@@ -138,14 +135,13 @@ export default function Login() {
           esoHandle.trim() ? (esoHandle.startsWith('@') ? esoHandle.trim() : `@${esoHandle.trim()}`) : null
         );
         if (res.success) {
-          setSuccessMsg('Account created successfully! Entering the Marketplace...');
-          setTimeout(() => navigate('/marketplace'), 400);
+          setSuccessMsg('Account created.');
         } else {
-          setError(res.error || 'Registration failed. Please try again.');
+          setError(res.error || 'Couldn’t create the account. Try again.');
         }
       }
     } catch (err) {
-      setError(err.message || 'An unexpected network error occurred.');
+      setError(err.message || 'Couldn’t reach the server. Try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -157,312 +153,56 @@ export default function Login() {
     try {
       const res = await devBypass(userId);
       if (res.success) {
-        setSuccessMsg(res.message || 'Authenticated via Developer Bypass.');
-        setTimeout(() => navigate(location.state?.from?.pathname || '/marketplace'), 400);
+        setSuccessMsg(res.message || 'Signed in.');
       } else {
-        setError(res.error || 'Bypass failed.');
+        setError(res.error || 'Sign-in failed.');
       }
     } catch (err) {
-      setError(err.message || 'Developer bypass error.');
+      setError(err.message || 'Sign-in failed.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <div className="exchange-page exchange-auth">
-      <Navbar />
+  const showTab = value => { setTab(value); setError(''); setSuccessMsg(''); };
+  const text = (label, id, value, setValue, props) => <div className="auth-field">
+    <label htmlFor={`${formId}-${id}`}>{label}</label>
+    <input id={`${formId}-${id}`} type="text" value={value} onChange={event => setValue(event.target.value)} disabled={isSubmitting} {...props} />
+  </div>;
 
-      <main className="exchange-container flex-1 flex items-start justify-center py-8 sm:py-12 relative">
-        {/* Ambient atmospheric backdrop */}
-        <div className="exchange-auth-backdrop" aria-hidden="true" />
-
-        <div className="max-w-lg w-full relative z-10">
-          <Card className="exchange-frame overflow-visible">
-            {/* Top gold embellishment line */}
-            <div className="h-px bg-primary/30" aria-hidden="true" />
-
-            <CardHeader className="px-6 pt-7 pb-5">
-              <div className="inline-flex p-3 bg-recess border border-primary/40 mb-2 mr-auto text-primary">
-                {tab === 'login' ? <LogIn className="size-6" /> : <UserPlus className="size-6" />}
-              </div>
-
-              <h1 className="font-cinzel text-3xl font-normal text-foreground">
-                {tab === 'login' ? 'Welcome back' : 'Create an account'}
-              </h1>
-              <CardDescription className="text-muted-foreground text-xs sm:text-sm mt-1">
-                {tab === 'login'
-                  ? 'Sign in to ESO Marketplace to manage your characters and saved searches.'
-                  : 'Join ESO Marketplace to manage your characters and sync in-game scans.'}
-              </CardDescription>
-
-              {/* Tab Switcher */}
-              <div className="grid grid-cols-2 gap-1 bg-recess border border-border p-1 mt-5">
-                <button
-                  type="button"
-                  onClick={() => { setTab('login'); setError(''); setSuccessMsg(''); }}
-                  aria-pressed={tab === 'login'}
-                  className={`py-2 text-xs font-sans font-bold   transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                    tab === 'login'
-                      ? 'bg-primary text-recess shadow'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-                  }`}
-                >
-                  <LogIn className="size-3.5" />
-                  <span>Sign In</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setTab('register'); setError(''); setSuccessMsg(''); }}
-                  aria-pressed={tab === 'register'}
-                  className={`py-2 text-xs font-sans font-bold   transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                    tab === 'register'
-                      ? 'bg-primary text-recess shadow'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-                  }`}
-                >
-                  <UserPlus className="size-3.5" />
-                  <span>Create Account</span>
-                </button>
-              </div>
-            </CardHeader>
-
-            <CardContent className="px-6 pb-6">
-              {/* Feedback Alerts */}
-              {error && (
-                <div role="alert" className="mb-4 p-3 bg-red-950/50 border border-red-500/50 text-red-300 text-sm flex items-start gap-2.5">
-                  <AlertCircle className="size-4 shrink-0 text-red-400 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {successMsg && (
-                <div role="status" className="mb-4 p-3 bg-emerald-950/50 border border-emerald-500/50 text-emerald-300 text-sm flex items-start gap-2.5">
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-400 mt-0.5" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {tab === 'login' ? (
-                  <>
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${formId}-identity`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                        <User className="size-3.5 text-primary" />
-                        <span>Username or Email</span>
-                      </label>
-                      <input
-                        id={`${formId}-identity`}
-                        ref={primaryInputRef}
-                        type="text"
-                        value={usernameOrEmail}
-                        onChange={(e) => setUsernameOrEmail(e.target.value)}
-                        placeholder="e.g. Blake or hero@tamriel.com"
-                        disabled={isSubmitting}
-                        className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 transition-colors placeholder:text-muted-foreground"
-                        autoComplete="username"
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${formId}-password`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                        <Lock className="size-3.5 text-primary" />
-                        <span>Password</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          id={`${formId}-password`}
-                          type={showPassword ? 'text' : 'password'}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          disabled={isSubmitting}
-                          className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 pr-10 transition-colors placeholder:text-muted-foreground"
-                          autoComplete="current-password"
-                          required
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary p-1 transition-colors cursor-pointer"
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${formId}-username`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                        <User className="size-3.5 text-primary" />
-                        <span>Username</span>
-                      </label>
-                      <input
-                        id={`${formId}-username`}
-                        ref={primaryInputRef}
-                        type="text"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="3–32 alphanumeric chars"
-                        disabled={isSubmitting}
-                        className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 transition-colors placeholder:text-muted-foreground"
-                        autoComplete="username"
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${formId}-email`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                        <Mail className="size-3.5 text-primary" />
-                        <span>Email Address</span>
-                      </label>
-                      <input
-                        id={`${formId}-email`}
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@domain.com"
-                        disabled={isSubmitting}
-                        className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 transition-colors placeholder:text-muted-foreground"
-                        autoComplete="email"
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${formId}-handle`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                        <AtSign className="size-3.5 text-primary" />
-                        <span>In-Game ESO Handle (Optional)</span>
-                      </label>
-                      <input
-                        id={`${formId}-handle`}
-                        type="text"
-                        value={esoHandle}
-                        onChange={(e) => setEsoHandle(e.target.value)}
-                        placeholder="@AccountName"
-                        disabled={isSubmitting}
-                        className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 transition-colors placeholder:text-muted-foreground"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <label htmlFor={`${formId}-password`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                          <Lock className="size-3.5 text-primary" />
-                          <span>Password</span>
-                        </label>
-                        <div className="relative">
-                          <input
-                            id={`${formId}-password`}
-                            type={showPassword ? 'text' : 'password'}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Min 8 chars"
-                            disabled={isSubmitting}
-                            className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 pr-10 transition-colors placeholder:text-muted-foreground"
-                            autoComplete="new-password"
-                            required
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary p-1 transition-colors cursor-pointer"
-                            aria-label={showPassword ? "Hide password" : "Show password"}
-                          >
-                            {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label htmlFor={`${formId}-confirm-password`} className="text-xs font-sans font-bold   text-muted-foreground flex items-center gap-1.5">
-                          <ShieldCheck className="size-3.5 text-primary" />
-                          <span>Confirm</span>
-                        </label>
-                        <div className="relative">
-                          <input
-                            id={`${formId}-confirm-password`}
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            placeholder="Repeat password"
-                            disabled={isSubmitting}
-                            className="w-full bg-recess border border-border focus:border-primary focus:outline-none text-foreground text-sm px-3 py-2.5 pr-10 transition-colors placeholder:text-muted-foreground"
-                            autoComplete="new-password"
-                            required
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary p-1 transition-colors cursor-pointer"
-                            aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                          >
-                            {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full rounded-none font-sans font-bold text-xs   bg-primary hover:bg-primary text-recess border border-primary py-3 mt-4 flex items-center justify-center gap-2 shadow-lg shadow-primary/10 transition-colors cursor-pointer"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      <span>Authenticating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{tab === 'login' ? 'Sign in' : 'Create account'}</span>
-                      <ArrowRight className="size-4" />
-                    </>
-                  )}
-                </Button>
-              </form>
-
-              {/* Developer Sandbox Bypass Panel (DEV Mode only) */}
-              {import.meta.env.DEV && (
-                <div className="mt-8 pt-5 border-t border-border/70">
-                  <div className="flex items-center gap-1.5 text-xs font-sans font-bold text-primary   mb-2">
-                    <Sparkles className="size-3.5" />
-                    <span>Development sign-in</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mb-3">
-                    Instant local development login bypassing password verification:
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleDevQuickLogin(1)}
-                      disabled={isSubmitting}
-                      className="text-left px-2.5 py-1.5 bg-recess border border-border hover:border-primary text-xs text-foreground transition-colors cursor-pointer"
-                    >
-                      <div className="font-bold text-primary">@Blake (Admin)</div>
-                      <div className="text-xs text-muted-foreground">Root Developer Account</div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDevQuickLogin(2)}
-                      disabled={isSubmitting}
-                      className="text-left px-2.5 py-1.5 bg-recess border border-border hover:border-primary text-xs text-foreground transition-colors cursor-pointer"
-                    >
-                      <div className="font-bold text-foreground">@TraderJoe</div>
-                      <div className="text-xs text-muted-foreground">Standard User Account</div>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
-  );
+  return <div className="exchange-page exchange-auth">
+    <Navbar />
+    <main className="exchange-container auth-page">
+      <h1>{tab === 'login' ? 'Sign in' : 'Create an account'}</h1>
+      <div className="auth-tabs">
+        <button type="button" aria-pressed={tab === 'login'} onClick={() => showTab('login')}>I have an account</button>
+        <button type="button" aria-pressed={tab === 'register'} onClick={() => showTab('register')}>I’m new here</button>
+      </div>
+      {error && <p role="alert" className="auth-error">{error}</p>}
+      {successMsg && <p role="status">{successMsg}</p>}
+      <form onSubmit={handleSubmit}>
+        {tab === 'login'
+          ? text('Username or email', 'identity', usernameOrEmail, setUsernameOrEmail, { ref: primaryInputRef, autoComplete: 'username', required: true })
+          : <>
+            {text('Username', 'username', username, setUsername, { ref: primaryInputRef, autoComplete: 'username', required: true })}
+            {text('Email', 'email', email, setEmail, { type: 'email', autoComplete: 'email', required: true })}
+            {text('ESO account name (optional)', 'handle', esoHandle, setEsoHandle, { placeholder: '@name' })}
+          </>}
+        <PasswordField id={`${formId}-password`} label="Password" name="password" visible={showPassword} onToggle={() => setShowPassword(!showPassword)}
+          value={password} onChange={event => setPassword(event.target.value)} disabled={isSubmitting}
+          autoComplete={tab === 'login' ? 'current-password' : 'new-password'} />
+        {tab === 'register' && <PasswordField id={`${formId}-confirm-password`} label="Repeat password" name="repeated password" visible={showConfirmPassword}
+          onToggle={() => setShowConfirmPassword(!showConfirmPassword)} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}
+          disabled={isSubmitting} autoComplete="new-password" />}
+        <Button type="submit" size="lg" disabled={isSubmitting}>
+          {isSubmitting ? 'Please wait…' : tab === 'login' ? 'Sign in' : 'Create account'}
+        </Button>
+      </form>
+      {import.meta.env.DEV && <div className="auth-dev">
+        <span>Development only:</span>
+        <button type="button" onClick={() => handleDevQuickLogin(1)} disabled={isSubmitting}>Sign in as admin</button>
+        <button type="button" onClick={() => handleDevQuickLogin(2)} disabled={isSubmitting}>Sign in as user</button>
+      </div>}
+    </main>
+  </div>;
 }

@@ -1,28 +1,29 @@
 // One contract for bookmarks, controls, saved searches, and cross-page links.
-export const MARKET_SORTS = ['value_index', 'trait_asc', 'trait_desc', 'rarity_desc', 'rarity_asc', 'price_asc', 'price_desc', 'newest'];
+export const MARKET_SORTS = ['value_index', 'trait_asc', 'trait_desc', 'rarity_desc', 'rarity_asc', 'price_asc', 'price_desc', 'stack_asc', 'stack_desc', 'newest'];
 export const SLOT_IDS = { head: [1], neck: [2], chest: [3], shoulders: [4], 'one-hand': [5], 'two-hand': [6], 'off-hand': [5, 7], waist: [8], legs: [9], feet: [10], ring: [12], hands: [13], 'main-hand': [5, 6, 14] };
 export const WEAPON_IDS = { axe: 1, mace: 2, sword: 3, greatsword: 4, battleaxe: 5, maul: 6, bow: 8, 'restoration-staff': 9, dagger: 11, 'inferno-staff': 12, 'ice-staff': 13, shield: 14, 'lightning-staff': 15 };
-const TRAITS = 'Powered,Charged,Precise,Infused,Defending,Training,Sharpened,Decisive,Nirnhoned,Intricate,Ornate,Divines,Impenetrable,Invigorating,Reinforced,Sturdy,Well-Fitted,Arcane,Bloodthirsty,Harmony,Healthy,Protective,Robust,Swift,Triune,Quickened,Prolific,Focused,Shattering,Aggressive,Soothing,Augmented,Bolstered,Vigorous'.split(',');
-const CATEGORIES = ['Weapons', 'Apparel', 'Jewelry', 'Consumables', 'Materials', 'Glyphs', 'Furnishings', 'Miscellaneous', 'Companion Equipment'];
-const KEYS = ['view', 'server', 'platform', 'search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age', 'sort', 'deals', 'deals_only', 'min_value_index'];
+export const TRAITS = 'Powered,Charged,Precise,Infused,Defending,Training,Sharpened,Decisive,Nirnhoned,Intricate,Ornate,Divines,Impenetrable,Invigorating,Reinforced,Sturdy,Well-Fitted,Arcane,Bloodthirsty,Harmony,Healthy,Protective,Robust,Swift,Triune,Quickened,Prolific,Focused,Shattering,Aggressive,Soothing,Augmented,Bolstered,Vigorous'.split(',');
+export const MARKET_CATEGORIES = ['Weapons', 'Apparel', 'Jewelry', 'Consumables', 'Materials', 'Glyphs', 'Furnishings', 'Miscellaneous', 'Companion Equipment'];
+const KEYS = ['view', 'server', 'platform', 'search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age', 'sort', 'deals', 'deals_only', 'min_value_index', 'page'];
 const text = value => typeof value === 'string' ? value.trim().slice(0, 160) : '';
 const choice = (value, values, fallback = '') => values.find(v => v.toLowerCase() === text(value).toLowerCase()) || fallback;
 const score = value => Number.isFinite(Number(value)) && Number(value) > 0 && Number(value) <= 100 ? String(Number(value)) : '';
 
 export function normalizeMarketFilters(input = {}, defaults = {}) {
   const raw = input instanceof URLSearchParams ? Object.fromEntries(input) : input;
-  const category = choice(({ armor: 'Apparel', weapon: 'Weapons' })[text(raw.category).toLowerCase()] || raw.category, CATEGORIES);
+  const category = choice(({ armor: 'Apparel', weapon: 'Weapons' })[text(raw.category).toLowerCase()] || raw.category, MARKET_CATEGORIES);
   const deals = raw.deals === true || raw.deals === 'true' || raw.deals === '1' || raw.deals_only === true || raw.deals_only === 'true';
   return {
     server: choice(raw.server, ['NA', 'EU'], choice(defaults.server, ['NA', 'EU'], 'NA')),
     platform: choice(raw.platform, ['PC', 'Xbox', 'PlayStation'], choice(defaults.platform, ['PC', 'Xbox', 'PlayStation'], 'PC')),
-    search: typeof raw.search === 'string' ? raw.search.slice(0, 160) : '', set: text(raw.set), category,
+    search: text(raw.search), set: text(raw.set), category,
     subcategory: category ? text(raw.subcategory) : '',
     slot: choice(raw.slot, Object.keys(SLOT_IDS)), weight: choice(raw.weight, ['light', 'medium', 'heavy']),
     weapon: choice(raw.weapon, Object.keys(WEAPON_IDS)),
     trait: choice(raw.trait, TRAITS), rarity: choice(raw.rarity, ['1', '2', '3', '4', '5']),
     location: text(raw.location), max_age: choice(raw.max_age, ['1', '3', '7', '14', '30']),
-    sort: choice(raw.sort, MARKET_SORTS, 'value_index'), deals,
+    sort: choice(raw.sort, MARKET_SORTS, 'newest'), deals,
+    page: /^\d+$/.test(String(raw.page)) && Number.isSafeInteger(Number(raw.page) * 100) && Number(raw.page) >= 1 ? Number(raw.page) : 1,
     min_value_index: deals ? score(raw.min_value_index) || score(defaults.min_value_index) || '1.2' : '',
   };
 }
@@ -34,18 +35,18 @@ export function marketSearchParams(filters, previous = '') {
   const normalized = normalizeMarketFilters(filters);
   if (hadView) params.set('view', 'listings'); // Retired catalog bookmarks remain usable.
   for (const [key, value] of Object.entries(normalized)) {
-    if (!value || (key === 'sort' && value === 'value_index')) continue;
+    if (!value || (key === 'sort' && value === 'newest') || (key === 'page' && value === 1)) continue;
     params.set(key, key === 'deals' ? '1' : value);
   }
   return params;
 }
 
 export function hasMarketCriteria(filters) {
-  return ['search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age'].some(key => filters[key]) || filters.deals || (filters.sort && filters.sort !== 'value_index');
+  return ['search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age'].some(key => filters[key]) || filters.deals || (filters.sort && filters.sort !== 'newest');
 }
 
 export function savedMarketFilters(filters) {
-  const { deals, ...rest } = filters;
+  const { deals, page, ...rest } = filters;
   return { ...rest, view: 'listings', deals_only: deals };
 }
 
@@ -91,4 +92,10 @@ export function researchMarketplaceUrl(craftingType, equipmentType, trait, serve
   return `/marketplace?${marketSearchParams(normalizeMarketFilters({
     ...equipmentMarketFilters({ item_type: equipmentType }, craftingType), server, trait,
   }))}`;
+}
+
+// The threshold is average price divided by listing price; people read it as a discount.
+export function dealLabel(threshold) {
+  const percent = Math.round((1 - 1 / Number(threshold)) * 100);
+  return percent > 0 ? `${percent}% below average or better` : 'Average price or better';
 }
