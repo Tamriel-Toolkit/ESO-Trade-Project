@@ -13,6 +13,7 @@ import { useReturnPosition } from "../hooks/useReturnPosition";
 import { getEsoIconUrl } from "@/lib/utils";
 import Gold from "@/components/Gold";
 import { STATUS, TYPE, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
+import RecoveryBoundary from "@/components/RecoveryBoundary";
 import Navbar from "@/components/ui/navbar";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
@@ -109,7 +110,8 @@ export function RequestBoard() {
         <h2>{chips.length ? "No matching requests" : `No open requests in ${SERVERS[server]}`}</h2>
         {chips.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
-    <RequestModal isOpen={posting} onClose={() => setPosting(false)} defaultServer={server} onRequestCreated={refresh} />
+    <RecoveryBoundary onClose={() => setPosting(false)} resetKey={posting}>
+      <RequestModal isOpen={posting} onClose={() => setPosting(false)} defaultServer={server} onRequestCreated={refresh} /></RecoveryBoundary>
   </div>;
 }
 

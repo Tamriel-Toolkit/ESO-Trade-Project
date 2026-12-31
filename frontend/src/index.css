@@ -41,6 +41,7 @@ h1, h2 { font-family: var(--title); font-weight: 400; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), [role=button] { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+h1[tabindex="-1"] { outline: none; }
 ::selection { color: var(--foreground); background: var(--selection-bg); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--recess); }
