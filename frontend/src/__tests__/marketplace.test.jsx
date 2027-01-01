@@ -312,7 +312,7 @@ describe('marketplace presentation parity', () => {
     expect(Object.fromEntries(location.searchParams)).toEqual({ server: 'NA', platform: 'PC', view: 'listings', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', sort: 'price_asc', source: 'bookmark' });
     expect(location.hash).toBe('#offers');
     expect(screen.getByLabelText('Current location')).toHaveAttribute('data-route-state', JSON.stringify({ from: '/characters' }));
-    expect(screen.getByRole('heading', { name: 'Marketplace', level: 1 })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Prices', level: 1 })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Trait' })).toHaveValue('Infused');
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toBeVisible();

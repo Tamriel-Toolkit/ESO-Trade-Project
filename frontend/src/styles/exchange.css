@@ -54,16 +54,12 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .exchange-dev input { min-height: 40px; border-color: var(--input); font-size: 16px; }
 .exchange-dev button { min-height: 36px; }
 .exchange-dev h2 { font-size: 22px; }
-.exchange-account-popover { width: min(288px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); overflow-y: auto; overflow-wrap: anywhere; }
-
-.exchange-account-popover a, .exchange-account-popover button { min-height: 40px; font-size: 16px; }
 @media (max-width: 640px) {
   .exchange-page-heading { padding-block: 24px 20px; gap: 16px; margin-bottom: 20px; }
   .exchange-modal-backdrop { padding: 10px; }
   .exchange-modal { max-height: calc(100dvh - 20px); }
   .exchange-modal-heading { padding: 16px; }
   .exchange-footer { flex-direction: column; align-items: flex-start; }
-  .exchange-account-popover { position: fixed; top: 72px; right: 16px; margin-top: 0; width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow-y: auto; }
 }
 
 .market-nav { position: relative; z-index: 50; background: var(--recess); }
@@ -73,14 +69,23 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .market-links, .market-utilities { display: flex; align-items: center; gap: 12px; }
 .market-links { gap: clamp(14px, 2vw, 28px); }
 .market-utilities { margin-left: auto; }
-.market-links > a, .market-tools > button { display: inline-flex; gap: 4px; align-items: center; min-height: 44px; border-bottom: 2px solid transparent; font-size: 18px; color: var(--muted-foreground); cursor: pointer; }
-.market-links a[aria-current="page"] { border-color: var(--primary); color: var(--foreground); }
-.market-links a:hover, .market-tools > button:hover, .market-tools > button[aria-expanded=true] { color: var(--primary); }
-.market-tools { position: relative; }
-.market-tools-list { position: absolute; top: 100%; left: 0; min-width: 190px; padding: 5px; border: 1px solid var(--border); background: var(--card); }
-.market-tools-list a { display: flex; min-height: 42px; align-items: center; padding-inline: 12px; }
-.market-tools-list a:hover, .market-tools-list a:focus-visible { background: var(--secondary); }
-.market-tools-list .mobile-contribute { display: none; }
+/* The marked section sits on the line under the header, like a selected tab in the game's menus. */
+.market-links { align-self: stretch; }
+.market-links a { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: 19px; color: var(--muted-foreground); transition: color .16s; white-space: nowrap; }
+.market-links a::after { content: ''; position: absolute; z-index: 1; inset: auto -10px 0; height: 3px; background: linear-gradient(to right, transparent, var(--primary) 25%, var(--primary) 75%, transparent); transform: scaleX(0); transition: transform .2s ease-out; }
+.market-links a:hover { color: var(--primary); }
+.market-links a[aria-current="page"] { color: var(--foreground); }
+.market-links a[aria-current="page"]::after { transform: none; }
+.nav-initial span { display: grid; place-items: center; width: 32px; height: 32px; padding-bottom: 1px; border: 1px solid var(--border-accent); background: var(--secondary); font: 400 19px/1 var(--title); color: var(--primary); }
+.nav-initial:hover span { border-color: var(--primary); }
+.account-menu { position: relative; }
+.account-popover { position: absolute; z-index: 50; top: calc(100% + 8px); right: 0; display: grid; gap: 4px; width: min(270px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--border-accent); background: var(--popover); box-shadow: 0 12px 30px var(--overlay-shadow); overflow-wrap: anywhere; }
+.account-popover p { padding: 0 10px 8px; font-size: 16px; }
+.account-popover p strong { display: block; font: 400 21px/1.3 var(--title); }
+.account-popover small { color: var(--muted-foreground); font-size: 15px; }
+.account-popover > :is(a, button):not([class^=exchange]) { display: flex; align-items: center; min-height: 42px; padding-inline: 10px; font-size: 17px; text-align: left; }
+.account-popover > :is(a, button):not([class^=exchange]):hover, .account-popover a[aria-current=page] { background: var(--surface-elevated); }
+.account-popover .account-sign-out { border-top: 1px solid var(--border); color: var(--muted-foreground); }
 .text-page { max-width: 720px; padding-block: clamp(24px, 5vw, 48px); }
 .text-page h1 { font-size: 34px; margin-bottom: 12px; }
 .text-page p, .text-page li { line-height: 1.6; margin-bottom: 12px; }
@@ -90,10 +95,8 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
   .market-nav-inner { flex-wrap: wrap; gap: 0 8px; padding-top: 6px; }
   .market-wordmark { order: 0; font-size: 22px; }
   .market-utilities { order: 1; gap: 8px; }
-  .market-links { order: 2; width: 100%; gap: 20px; }
-  .market-tools-list .mobile-contribute { display: flex; }
-  .market-links .desktop-contribute { display: none; }
-  .market-nav .exchange-account-popover { position: absolute; top: 100%; right: 0; }
+  .market-links { order: 2; width: 100%; justify-content: space-between; gap: 12px; }
+  .market-links a { font-size: 18px; }
 }
 .page-message { padding-block: 32px; color: var(--muted-foreground); }
 .page-message h2 { font-size: 18px; color: var(--foreground); }

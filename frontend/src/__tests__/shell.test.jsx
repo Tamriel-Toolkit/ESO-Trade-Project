@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
@@ -36,32 +36,18 @@ beforeEach(() => {
 });
 
 describe('navigation and product identity', () => {
-  it('opens tools with the keyboard and returns focus on Escape', async () => {
-    const user = userEvent.setup();
+  it('links straight to each section', () => {
     renderShell(<Navbar />);
     expect(screen.getByRole('link', { name: 'ESO Marketplace home' })).toHaveAttribute('href', '/');
-    const tools = screen.getByRole('button', { name: 'Tools' });
-    act(() => tools.focus());
-    await user.keyboard('{Enter}');
-    expect(tools).toHaveAttribute('aria-expanded', 'true');
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Requests' })).toHaveFocus();
-    await user.keyboard('{Escape}');
-    expect(tools).toHaveFocus();
-    expect(tools).toHaveAttribute('aria-expanded', 'false');
+    const links = within(screen.getByRole('navigation', { name: 'Main navigation' })).getAllByRole('link');
+    expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Prices', '/marketplace'], ['Builds', '/builds'], ['Characters', '/characters'], ['Share listings', '/contribute']]);
+    expect(links.some(link => link.hasAttribute('aria-current'))).toBe(false);
   });
 
-  it('retains direct tool routes, contribution help and the current page', async () => {
-    const user = userEvent.setup();
-    renderShell(<Navbar />, '/builds');
-    await user.click(screen.getByRole('button', { name: 'Tools' }));
-    expect(screen.getByRole('link', { name: 'Builds' })).toHaveAttribute('aria-current', 'page');
-    const link = screen.getByRole('link', { name: 'Trait research' });
-    expect(link).toHaveAttribute('href', '/traits');
-    await user.click(link);
-    expect(screen.getByLabelText('Current destination')).toHaveTextContent('/traits');
-    expect(screen.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByRole('link', { name: 'Share listings' })).toHaveAttribute('href', '/contribute');
+  it.each([['/builds/12', 'Builds'], ['/traits', 'Characters'], ['/characters/4', 'Characters'], ['/marketplace', 'Prices']])('marks the section for %s', (path, name) => {
+    renderShell(<Navbar />, path);
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName(name);
   });
 });
 
@@ -81,9 +67,9 @@ describe('utility control parity', () => {
     const user = userEvent.setup();
     const view = renderShell(<UserMenu />, '/traits');
     await user.click(screen.getByRole('button', { name: 'Account menu' }));
-    await user.click(screen.getByRole('link', { name: 'Create Account' }));
+    await user.click(screen.getByRole('link', { name: 'Create account' }));
     expect(screen.getByLabelText('Current destination')).toHaveTextContent('/login:register');
-    expect(screen.queryByRole('link', { name: 'Create Account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument();
     view.unmount();
     // Existing local development account identity; no API or session write is made.
     doubles.auth.user = { id: 1, username: 'Blake' };
@@ -92,7 +78,7 @@ describe('utility control parity', () => {
     await user.click(trigger);
     expect(screen.getByRole('link', { name: 'Characters' })).toHaveAttribute('href', '/characters');
     expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/my-orders');
-    await user.click(screen.getByRole('button', { name: 'Sign Out' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(doubles.auth.logout).toHaveBeenCalledOnce();
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
