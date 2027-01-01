@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getEsoIconUrl } from "@/lib/utils";
 import { STATUS, TYPE, gold, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Gold from "@/components/Gold";
+import { ReportButton } from "@/components/ReportButton";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 
@@ -87,6 +88,7 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
       {request.buyer_display_handle && <button className="market-link" onClick={() => copy(whisper, "whisper")}>{copied === "whisper" ? "Copied" : "Copy whisper"}</button>}
       <button className="market-link" onClick={() => copy(note, "note")}>{copied === "note" ? "Copied" : "Copy C.O.D. note"}</button>
     </div>
+    {loginFrom && !detailsFrom && !isOwner && <ReportButton kind="request" id={request.id} signedIn={Boolean(currentUser)} />}
     {copyFallback && <label>Copy this text <input readOnly value={copyFallback} onFocus={event => event.target.select()} /></label>}
   </article>;
 }

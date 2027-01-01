@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { User, LogIn, UserPlus, LogOut, Shield, Package, ChevronRight } from 'lucide-react';
+import { User, LogIn, UserPlus, LogOut, Shield, Package, Flag, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { EsoTooltip } from "@/components/ui/tooltip";
 
@@ -106,6 +106,18 @@ export default function UserMenu() {
                   </span>
                   <ChevronRight className="size-3 text-muted-foreground" />
                 </Link>
+
+                {user.role === 'admin' && <Link
+                  to="/moderation"
+                  aria-current={location.pathname === '/moderation' ? 'page' : undefined}
+                  className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Flag className="size-3.5 text-primary" />
+                    <span>Reports</span>
+                  </span>
+                  <ChevronRight className="size-3 text-muted-foreground" />
+                </Link>}
               </div>
 
               {/* Sign Out Action */}

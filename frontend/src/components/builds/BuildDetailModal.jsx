@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { GearList } from "@/components/character/GearList";
 import { getEsoIconUrl } from "@/lib/utils";
 import Gold from "@/components/Gold";
+import { ReportButton } from "@/components/ReportButton";
 import { EsoTooltip } from "@/components/ui/tooltip";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { buildMarketplaceUrl } from '@/lib/marketplaceFilters';
@@ -226,6 +227,7 @@ export function BuildDetailModal({ buildId, initialTab = "gear", onClose, onBuil
                                     <GearList slots={slots} label="Gear" />
                                     {build.sets?.length > 0 && <p className="character-traits"><strong>Sets:</strong> {build.sets.map(set => `${set.count} ${set.name}`).join(", ")}</p>}
                                     <p className="character-traits"><strong>Can buy:</strong> {buyable} of {slots.length}</p>
+                                    {!build.is_curated && build.user_id !== user?.id && <ReportButton kind="build" id={build.id} signedIn={Boolean(user)} />}
                                 </div>
                             )}
 

@@ -25,6 +25,7 @@ async function exportAccount({ dbGet, dbAll }, userId) {
         watchlist: await ofCharacters("t.game_item_id, i.name, t.target_price, t.created_at", "watchlists", "LEFT JOIN items i ON i.game_item_id = t.game_item_id"),
         builds,
         saved_builds: await mine("SELECT b.id, b.title FROM user_saved_builds s JOIN builds b ON b.id = s.build_id WHERE s.user_id = ?"),
+        reports: await mine("SELECT kind, content_id, reason, details, created_at, resolved_at FROM reports WHERE reporter_id = ? ORDER BY id"),
         requests: await mine(`SELECT request_type, server, buyer_display_handle, item_name, quantity, quality, trait_name, style_name, set_name, offered_gold_price,
             delivery_notes, status, created_at, expires_at, fulfilled_at FROM trade_requests WHERE user_id = ? ORDER BY id`),
         // The notes and name on these belong to the person who asked.

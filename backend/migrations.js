@@ -13,6 +13,7 @@ const MIGRATIONS = [
         files: ['migrations/0001_core.sql', 'listing_lifecycle.sql', 'market_offers.sql', 'price_history.sql'],
     },
     { version: 2, name: 'account_links', files: ['migrations/0002_account_links.sql'] },
+    { version: 3, name: 'moderation', files: ['migrations/0003_moderation.sql'] },
 ];
 
 const LEDGER = `CREATE TABLE IF NOT EXISTS _schema_migrations (

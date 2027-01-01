@@ -52,6 +52,7 @@ const { hashPassword, isBcryptHash, verifyPassword } = require("./password_helpe
 const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
+const { createModeration, notSuspended } = require("./moderation");
 const { reapplyDeletions } = require("./account_data");
 const { createMailer } = require("./mailer");
 const app = express();
@@ -1654,7 +1655,7 @@ async function browserUserId(req) {
     const token = req.cookies?.[AUTH_COOKIE_NAME];
     if (typeof token !== "string") return null;
     const session = await dbGet(`SELECT s.user_id, u.password_hash FROM sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now');`, [hashSecret(token)]);
+        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now') AND u.suspended_at IS NULL;`, [hashSecret(token)]);
     return session && isBcryptHash(session.password_hash) ? session.user_id : null;
 }
 
@@ -1700,6 +1701,7 @@ const accounts = createAccounts({
     clearSessionCookie: res => res.clearCookie(AUTH_COOKIE_NAME, authCookie),
 });
 accounts.addRoutes(app);
+createModeration({ dbPath, dbGet, dbAll, browserUserId }).addRoutes(app);
 
 /**
  * POST /api/auth/register
@@ -1782,7 +1784,7 @@ app.post("/api/auth/login", async (req, res) => {
 
     try {
         const user = await dbGet(`
-            SELECT id, username, email, password_hash, eso_handle, role, created_at 
+            SELECT id, username, email, password_hash, eso_handle, role, created_at, suspended_at
             FROM users 
             WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?);
         `, [usernameOrEmail, usernameOrEmail]);
@@ -1795,6 +1797,9 @@ app.post("/api/auth/login", async (req, res) => {
         if (!isMatch) {
             return res.status(401).json({ error: "Invalid username/email or password." });
         }
+
+        // Only said after the right password, so nobody else can find out.
+        if (user.suspended_at) return res.status(403).json({ error: "This account is suspended." });
 
         const userPayload = {
             id: user.id,
@@ -2295,7 +2300,7 @@ app.get("/api/builds", async (req, res) => {
         return res.status(400).json({ error: "Invalid build filters." });
     }
     const order = orders[sort];
-    const conditions = [];
+    const conditions = [notSuspended("b.user_id")];
     const params = [];
     if (buildClass && buildClass !== "All") {
         conditions.push("(b.class = ? OR b.class = 'All')");
@@ -2315,7 +2320,7 @@ app.get("/api/builds", async (req, res) => {
         conditions.push(match.sql);
         params.push(...match.params);
     }
-    const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+    const where = "WHERE " + conditions.join(" AND ");
     try {
         const rows = await dbAll(`
             WITH matches AS MATERIALIZED (SELECT b.* FROM builds b ${where}),
@@ -2622,7 +2627,7 @@ app.get("/api/sets/resolve-item", async (req, res) => {
 app.get("/api/builds/:id", async (req, res) => {
     const buildId = req.params.id;
     try {
-        const build = await dbGet(`SELECT * FROM builds WHERE id = ?;`, [buildId]);
+        const build = await dbGet(`SELECT * FROM builds WHERE id = ? AND ${notSuspended("user_id")};`, [buildId]);
         if (!build) {
             return res.status(404).json({ error: "Build not found." });
         }
@@ -2788,7 +2793,10 @@ app.delete("/api/builds/:id", async (req, res) => {
             return res.status(403).json({ error: "Forbidden: You do not have permission to delete this build." });
         }
 
-        await dbRun(`DELETE FROM builds WHERE id = ?;`, [buildId]);
+        await withTransaction(dbPath, async run => {
+            await run(`DELETE FROM builds WHERE id = ?;`, [buildId]);
+            if (build.user_id !== userId) await run("INSERT INTO moderation_log (moderator_id, action, kind, content_id, user_id) VALUES (?, 'remove', 'build', ?, ?)", [userId, build.id, build.user_id]);
+        });
         res.json({ success: true, message: "Build deleted successfully." });
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
@@ -3209,7 +3217,7 @@ app.get("/api/requests/stats", (req, res) => {
     const params = [];
     let serverClause = "";
     if (server && ['NA', 'EU'].includes(server)) {
-        serverClause = "WHERE server = ?";
+        serverClause = "AND server = ?";
         params.push(server);
     }
 
@@ -3220,7 +3228,7 @@ app.get("/api/requests/stats", (req, res) => {
             COUNT(CASE WHEN status = 'FULFILLED' THEN 1 END) as total_fulfilled,
             COALESCE(SUM(CASE WHEN status IN ('OPEN', 'IN_PROGRESS', 'COMPLETED') THEN (offered_gold_price * quantity) ELSE 0 END), 0) as total_gold_offered
         FROM trade_requests
-        ${serverClause}
+        WHERE ${notSuspended("user_id")} ${serverClause}
     `;
 
     db.get(query, params, (err, row) => {
@@ -3278,6 +3286,7 @@ async function readTradeRequests(req, res) {
         }
     } else {
         add("(tr.status NOT IN ('CANCELLED','EXPIRED') OR tr.user_id = ? OR tr.claimed_by_user_id = ?)", userId, userId);
+        add(`(${notSuspended("tr.user_id")} OR tr.claimed_by_user_id = ?)`, userId);
         if (q.status && q.status !== "ALL") {
             const statuses = q.status.split(",").map(value => value.trim().toUpperCase());
             if (!statuses.every(s => ["OPEN","IN_PROGRESS","COMPLETED","FULFILLED","CANCELLED","EXPIRED"].includes(s))) {
@@ -3483,7 +3492,7 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
             queuedRun(`
                 UPDATE trade_requests 
                 SET status = 'IN_PROGRESS', claimed_by_user_id = ?, claimed_by_handle = ?, claimed_at = CURRENT_TIMESTAMP, claim_expires_at = ?
-                WHERE id = ? AND status = 'OPEN' AND datetime(expires_at) > datetime('now')
+                WHERE id = ? AND status = 'OPEN' AND datetime(expires_at) > datetime('now') AND ${notSuspended("user_id")}
             `, [userId, crafterHandle, claimExpiresAt, requestId], function(err) {
                 if (err) return res.status(err.status || 500).json({ error: err.message });
                 if (this.changes === 0) {

@@ -26,6 +26,8 @@ contains() { grep -qiE -- "$3" <<<"$2" && pass "$1" || fail "$1: no '$3' in: $2"
 mkdir -m 777 "$work/storage"
 cat > "$work/test.yml" <<YML
 services:
+  # GitHub's machines sometimes use port 443 on another local address.
+  web: { ports: !override ['127.0.0.1:80:80', '127.0.0.1:443:443'] }
   backup:
     environment: { RESTIC_REPOSITORY: /storage, RESTIC_PASSWORD: only-for-this-test }
     volumes: ['$work/storage:/storage']

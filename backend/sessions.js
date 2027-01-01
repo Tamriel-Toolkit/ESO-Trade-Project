@@ -46,7 +46,7 @@ function createUploadKeys({ dbGet, dbAll, dbRun, dbWrite, browserUserId, isBcryp
     async function requireUploadKey(req, res, next) {
         const match = /^Bearer (upload_[a-f0-9]{64})$/.exec(req.get("Authorization") || "");
         const key = match && await dbGet(`SELECT k.id, k.user_id, k.last_used_at, u.password_hash
-            FROM upload_keys k JOIN users u ON u.id = k.user_id WHERE k.key_hash = ? AND k.expires_at > unixepoch()`, [hashSecret(match[1])]);
+            FROM upload_keys k JOIN users u ON u.id = k.user_id WHERE k.key_hash = ? AND k.expires_at > unixepoch() AND u.suspended_at IS NULL`, [hashSecret(match[1])]);
         if (!key || !isBcryptHash(key.password_hash)) {
             return res.status(401).json({ code: "UPLOAD_KEY_REQUIRED", error: "The upload key is missing, expired or removed. Make a new one in Settings on the website." });
         }
