@@ -4,12 +4,23 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
-import fetchCategories, { fetchMarketListings } from '../api/api';
+import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } from '../api/api';
+import { saveLastShopping } from '../lib/shoppingMemory';
 
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main navigation" /> }));
 vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ platform: 'PC', serverLocation: 'NA' }) }));
-vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn() }));
-beforeEach(() => fetchMarketListings.mockResolvedValue({ total: 0, listings: [] }));
+const auth = vi.hoisted(() => ({ user: null }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchCharacters: vi.fn() }));
+const example = (id, title, tradeable_items) => ({ id, title, class: 'Templar', role: 'Tank', is_curated: 1, tradeable_items, total_items: 13, pieces: [{ slot_id: 0, item_icon: 'hat.png', quality: 4 }] });
+beforeEach(() => {
+  auth.user = null;
+  localStorage.clear();
+  fetchCategories.mockResolvedValue({ Weapons: [] });
+  fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });
+  fetchBuilds.mockResolvedValue({ success: true, builds: [example(1, 'Few to buy', 2), example(2, 'Most to buy', 10)] });
+  fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: [{ id: 7, name: 'First Hero' }] });
+});
 
 function Destination() {
   const location = useLocation();
@@ -39,4 +50,27 @@ it('lists the newest listings and links each one to its search', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   expect(await screen.findByRole('link', { name: 'Lockpicks' })).toHaveAttribute('href', '/marketplace?platform=PC&server=NA&search=Lockpicks');
   expect(screen.getByRole('table', { name: 'Newest listings' })).toHaveTextContent('744g');
+});
+
+it('takes signed-out visitors straight to a build with prices, the easiest to buy first', async () => {
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  const links = (await screen.findAllByRole('link', { name: /to buy$/ }));
+  expect(links.map(link => link.getAttribute('href'))).toEqual(['/builds/2', '/builds/1']);
+  expect(fetchCharacters).not.toHaveBeenCalled();
+  expect(screen.queryByText('Continue')).not.toBeInTheDocument();
+});
+
+it('lets a signed-in person continue or start from a character', async () => {
+  auth.user = { id: 1 };
+  saveLastShopping(1, { build: { id: 2, title: 'Most to buy' }, character: { id: 7, name: 'First Hero' } });
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(await screen.findByRole('link', { name: 'First Hero' })).toHaveAttribute('href', '/characters/7');
+  expect(screen.getByRole('link', { name: /Continue.*Most to buy.*for First Hero/ })).toHaveAttribute('href', '/builds/2?character=7');
+});
+
+it('still works when builds can’t be loaded', async () => {
+  fetchBuilds.mockRejectedValue(new Error('offline'));
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(await screen.findByRole('link', { name: 'Weapons' })).toBeVisible();
+  expect(screen.queryByText('Shop for a build')).not.toBeInTheDocument();
 });

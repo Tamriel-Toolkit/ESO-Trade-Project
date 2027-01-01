@@ -2180,12 +2180,13 @@ app.get("/api/builds", async (req, res) => {
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id) AS total_items,
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 1) AS tradeable_items,
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 0) AS bop_items,
-                (SELECT GROUP_CONCAT(DISTINCT set_name) FROM build_items WHERE build_id = p.id) AS distinct_sets
+                (SELECT GROUP_CONCAT(DISTINCT set_name) FROM build_items WHERE build_id = p.id) AS distinct_sets,
+                (SELECT json_group_array(json_object('slot_id', slot_id, 'item_icon', item_icon, 'quality', quality)) FROM build_items WHERE build_id = p.id) AS pieces
             FROM (SELECT COUNT(*) AS total FROM matches) counts LEFT JOIN page p ON 1=1
             ORDER BY ${order}
         `, [...params, pageSize, start]);
         const builds = rows.filter(row => row.id != null).map(({ total, ...row }) => ({
-            ...row, sets: row.distinct_sets ? row.distinct_sets.split(",") : []
+            ...row, sets: row.distinct_sets ? row.distinct_sets.split(",") : [], pieces: JSON.parse(row.pieces)
         }));
         res.json({ success: true, total: rows[0].total, count: builds.length, builds });
     } catch (err) {

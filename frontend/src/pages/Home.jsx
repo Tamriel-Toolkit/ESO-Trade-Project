@@ -1,12 +1,50 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
-import fetchCategories, { fetchMarketListings } from '../api/api';
+import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } from '../api/api';
+import { useAuth } from '../context/AuthContext';
+import { lastShopping } from '../lib/shoppingMemory';
+import { GearStrip } from '../components/builds/PieceCount';
 import { MarketTable } from '../components/MarketOffer';
 import CategoryTabs from '../components/CategoryTabs';
 import { useTheme } from '../components/theme-provider';
 import '../styles/marketplace.css';
+import '../styles/build-page.css';
 import '../styles/home.css';
+
+function GearShopping() {
+  const { user } = useAuth();
+  const [builds, setBuilds] = useState([]);
+  const [characters, setCharacters] = useState([]);
+  useEffect(() => {
+    let active = true;
+    // The examples people can buy the most pieces of.
+    fetchBuilds({ sort: 'examples', limit: 12 }).then(result => {
+      if (active) setBuilds([...(result?.builds || [])].sort((a, b) => b.is_curated - a.is_curated || b.tradeable_items - a.tradeable_items).slice(0, 4));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    setCharacters([]);
+    if (user) fetchCharacters().then(result => { if (active) setCharacters(result?.characters || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
+  const last = user && lastShopping(user.id);
+  if (!builds.length && !characters.length) return null;
+  return <section aria-labelledby="gear-shopping-title">
+    <div className="home-heading"><h2 id="gear-shopping-title">Shop for a build</h2><Link to="/builds">All builds</Link></div>
+    <p>{user ? 'See what a character is missing, what it costs and who sells it.' : 'See what a build costs and which traders sell it. No account needed.'}</p>
+    {last && <Link className="home-continue" to={`/builds/${last.build.id}?character=${last.character.id}`}>
+      <small>Continue</small><span>{last.build.title}</span><small>for {last.character.name}</small></Link>}
+    {characters.length > 0 && <p className="home-characters">Start with {characters.slice(0, 6).map(({ id, name }) => <Link key={id} to={`/characters/${id}`}>{name}</Link>)}</p>}
+    <ul className="home-builds">{builds.map(build => <li key={build.id}>
+      <Link to={`/builds/${build.id}`}>{build.title}</Link>
+      <small>{[build.class === 'All' ? 'Any class' : build.class, build.role, `${build.tradeable_items} of ${build.total_items} pieces can be bought`].join(', ')}</small>
+      <GearStrip pieces={build.pieces} />
+    </li>)}</ul>
+  </section>;
+}
 
 export default function Home() {
   const navigate = useNavigate();
@@ -45,15 +83,15 @@ export default function Home() {
   return <div className="exchange-page">
     <Navbar />
     <main className="exchange-container exchange-home">
-      <h1>Search guild trader listings</h1>
+      <h1>Find your gear and what it costs</h1>
       <form role="search" onSubmit={search} className="market-search-line home-search">
         <input id="home-item" type="search" aria-label="Item name" placeholder="Item name" value={query} maxLength={160} onChange={event => setQuery(event.target.value)} />
         <button type="submit">Search</button>
       </form>
-      <section aria-labelledby="categories-title">
-        <h2 id="categories-title">Categories</h2>
+      <section aria-label="Categories" className="home-categories">
         {categories?.length ? <CategoryTabs categories={categories} linkFor={category => `/marketplace?${new URLSearchParams({ ...market, category })}`} /> : <p role="status">{categories === null ? 'Loading…' : 'Couldn’t load categories. You can still search.'}</p>}
       </section>
+      <GearShopping />
       {recent.length > 0 && <section aria-labelledby="recent-title">
         <div className="home-heading"><h2 id="recent-title">Newest listings</h2>
           <Link to={`/marketplace?${new URLSearchParams(market)}`}>See all</Link></div>
