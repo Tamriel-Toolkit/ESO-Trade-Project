@@ -79,6 +79,9 @@ test('only correct pieces are skipped; empty, wrong item and wrong trait slots a
     assert.deepEqual(slots.Legs.listings.map(l => l.price), [900]);
     assert.deepEqual(slots['Main Hand 1'].listings.map(l => l.item_name), ['Test Dagger']);
     assert.equal(slots['Ring 1'].cheapest_price, 1000);
+    // What the trip planner needs: how many are for sale and how old the offer is.
+    assert.equal(slots['Ring 1'].listings[0].active_stacks, 1);
+    assert.ok(Math.abs(slots['Ring 1'].listings[0].seen_at - Date.now() / 1000) < 60);
     assert.equal(total_estimated_gold, 500 + 900 + 1000 + 800);
     assert.equal(different_trait_count, 0);
     assert.equal((await fetch(`${base}/api/builds/${build.id}/deals?server=X'`)).status, 400);

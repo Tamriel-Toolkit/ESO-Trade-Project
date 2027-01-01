@@ -1,0 +1,77 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import Gold from "@/components/Gold";
+import { planShopping, shoppingText } from "@/lib/shopping";
+import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
+import { boughtSlots, saveBoughtSlots } from "@/lib/shoppingMemory";
+import { ItemSlot } from "./GearSheet";
+
+const MODES = { cheapest: "Cheapest", fewest: "Fewest stops" };
+
+function daysAgo(seconds) {
+  const days = Math.floor((Date.now() / 1000 - seconds) / 86400);
+  return days < 1 ? "seen today" : days === 1 ? "seen yesterday" : `seen ${days} days ago`;
+}
+
+/** What to buy and where, one heading per trader. Ticks stay in this browser. */
+export function ShoppingList({ title, buildId, characterId, userId, slots, items, server }) {
+  const [mode, setMode] = useState("cheapest");
+  const [bought, setBought] = useState(() => boughtSlots(userId, buildId, characterId));
+  const [copied, setCopied] = useState("");
+  const plan = useMemo(() => planShopping(slots, mode), [slots, mode]);
+  const itemAt = new Map(items.map(item => [item.slot_id, item]));
+  const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(slots, key) }));
+  const pieces = plan.stops.flatMap(stop => stop.pieces);
+  const left = pieces.filter(({ slot }) => !bought.has(slot.slot_id)).reduce((sum, { listing }) => sum + listing.price, 0);
+  const otherTraits = pieces.filter(({ listing }) => !listing.trait_matches).length;
+
+  function toggle(slotId) {
+    const next = new Set(bought);
+    if (!next.delete(slotId)) next.add(slotId);
+    setBought(next);
+    saveBoughtSlots(userId, buildId, characterId, next);
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(shoppingText(title, plan, bought));
+      setCopied("Copied");
+    } catch { setCopied("Couldn’t copy the list."); }
+  }
+
+  if (!slots.length) return <p className="shopping-done">Nothing left to buy. This character has every piece.</p>;
+  return <>
+    {plan.stops.length > 0 ? <>
+      {choices[0].stops.length !== choices[1].stops.length && <div className="shopping-modes" role="group" aria-label="Plan the trip by">
+        {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}
+          <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></button>)}</div>}
+      <ol className="ledger">
+        {plan.stops.map(stop => <li key={stop.key}>
+          <h3>{stop.location || "Unknown location"}</h3>
+          <p>{stop.guild || "Unknown guild"}</p>
+          <ul>{stop.pieces.map(({ slot, listing }) => {
+            const done = bought.has(slot.slot_id);
+            return <li key={slot.slot_id} className={done ? "is-bought" : undefined}>
+              <label>
+                <input type="checkbox" checked={done} onChange={() => toggle(slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
+                <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />
+                <span className="ledger-item"><span className={`ledger-name quality-${listing.quality}`}>{listing.item_name}</span>
+                  <small>{slot.slot_name}, {listing.trait_matches ? listing.trait_name || "no trait" : <b>{listing.trait_name || "no trait"} instead of {slot.wanted_trait}</b>}, {daysAgo(listing.seen_at)}</small></span>
+                <span className="ledger-price"><Gold value={listing.price} /></span>
+              </label></li>;
+          })}</ul>
+        </li>)}
+      </ol>
+      <dl className="ledger-total">
+        {left !== plan.total && <div><dt>Bought</dt><dd><Gold value={plan.total - left} /></dd></div>}
+        <div><dt>{left !== plan.total ? "Left to pay" : "Total"}</dt><dd><Gold value={left} /></dd></div>
+      </dl>
+      {otherTraits > 0 && <p className="shopping-note">{otherTraits === 1 ? "1 piece has" : `${otherTraits} pieces have`} a different trait because nobody sells the right one.</p>}
+      <p className="shopping-note">Listings may have sold since they were last seen.</p>
+      <div className="shopping-actions"><button type="button" className="market-secondary" onClick={copy}>Copy list</button><span role="status">{copied}</span></div>
+    </> : <p className="shopping-empty">None of the missing pieces are for sale in {server === "EU" ? "Europe" : "North America"} right now.</p>}
+    {plan.notListed.length > 0 && <section className="shopping-rest"><h3>Not listed right now</h3>
+      <ul>{plan.notListed.map(slot => <li key={slot.slot_id}><Link to={buildMarketplaceUrl({ ...itemAt.get(slot.slot_id), trait_name: "" }, server)}>{slot.item_name}</Link><small>{slot.slot_name}{slot.wanted_trait && `, ${slot.wanted_trait}`}</small></li>)}</ul></section>}
+    {plan.notSold.length > 0 && <section className="shopping-rest"><h3>Can’t be bought</h3>
+      <ul>{plan.notSold.map(slot => <li key={slot.slot_id}><span>{slot.item_name}</span><small>{slot.source_location || "Dungeon, trial or arena"}</small></li>)}</ul></section>}
+  </>;
+}

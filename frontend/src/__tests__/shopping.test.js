@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { planShopping, shoppingText } from '../lib/shopping';
+
+const offer = (id, price, location, changes) => ({ id, price, location, guild_name: 'Guild', item_name: `Item ${id}`, trait_name: 'Divines', trait_matches: true, active_stacks: 1, ...changes });
+const slot = (slot_id, ...listings) => ({ slot_id, slot_name: `Slot ${slot_id}`, is_tradeable: 1, listings });
+const route = plan => plan.stops.map(stop => [stop.location, stop.pieces.map(({ listing }) => listing.id), stop.total]);
+
+describe('planShopping', () => {
+  it('takes the best offer for each piece and groups them by trader', () => {
+    const plan = planShopping([slot(0, offer(1, 10, 'A'), offer(2, 20, 'B')), slot(1, offer(3, 5, 'B')), slot(2, offer(4, 7, 'A')), slot(3), { ...slot(4), is_tradeable: 0 }]);
+    expect(route(plan)).toEqual([['A', [1, 4], 17], ['B', [3], 5]]);
+    expect(plan.total).toBe(22);
+    expect(plan.notListed.map(({ slot_id }) => slot_id)).toEqual([3]);
+    expect(plan.notSold.map(({ slot_id }) => slot_id)).toEqual([4]);
+  });
+
+  it('visits fewer traders when asked, but never takes a wrong trait to save a stop', () => {
+    const slots = [slot(0, offer(1, 10, 'A'), offer(2, 20, 'B')), slot(1, offer(3, 5, 'B')), slot(2, offer(4, 7, 'C'), offer(5, 1, 'B', { trait_matches: false }))];
+    expect(planShopping(slots).stops).toHaveLength(3);
+    expect(route(planShopping(slots, 'fewest'))).toEqual([['B', [2, 3], 25], ['C', [4], 7]]);
+  });
+
+  it.each(['cheapest', 'fewest'])('never sells one listing twice (%s)', mode => {
+    const ring = offer(1, 10, 'A'), other = offer(2, 30, 'B');
+    expect(planShopping([slot(9, ring, other), slot(11, ring, other)], mode).total).toBe(40);
+    expect(planShopping([slot(9, ring), slot(11, ring)], mode).notListed).toHaveLength(1);
+    const pair = { ...ring, active_stacks: 2 };
+    expect(route(planShopping([slot(9, pair), slot(11, pair)], mode))).toEqual([['A', [1, 1], 20]]);
+  });
+
+  it('copies what is still to be bought', () => {
+    const plan = planShopping([slot(0, offer(1, 1500, 'A')), slot(1, offer(2, 5, 'B'))]);
+    expect(shoppingText('My build', plan, new Set([1]))).toBe('My build\n\nGuild, A\n- Item 1, Divines: 1,500g');
+  });
+});
