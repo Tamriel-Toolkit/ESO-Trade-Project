@@ -22,6 +22,7 @@ const Account = accountPage('Account');
 const ForgotPassword = accountPage('ForgotPassword');
 const ResetPassword = accountPage('ResetPassword');
 const ConfirmEmail = accountPage('ConfirmEmail');
+const Moderation = lazy(() => import('./pages/Moderation.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
 function AppRoutes() {
@@ -46,6 +47,7 @@ function AppRoutes() {
         <Route path="/traits" element={<TraitTracker />} />
         <Route path="/characters" element={<CharacterManager />} />
         <Route path="/characters/:characterId" element={<CharacterManager />} />
+        <Route path="/moderation" element={<Moderation />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

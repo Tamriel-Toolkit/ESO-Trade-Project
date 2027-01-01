@@ -197,6 +197,20 @@ export const exportAccount = password => accountRequest('export', { password });
 export const deleteAccount = password => accountRequest('delete', { password });
 export const confirmEmail = token => accountRequest('confirm-email', { token });
 
+/** Returns the answer, or { success: false, error }. */
+async function moderationRequest(path, body) {
+    try {
+        const response = await apiFetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        return await safeJsonResponse(response);
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+}
+export const sendReport = report => moderationRequest('/api/reports', report);
+export const fetchModeration = () => moderationRequest('/api/moderation');
+export const decideReport = decision => moderationRequest('/api/moderation/decide', decision);
+export const setSuspended = (username, suspended) => moderationRequest('/api/moderation/accounts', { username, suspended });
+
 export async function fetchCurrentUser() {
     try {
         const response = await apiFetch('/api/auth/me');
