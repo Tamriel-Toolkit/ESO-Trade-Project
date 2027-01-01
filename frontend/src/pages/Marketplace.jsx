@@ -153,7 +153,7 @@ export default function Marketplace() {
   return <div className="exchange-page exchange-marketplace">
     <Navbar />
     <main className="exchange-container market-desk">
-      <h1 className="sr-only">Marketplace</h1>
+      <h1 className="sr-only">Prices</h1>
       <CategoryTabs value={filters.category} categories={Object.keys(taxonomy).length ? Object.keys(taxonomy) : MARKET_CATEGORIES}
         onChange={category => updateFilters({ category, subcategory: "", slot: "", weight: "", weapon: "" })} />
       <section aria-label="Search listings" className="market-controls">

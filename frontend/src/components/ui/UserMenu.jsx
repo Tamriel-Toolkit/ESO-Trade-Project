@@ -1,184 +1,52 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { User, LogIn, UserPlus, LogOut, Shield, Package, Flag, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { EsoTooltip } from "@/components/ui/tooltip";
 
 export default function UserMenu() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const menuRef = useRef(null);
+  const buttonRef = useRef(null);
   const { user, logout } = useAuth();
   const location = useLocation();
 
-  // Close dropdown on outside click
+  useEffect(() => { setOpen(false); }, [location.key]);
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen]);
+    if (!open) return;
+    const dismiss = event => { if (!menuRef.current?.contains(event.target)) setOpen(false); };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
 
-  // Close dropdown on route change
-  useEffect(() => {
-    setIsOpen(false);
-  }, [location.key]);
+  async function signOut() {
+    const { success } = await logout();
+    setSignOutFailed(!success);
+    if (!success) return;
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
 
-  return (
-    <div className="exchange-user-menu relative" ref={menuRef}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
-      onKeyDown={(event) => { if (event.key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); setIsOpen(false); menuRef.current?.querySelector('button')?.focus(); } }}>
-      {/* Profile Icon Trigger Button */}
-      <EsoTooltip content="Account menu" side="bottom">
-        <button
-          type="button"
-          onClick={() => setIsOpen(!isOpen)}
-          aria-label="Account menu"
-          aria-expanded={isOpen}
-          aria-controls="account-popover"
-          className="nav-icon-button"
-        >
-          {user ? (
-            <span>{user.username.charAt(0).toUpperCase()}</span>
-          ) : (
-            <User className="size-4.5" />
-          )}
-        </button>
-      </EsoTooltip>
-
-      {/* Popover Dropdown Menu */}
-      {isOpen && (
-        <div id="account-popover" className="exchange-account-popover absolute right-0 mt-2 bg-card border border-input z-50">
-          {user ? (
-            /* Authenticated User Menu */
-            <div>
-              {/* User Header */}
-              <div className="px-4 py-3 border-b border-border bg-recess">
-                <div className="min-w-0 break-words">
-                  <span className="text-sm font-bold text-foreground block break-all">
-                    @{user.username}
-                  </span>
-                  <span className="text-xs font-mono text-muted-foreground block break-all">
-                    {user.email}
-                  </span>
-                </div>
-              </div>
-
-              {/* Navigation Actions */}
-              <div className="p-2 space-y-1">
-                <Link
-                  to="/characters"
-                  aria-current={location.pathname === '/characters' ? 'page' : undefined}
-                  className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Shield className="size-3.5 text-primary" />
-                    <span>Characters</span>
-                  </span>
-                  <ChevronRight className="size-3 text-muted-foreground" />
-                </Link>
-
-                <Link
-                  to="/account"
-                  aria-current={location.pathname === '/account' ? 'page' : undefined}
-                  className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <User className="size-3.5 text-primary" />
-                    <span>Account</span>
-                  </span>
-                  <ChevronRight className="size-3 text-muted-foreground" />
-                </Link>
-
-                <Link
-                  to="/my-orders"
-                  aria-current={['/my-orders', '/requests/my-orders'].includes(location.pathname) ? 'page' : undefined}
-                  className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Package className="size-3.5 text-primary" />
-                    <span>My orders</span>
-                  </span>
-                  <ChevronRight className="size-3 text-muted-foreground" />
-                </Link>
-
-                {user.role === 'admin' && <Link
-                  to="/moderation"
-                  aria-current={location.pathname === '/moderation' ? 'page' : undefined}
-                  className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Flag className="size-3.5 text-primary" />
-                    <span>Reports</span>
-                  </span>
-                  <ChevronRight className="size-3 text-muted-foreground" />
-                </Link>}
-              </div>
-
-              {/* Sign Out Action */}
-              <div className="p-2 border-t border-border">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const { success } = await logout();
-                    setSignOutFailed(!success);
-                    if (!success) return;
-                    setIsOpen(false);
-                    menuRef.current?.querySelector('button')?.focus();
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-950/20 font-semibold transition-colors cursor-pointer"
-                >
-                  <LogOut className="size-3.5 text-red-400" />
-                  <span>Sign Out</span>
-                </button>
-                {signOutFailed && <p role="alert" className="px-3 py-1 text-xs">Couldn’t sign out. Try again.</p>}
-              </div>
-            </div>
-          ) : (
-            /* Unauthenticated Guest Menu */
-            <div>
-              {/* Guest Header */}
-              <div className="px-4 py-3 border-b border-border bg-recess">
-                <div className="flex items-center gap-2">
-                  <User className="size-4 text-primary" />
-                  <span className="text-xs font-bold text-foreground">
-                    Not signed in
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Sign in for saved searches, characters and orders.
-                </p>
-              </div>
-
-              {/* Auth Actions */}
-              <div className="p-3 space-y-2">
-                <Link
-                  to="/login"
-                  state={{ from: location }}
-                  className="w-full py-2 px-3 bg-primary hover:bg-primary text-recess font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <LogIn className="size-3.5" />
-                  <span>Sign In</span>
-                </Link>
-
-                <Link
-                  to="/login"
-                  state={{ from: location, defaultTab: 'register' }}
-                  className="w-full py-2 px-3 bg-secondary hover:bg-secondary border border-border hover:border-primary/40 text-foreground font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <UserPlus className="size-3.5 text-primary" />
-                  <span>Create Account</span>
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  return <div className="account-menu" ref={menuRef}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+    onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); buttonRef.current?.focus(); } }}>
+    <button type="button" ref={buttonRef} className={user ? 'nav-icon-button nav-initial' : 'nav-icon-button'} aria-label="Account menu" title="Account" aria-expanded={open}
+      aria-controls="account-popover" onClick={() => setOpen(!open)}>
+      {user ? <span aria-hidden="true">{user.username.charAt(0).toUpperCase()}</span> : <User size={18} aria-hidden="true" />}</button>
+    {open && <div id="account-popover" className="account-popover">
+      {user ? <>
+        <p><strong>{user.username}</strong><small>{user.email}</small></p>
+        <NavLink to="/characters">Characters</NavLink>
+        <NavLink to="/my-orders">My orders</NavLink>
+        <NavLink to="/account">Account</NavLink>
+        {user.role === 'admin' && <NavLink to="/moderation">Reports</NavLink>}
+        <button type="button" className="account-sign-out" onClick={signOut}>Sign out</button>
+        {signOutFailed && <p role="alert">Couldn’t sign out. Try again.</p>}
+      </> : <>
+        <p>Sign in to compare your characters with builds and save searches.</p>
+        <Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link>
+        <Link to="/login" state={{ from: location, defaultTab: 'register' }} className="exchange-secondary">Create account</Link>
+      </>}
+    </div>}
+  </div>;
 }

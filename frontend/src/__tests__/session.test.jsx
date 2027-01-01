@@ -46,10 +46,10 @@ describe('session', () => {
     open();
     await screen.findByText('Tester');
     await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t sign out');
-    expect(screen.getByText('Tester')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    expect(screen.getAllByText('Tester')[0]).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(screen.getByText('nobody')).toBeVisible();
   });
 });
