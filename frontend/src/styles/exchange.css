@@ -31,6 +31,7 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .auth-tabs button { min-height: 44px; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
 .auth-tabs button[aria-pressed=true] { color: var(--foreground); border-color: var(--primary); }
 .auth-field { margin-bottom: 14px; }
+.auth-help { margin: -8px 0 14px; font-size: 15px; color: var(--muted-foreground); }
 .auth-field label { display: block; margin-bottom: 5px; font-size: 16px; }
 .auth-field input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--input); background: var(--recess); }
 .auth-password { position: relative; }

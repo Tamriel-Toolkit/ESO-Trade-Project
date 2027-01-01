@@ -618,26 +618,18 @@ async function runTests() {
             throw new Error(`Expected 401 for unauthenticated upload-scans, got ${unauthScanRes.status}`);
         }
 
-        console.log("\n20. Testing unauthenticated POST /api/characters (expect 401)...");
-        const unauthCharRes = await httpPost('/api/characters', { name: "HackerChar", class: "Nightblade" });
-        console.log(`   Status: ${unauthCharRes.status}, Error: ${unauthCharRes.data.error}`);
-        if (unauthCharRes.status !== 401) {
-            throw new Error(`Expected 401 for unauthenticated character create, got ${unauthCharRes.status}`);
+        console.log("\n20. Characters come from the game: the routes that made them by hand are gone...");
+        for (const path of ['/api/characters', '/api/characters/sync']) {
+            assert.equal((await httpPost(path, { name: "HackerChar", class: "Nightblade" }, session(bypassRes))).status, 404);
         }
 
-        console.log("\n21. Testing authenticated POST /api/characters with User 1...");
-        const authCharRes = await httpPost('/api/characters', {
-            name: "BlakeHeroTest",
-            class: "Sorcerer",
-            level: 50,
-            alliance: 2,
-            master_crafter_unlocked: 1
-        }, session(bypassRes));
-        console.log(`   Status: ${authCharRes.status}, Char ID: ${authCharRes.data.character?.id}`);
-        if (authCharRes.status !== 200 || !authCharRes.data.character?.id) {
-            throw new Error(`Failed to create character for User 1: ${JSON.stringify(authCharRes.data)}`);
-        }
-        const createdCharId = authCharRes.data.character.id;
+        console.log("\n21. Testing a character added by an upload for User 1...");
+        const addCharacter = async (character_name, charClass) => {
+            const added = await httpPost('/api/characters/upload-gear', { character_name, class: charClass, level: 50, alliance: 1, gear: [] }, await uploader(bypassRes));
+            assert.equal(added.status, 200, JSON.stringify(added.data));
+            return added.data.character_id;
+        };
+        const createdCharId = await addCharacter("BlakeHeroTest", "Sorcerer");
 
         console.log("\n22. Testing IDOR protection: User 2 attempting to DELETE User 1's character (expect 404)...");
         const user2BypassRes = await httpPost('/api/dev/bypass-login', { user_id: 2 });
@@ -662,13 +654,7 @@ async function runTests() {
         }
 
         // Re-create a test character for User 1 to test sync, inventory, and watchlist operations
-        const syncCharRes = await httpPost('/api/characters', {
-            name: "SecuredHeroTest",
-            class: "Templar",
-            level: 50,
-            alliance: 1
-        }, session(bypassRes));
-        const securedCharId = syncCharRes.data.character.id;
+        const securedCharId = await addCharacter("SecuredHeroTest", "Templar");
 
         console.log("\n25. Testing retired aggregate sync route is unavailable...");
         const retiredAggregateSync = await httpPost('/api/prices/sync', []);
@@ -681,37 +667,13 @@ async function runTests() {
         assert.equal(authListings.status, 410);
         assert.equal(authListings.data.code, 'UNSUPPORTED_SCAN_PROTOCOL');
 
-        console.log("\n27. Testing POST /api/characters/sync auth & IDOR protection...");
-        const unauthCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] });
-        if (unauthCharSync.status !== 401) throw new Error(`Expected 401 for unauth characters/sync, got ${unauthCharSync.status}`);
-        const idorCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] }, session(user2BypassRes));
-        if (idorCharSync.status !== 403) throw new Error(`Expected 403 for IDOR characters/sync, got ${idorCharSync.status}`);
-        const authCharSync = await httpPost('/api/characters/sync', { name: "SecuredHeroTest", known_items: [1129] }, session(bypassRes));
-        if (authCharSync.status !== 200) throw new Error(`Expected 200 for auth characters/sync, got ${authCharSync.status}`);
-        console.log("   Character sync auth & IDOR protection verified!");
-
-        console.log("\n27b. Testing POST /api/characters/sync character name validation & sanitization...");
-        const emptyNameSync = await httpPost('/api/characters/sync', { name: "   ", known_items: [1129] }, session(bypassRes));
-        if (emptyNameSync.status !== 400) throw new Error(`Expected 400 for whitespace-only name in characters/sync, got ${emptyNameSync.status}`);
-
-        const invalidTypeSync = await httpPost('/api/characters/sync', { name: 12345, known_items: [1129] }, session(bypassRes));
-        if (invalidTypeSync.status !== 400) throw new Error(`Expected 400 for non-string name in characters/sync, got ${invalidTypeSync.status}`);
-
-        const trimmedNameSync = await httpPost('/api/characters/sync', { name: "  PaddedHeroTest  ", known_items: [1129, "invalid", 1321] }, session(bypassRes));
-        if (trimmedNameSync.status !== 200 || !trimmedNameSync.data.character_id) {
-            throw new Error(`Expected 200 for trimmed character sync, got status ${trimmedNameSync.status}`);
-        }
-        const syncedItems = await testDbAll("SELECT game_item_id FROM knowledge WHERE character_id = ? ORDER BY game_item_id;", [trimmedNameSync.data.character_id]);
-        if (syncedItems.length !== 2 || syncedItems[0].game_item_id !== 1129 || syncedItems[1].game_item_id !== 1321) {
-            throw new Error(`Item array sanitization failed, got: ${JSON.stringify(syncedItems)}`);
-        }
-        console.log("   Character sync name validation & item array sanitization verified!");
-
         console.log("\n28. Testing POST /api/characters/upload-gear auth & IDOR protection...");
         const unauthGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] });
         if (unauthGear.status !== 401) throw new Error(`Expected 401 for unauth upload-gear, got ${unauthGear.status}`);
         const idorGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] }, await uploader(user2BypassRes));
-        if (idorGear.status !== 403) throw new Error(`Expected 403 for IDOR upload-gear, got ${idorGear.status}`);
+        // Two people can use the same name. Each has their own character.
+        assert.equal(idorGear.status, 200);
+        assert.notEqual(idorGear.data.character_id, securedCharId);
         const authGear = await httpPost('/api/characters/upload-gear', { character_name: "SecuredHeroTest", gear: [] }, await uploader(bypassRes));
         if (authGear.status !== 200) throw new Error(`Expected 200 for auth upload-gear, got ${authGear.status}`);
         console.log("   Upload gear auth & IDOR protection verified!");
@@ -867,14 +829,7 @@ async function runTests() {
 
         console.log("\n41. Testing GET /api/builds/:id/diff/:character_id and /deals...");
         // Use user 1 character if exists
-        const testCharRes = await httpPost('/api/characters', {
-            name: "BuildTestHero",
-            class: "Arcanist",
-            level: 50,
-            alliance: 1
-        }, session(bypassRes));
-
-        const testCharId = testCharRes.data.character.id;
+        const testCharId = await addCharacter("BuildTestHero", "Arcanist");
         const diffPath = `/api/builds/${firstBuildId}/diff/${testCharId}`;
         assert.equal((await httpGet(diffPath)).status, 401);
         const diffRes = await httpGet(diffPath, session(bypassRes));
@@ -908,14 +863,7 @@ async function runTests() {
 
         console.log("\n43. Testing GET /api/characters/:id/traits & POST /api/characters/:id/traits (Trait Research Matrix)...");
         // Create a test character for trait testing
-        const traitCharRes = await httpPost('/api/characters', {
-            name: "TraitCrafterHero",
-            class: "Templar",
-            level: 50,
-            alliance: 1
-        }, session(bypassRes));
-
-        const traitCharId = traitCharRes.data.character.id;
+        const traitCharId = await addCharacter("TraitCrafterHero", "Templar");
 
         // Fetch traits matrix
         const traitsRes = await httpGet(`/api/characters/${traitCharId}/traits`, session(bypassRes));

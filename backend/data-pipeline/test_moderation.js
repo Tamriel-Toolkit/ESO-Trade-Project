@@ -17,7 +17,7 @@ async function site(t) {
             if (url !== '/api/auth/delete' && set.length) cookie = sessionCookie(set);
             return { status: response.status, body: await response.json() };
         };
-        const account = { username: name, email: `${name}@example.test`, password: 'first password' };
+        const account = { username: name, email: `${name}@example.test`, password: 'first password', eso_handle: `@${name}` };
         if (name) assert.equal((await call('POST', '/api/auth/register', account)).status, 200);
         return { get: url => call('GET', url), post: (url, body) => call('POST', url, body), patch: url => call('PATCH', url), del: url => call('DELETE', url),
             signIn: () => call('POST', '/api/auth/login', { usernameOrEmail: name, password: 'first password' }) };

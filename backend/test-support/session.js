@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 
-const UPLOADS = ['/api/market/upload-scans', '/api/characters/upload-gear', '/api/characters/upload-traits'];
+const UPLOADS = ['/api/market/upload-scans', '/api/characters/upload-gear', '/api/characters/upload-traits', '/api/characters/upload-roster'];
 
 /** The session cookie from a sign-in response, ready to send back. */
 function sessionCookie(setCookie) {
@@ -16,7 +16,7 @@ async function signIn(base, { user_id, username }, extraHeaders = {}) {
     const json = { 'Content-Type': 'application/json', 'X-ESO-CSRF': '1', ...extraHeaders };
     const response = await fetch(base + (user_id ? '/api/dev/bypass-login' : '/api/auth/register'), {
         method: 'POST', headers: json,
-        body: JSON.stringify(user_id ? { user_id } : { username, email: `${username}@example.test`, password: randomBytes(24).toString('hex') }),
+        body: JSON.stringify(user_id ? { user_id } : { username, email: `${username}@example.test`, password: randomBytes(24).toString('hex'), eso_handle: `@${username}` }),
     });
     assert.equal(response.status, 200, await response.clone().text());
     const { user } = await response.json();

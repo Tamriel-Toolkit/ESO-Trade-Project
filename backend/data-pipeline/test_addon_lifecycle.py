@@ -29,6 +29,13 @@ class AddonLifecycleTests(unittest.TestCase):
             function GetUnitClassId() return 1 end
             function GetUnitLevel() return 50 end
             function GetUnitAlliance() return 1 end
+            function GetDisplayName() return "@Ann.Test" end
+            function GetCurrentCharacterId() return "8796093022208000002" end
+            function GetNumCharacters() return 2 end
+            function GetCharacterInfo(i)
+                if i == 1 then return "Ann^Fx", 1, 50, 6, 1, 2, "8796093022208000001", 5 end
+                return "Bea^Fx", 1, 3, 117, 1, 3, "8796093022208000002", 5
+            end
             function GetAchievementInfo() return nil, nil, nil, nil, false end
             function GetItemLink() return "" end
             function GetNumSmithingResearchLines() return 0 end
@@ -57,6 +64,13 @@ class AddonLifecycleTests(unittest.TestCase):
         self.assertEqual("9007199254740993", self.lua.eval('ESOTradeVars.Scans[1].UID'))
         self.assertEqual("88", self.lua.eval('ESOTradeVars.Scans[1].GuildId'))
         self.assertEqual(86400, self.lua.eval('ESOTradeVars.Scans[1].TimeRemaining'))
+
+    def test_every_character_on_the_account_is_saved_with_its_full_id(self):
+        self.assertEqual(("@Ann.Test", "NA", 1000, "8796093022208000002"), tuple(self.lua.eval(f"ESOTradeVars.{name}") for name in ("Account", "Megaserver", "RosterTime", "CharacterId")))
+        self.assertEqual([("8796093022208000001", "Ann^Fx", 50, 6, 2), ("8796093022208000002", "Bea^Fx", 3, 117, 3)],
+                         [tuple(row[key] for key in ("Id", "Name", "Level", "Class", "Alliance")) for row in self.lua.eval("ESOTradeVars.Roster").values()])
+        self.lua.execute('GetWorldName = function() return "PTS" end; events[EVENT_PLAYER_ACTIVATED]()')
+        self.assertEqual("", self.lua.eval("ESOTradeVars.Megaserver"))
 
     def test_enchanted_items_store_the_game_quality_not_the_enchantment_id(self):
         self.scan()

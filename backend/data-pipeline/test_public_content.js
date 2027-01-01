@@ -13,7 +13,7 @@ test('builds and requests carry the poster\'s own name, safe links and text of a
         cookie ||= sessionCookie(response.headers.getSetCookie());
         return { status: response.status, body: await response.json() };
     };
-    await post('/api/auth/register', { username: 'Poster', email: 'poster@example.test', password: 'first password' });
+    await post('/api/auth/register', { username: 'Poster', email: 'poster@example.test', password: 'first password', eso_handle: '@Poster' });
     const build = { title: 'Mine', class: 'Templar', role: 'Tank', author: 'Famous Creator', source_url: 'https://example.test/guide' };
     const saved = await post('/api/builds', build);
     assert.equal(saved.status, 200);

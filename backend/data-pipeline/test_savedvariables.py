@@ -26,6 +26,11 @@ def saved_file(scans=(), purchases=(), name="Ann", extra=""):
             '[2] = { ["EquipmentType"] = "Bow", ["TraitId"] = 2, ["Status"] = "odd" } }' + extra + " }")
 
 
+ROSTER = """, ["Account"] = "@Ann.Test", ["Megaserver"] = "EU", ["CharacterId"] = "8796093022208000001", ["RosterTime"] = 1792291946,
+    ["Roster"] = { [1] = { ["Id"] = "8796093022208000001", ["Name"] = "Ann^Fx", ["Level"] = 42, ["Class"] = 6, ["Alliance"] = 3 },
+    [2] = { ["Id"] = "8796093022208000002", ["Name"] = "Bea", ["Level"] = 0, ["Class"] = 99, ["Alliance"] = 3 }, [3] = { ["Id"] = "nil", ["Name"] = "Broken" } }"""
+
+
 class ReadingTests(unittest.TestCase):
     def test_reads_a_complete_file(self):
         content = saved_file([scan("18446744073709551615"), scan("2", Server='"EU"')], [purchase("3")])
@@ -41,6 +46,15 @@ class ReadingTests(unittest.TestCase):
                          (hat["item_name"], hat["quality"], hat["trait_name"], hat["item_icon"]))
         (bow,) = saved.parse_research(content)
         self.assertEqual(("Woodworking", "RESEARCHING", "1970-01-01 00:16:40"), (bow["crafting_type"], bow["research_status"], bow["started_at"]))
+
+    def test_reads_every_character_on_the_account(self):
+        content = saved_file(extra=ROSTER)
+        self.assertEqual({"account": "@Ann.Test", "server": "EU", "captured_at": 1792291946, "characters": [
+            {"id": "8796093022208000001", "name": "Ann", "class": "Templar", "level": 42, "alliance": 3},
+            {"id": "8796093022208000002", "name": "Bea", "class": None, "level": None, "alliance": 3}]}, saved.parse_roster(content))
+        self.assertEqual("8796093022208000001", saved.parse_character_id(content))
+        self.assertIsNone(saved.parse_roster(saved_file()))
+        self.assertIsNone(saved.parse_roster(saved_file(extra=ROSTER.replace('"EU"', '""'))))
 
     def test_item_id_comes_from_the_link(self):
         (item,), _ = saved.parse_records(saved_file([scan(Link='"|H0:item:777:1:1|h|h"')]), [])

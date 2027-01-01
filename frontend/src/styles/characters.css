@@ -1,8 +1,15 @@
 /* Characters, gear and trait research. Lists use the table and controls in marketplace.css. */
 .character-filters { grid-template-columns: repeat(2, minmax(0, 260px)); }
 .character-sign-in { display: inline-flex; }
-.character-form { display: grid; gap: 14px; }
-.character-form p { font-size: 16px; color: var(--muted-foreground); }
+.game-account-new { margin-block: 16px; padding: 16px 18px; border: 1px solid var(--border); background: var(--card); }
+.game-account-new h2 { font-size: 20px; }
+.game-account-new p { margin-top: 6px; max-width: 70ch; overflow-wrap: anywhere; }
+.game-account-new > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 12px; }
+.game-accounts { margin-block: 32px 16px; max-width: 560px; }
+.game-accounts h2 { margin-bottom: 6px; font-size: 20px; }
+.game-accounts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-block: 6px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.game-accounts small { display: block; font-size: 14px; color: var(--muted-foreground); }
+.game-account-error { margin-block: 12px; }
 .market-table.is-characters td { padding-block: 8px; }
 .market-table .cell-name { width: 30%; }
 .market-table .cell-level { width: 10%; }

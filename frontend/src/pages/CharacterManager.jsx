@@ -1,45 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { X } from "lucide-react";
 import Navbar from "@/components/ui/navbar";
 import { useAuth } from "@/context/AuthContext";
-import { createCharacter, deleteCharacter, fetchCharacters } from "@/api/api";
+import { deleteCharacter, fetchCharacters } from "@/api/api";
 import { MarketSelect } from "@/components/MarketSelect";
 import { CharacterDialog } from "@/components/character/CharacterDialog";
-import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { GameAccounts } from "@/components/character/GameAccounts";
 import { ALLIANCES, CLASSES, utcDate } from "@/lib/characters";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/characters.css";
-
-function AddCharacter({ onClose, onAdded }) {
-  const dialog = useDialogFocus(true, onClose);
-  const [form, setForm] = useState({ name: "", class: CLASSES[0], alliance: "1", level: "50" });
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const set = key => value => setForm(current => ({ ...current, [key]: value }));
-  const save = async event => {
-    event.preventDefault();
-    setSaving(true);
-    const result = await createCharacter({ ...form, name: form.name.trim(), alliance: Number(form.alliance), level: Number(form.level) });
-    if (result?.success) return onAdded();
-    setSaving(false);
-    setError(result?.error || "Couldn’t add the character.");
-  };
-  return <div className="market-overlay"><div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Add character" className="market-dialog">
-    <div className="market-dialog-heading"><h2>Add character</h2>
-      <button type="button" className="market-icon-button" aria-label="Close" onClick={onClose}><X size={20} /></button></div>
-    <form className="character-form" onSubmit={save}>
-      <label className="market-field"><span>Name</span><input className="market-input" required maxLength={60} value={form.name} onChange={event => set("name")(event.target.value)} /></label>
-      <MarketSelect label="Class" value={form.class} options={CLASSES} onChange={set("class")} />
-      <MarketSelect label="Alliance" value={form.alliance} options={ALLIANCES} onChange={set("alliance")} />
-      <label className="market-field"><span>Level</span><input className="market-input" type="number" required min={1} max={50} value={form.level} onChange={event => set("level")(event.target.value)} /></label>
-      <p>The addon fills in gear, research and Master Crafter status when you sync.</p>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" className="market-secondary" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
-    </form>
-  </div></div>;
-}
 
 export default function CharacterManager() {
   const { user, loading: checkingUser } = useAuth();
@@ -49,7 +19,7 @@ export default function CharacterManager() {
   const [characters, setCharacters] = useState(null);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ class: "", alliance: "" });
-  const [adding, setAdding] = useState(false);
+  const [version, setVersion] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -62,10 +32,11 @@ export default function CharacterManager() {
     if (user) load();
   }, [user?.id, load]);
 
+  const changed = () => { load(); setVersion(current => current + 1); };
   const remove = async character => {
     if (!window.confirm(`Remove ${character.name}? This also removes its gear and research from the site.`)) return;
     const result = await deleteCharacter(character.id);
-    if (result?.success) load();
+    if (result?.success) changed();
     else setError(result?.error || "Couldn’t remove the character.");
   };
   const filtered = Boolean(filters.class || filters.alliance);
@@ -79,11 +50,11 @@ export default function CharacterManager() {
       <div className="list-heading">
         <h1>Characters</h1>
         {user && <Link to="/traits" className="market-link">Trait research</Link>}
-        {user && <button className="market-secondary" onClick={() => setAdding(true)}>Add character</button>}
       </div>
       {!user ? !checkingUser && <div className="market-message"><h2>Sign in to see your characters</h2>
-        <p>The ESOTrade addon adds their gear and trait research.</p>
+        <p>They come from the game, with their gear and trait research.</p>
         <Link to="/login" state={{ from: location }} className="market-secondary character-sign-in">Sign in</Link></div> : <>
+        <GameAccounts version={version} onChange={changed}>
         {characters?.length > 1 && <section className="market-controls character-filters" aria-label="Filter characters">
           <MarketSelect label="Class" empty="Any" value={filters.class} options={CLASSES} onChange={value => setFilters({ ...filters, class: value })} />
           <MarketSelect label="Alliance" empty="Any" value={filters.alliance} options={ALLIANCES} onChange={alliance => setFilters({ ...filters, alliance })} />
@@ -108,10 +79,10 @@ export default function CharacterManager() {
             <td role="cell" className="cell-action"><button type="button" className="market-link" aria-label={`Remove ${character.name}`} onClick={() => remove(character)}>Remove</button></td>
           </tr>)}</tbody>
         </table> : !error && <div className="market-message"><h2>{filtered ? "No matching characters" : "No characters yet"}</h2>
-          <p>{filtered ? "Remove a filter to see the rest." : "Add one here, or sync with the ESOTrade addon."}</p></div>)}
+          <p>{filtered ? "Remove a filter to see the rest." : "Play with the ESOTrade addon on and keep the scan uploader running. Your characters show up here after you log out or type /reloadui."}</p></div>)}
+        </GameAccounts>
       </>}
     </main>
     {user && characterId && <CharacterDialog key={characterId} id={characterId} onClose={close} />}
-    {adding && <AddCharacter onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load(); }} />}
   </div>;
 }

@@ -79,7 +79,7 @@ for name in api web; do
 done
 expect 'only the web server is reachable' "$(docker ps --format '{{.Names}} {{.Ports}}' | grep -c -- '->')" 1
 
-account='{"username":"deploy_test","email":"deploy@example.test","password":"correct horse battery 7"}'
+account='{"username":"deploy_test","email":"deploy@example.test","eso_handle":"@deploy_test","password":"correct horse battery 7"}'
 register=$(site -D - -H 'Content-Type: application/json' -H 'X-ESO-CSRF: 1' -H "Origin: $base" -d "$account" $base/api/auth/register)
 contains 'signing up sets a protected cookie' "$register" '^set-cookie: __Host-eso_session=.*httponly.*secure'
 expect 'the session works' "$(status $base/api/saved-searches)" 200
@@ -114,7 +114,7 @@ expect 'after losing the server, the account and session are back' "$(status $ba
 echo "Restoring took $((SECONDS - started)) seconds."
 
 # Again over a newer database: what came after the backup goes, and the old files are kept aside.
-later='{"username":"after_backup","email":"after@example.test","password":"correct horse battery 7"}'
+later='{"username":"after_backup","email":"after@example.test","eso_handle":"@after_backup","password":"correct horse battery 7"}'
 expect 'a later account' "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-ESO-CSRF: 1' -d "$later" $base/api/auth/register)" 200
 compose stop api
 backup restore

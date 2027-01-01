@@ -77,7 +77,7 @@ async function site(t, { mail = true, refuse } = {}) {
         return { status: response.status, body: await response.json(), cookies: response.headers.getSetCookie() };
     };
     const me = async cookie => { const response = await fetch(`${base}/api/auth/me`, { headers: { Cookie: cookie } }); return response.ok ? (await response.json()).user : response.status; };
-    const register = async name => sessionCookie((await post('/api/auth/register', { username: name, email: `${name}@example.test`, password: 'first password' })).cookies);
+    const register = async name => sessionCookie((await post('/api/auth/register', { username: name, email: `${name}@example.test`, password: 'first password', eso_handle: `@${name}` })).cookies);
     const login = (name, password) => post('/api/auth/login', { usernameOrEmail: name, password });
     const mailTo = (address, subject) => until(() => inbox.messages.find(text => text.includes(`To: ${address}`) && text.includes(subject)), `${subject} to ${address}`);
     const secret = text => /#(link_[a-f0-9]{64})/.exec(text.replace(/=\n/g, ''))[1];

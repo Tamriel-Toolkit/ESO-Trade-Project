@@ -53,6 +53,7 @@ const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
 const { createModeration, notSuspended } = require("./moderation");
+const { accountName, createGameAccounts, forgetCharacters, uploadedCharacter } = require("./game_accounts");
 const { reapplyDeletions } = require("./account_data");
 const { createMailer } = require("./mailer");
 const app = express();
@@ -484,7 +485,7 @@ app.get("/api/characters", async (req, res) => {
         const characters = await dbAll(`
             SELECT id, user_id, name, class, level, master_crafter_unlocked, alliance, last_sync_at
             FROM characters
-            WHERE user_id = ?
+            WHERE user_id = ? AND hidden_at IS NULL
             ORDER BY level DESC, name ASC;
         `, [userId]);
         res.json({ success: true, characters });
@@ -496,82 +497,6 @@ app.get("/api/characters", async (req, res) => {
 const uploadKeys = createUploadKeys({
     dbGet, dbAll, dbRun, browserUserId, isBcryptHash,
     dbWrite: (sql, params) => withTransaction(dbPath, (run, get) => get(sql, params)),
-});
-
-/**
- * POST /api/characters/sync
- * Syncs a character's details and their known items.
- * Performs an upsert on characters and syncs items in a transaction.
- */
-app.post("/api/characters/sync", async (req, res) => {
-    const userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to sync character data." });
-    }
-
-    const { name, class: charClass, level, is_master_crafter, known_items } = req.body;
-
-    if (!name || typeof name !== "string" || name.trim().length === 0) {
-        return res.status(400).json({ error: "Character name is required." });
-    }
-
-    const cleanName = name.trim();
-
-    try {
-        const characterId = await withTransaction(dbPath, async (run, get) => {
-            const existingChar = await get("SELECT id, user_id FROM characters WHERE name = ?", [cleanName]);
-            if (existingChar && existingChar.user_id && existingChar.user_id !== userId) {
-                throw Object.assign(new Error("Forbidden: Character belongs to another user."), { status: 403 });
-            }
-
-            // 1. Upsert character metadata
-            await run(`
-                INSERT INTO characters (name, class, level, is_master_crafter, user_id, last_sync_at)
-                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(name) DO UPDATE SET
-                    class = excluded.class,
-                    level = excluded.level,
-                    is_master_crafter = excluded.is_master_crafter,
-                    user_id = COALESCE(characters.user_id, excluded.user_id),
-                    last_sync_at = excluded.last_sync_at;
-            `, [cleanName, charClass || null, level ? parseInt(level, 10) : null, is_master_crafter ? 1 : 0, userId]);
-
-            // 2. Safely retrieve the character's primary key ID
-            const charRow = await get("SELECT id FROM characters WHERE name = ?", [cleanName]);
-            const characterId = charRow.id;
-
-            // 3. Clear old knowledge mappings
-            await run("DELETE FROM knowledge WHERE character_id = ?", [characterId]);
-
-            // 4. Bulk insert newly synchronized item IDs
-            if (Array.isArray(known_items) && known_items.length > 0) {
-                const validKnownItems = known_items
-                    .map(item => parseInt(item, 10))
-                    .filter(id => !isNaN(id));
-
-                // SQLite has parameter bounds. We chunk the list of items to ensure safety.
-                const chunkSize = 400; // 400 items * 2 parameters = 800 parameters, well within limit of 999
-                for (let i = 0; i < validKnownItems.length; i += chunkSize) {
-                    const chunk = validKnownItems.slice(i, i + chunkSize);
-                    if (chunk.length === 0) continue;
-                    const placeholders = chunk.map(() => "(?, ?, 1, CURRENT_TIMESTAMP)").join(", ");
-                    const sql = `INSERT INTO knowledge (character_id, game_item_id, is_known, learned_at) VALUES ${placeholders}`;
-
-                    const params = [];
-                    chunk.forEach(gameItemId => {
-                        params.push(characterId, gameItemId);
-                    });
-
-                    await run(sql, params);
-                }
-            }
-            return characterId;
-        });
-        res.json({ success: true, character_id: characterId });
-    } catch (err) {
-        console.error("Error syncing character:", err.message);
-        res.status(err.status || 500).json({ error: err.message });
-    }
 });
 
 /**
@@ -632,27 +557,6 @@ app.get("/api/characters/:id/profile", ownCharacterFromPath, async (req, res) =>
     }
 });
 
-/** Finds or adds a character named in an upload, and returns its ID. It never takes one from another account. */
-async function uploadedCharacter(run, get, userId, name, details) {
-    const refuse = (status, message) => Object.assign(new Error(message), { status });
-    if (typeof name !== "string" || !name.trim() || name.length > 160) throw refuse(400, "Invalid character name.");
-    const { class: className = null, level = null, alliance = null, master_crafter = null } = details || {};
-    if ((className != null && !["Dragonknight", "Sorcerer", "Nightblade", "Warden", "Necromancer", "Templar", "Arcanist"].includes(className))
-        || (level != null && (!Number.isInteger(level) || level < 1 || level > 50))
-        || (alliance != null && ![1, 2, 3].includes(alliance)) || (master_crafter != null && ![0, 1].includes(master_crafter))) {
-        throw refuse(400, "Invalid scanner character metadata.");
-    }
-    const found = await get("SELECT id, user_id FROM characters WHERE name = ?", [name]);
-    if (found?.user_id && found.user_id !== userId) throw refuse(403, "Character belongs to another user.");
-    if (found && !details) return found.id;
-    const { id } = await get(`INSERT INTO characters (user_id, name, class, level, alliance, master_crafter_unlocked, last_sync_at)
-        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(name) DO UPDATE SET class = excluded.class, level = excluded.level, alliance = excluded.alliance,
-            master_crafter_unlocked = excluded.master_crafter_unlocked, last_sync_at = CURRENT_TIMESTAMP RETURNING id`,
-    [userId, name, className || "Dragonknight", level || 50, alliance || 1, master_crafter || 0]);
-    return id;
-}
-
 /**
  * POST /api/characters/upload-gear
  * Receives JSON loadout payload containing BAG_WORN slots [0-13] and updates character_gear table.
@@ -670,7 +574,8 @@ app.post("/api/characters/upload-gear", rateLimits.batchUpload, uploadKeys.requi
 
     try {
         const characterId = await withTransaction(dbPath, async (run, get) => {
-            const characterId = await uploadedCharacter(run, get, userId, character_name, req.body.class ? req.body : null);
+            const characterId = await uploadedCharacter(run, get, userId, character_name, req.body.class ? req.body : null, req.body);
+            if (characterId === null) return null;
 
             for (const item of gear) {
                 const { slot_id, game_item_id, item_name, item_link, quality, trait_id, set_name, enchantment_description, item_icon, trait_name, trait_description, armor_rating, weapon_power } = item;
@@ -726,8 +631,8 @@ app.post("/api/characters/upload-gear", rateLimits.batchUpload, uploadKeys.requi
 
         res.json({ success: true, character_id: characterId, slots_updated: gear.length });
     } catch (err) {
-        console.error("Error uploading character gear:", err.message);
-        res.status(err.status || 500).json({ error: err.message });
+        if (!err.status) console.error("Error uploading character gear:", err.message);
+        res.status(err.status || 500).json({ error: err.message, code: err.code });
     }
 });
 
@@ -748,7 +653,8 @@ app.post("/api/characters/upload-traits", rateLimits.batchUpload, uploadKeys.req
 
     try {
         const characterId = await withTransaction(dbPath, async (run, get) => {
-            const characterId = await uploadedCharacter(run, get, userId, character_name);
+            const characterId = await uploadedCharacter(run, get, userId, character_name, null, req.body);
+            if (characterId === null) return null;
             await ensureResearchRows(characterId, run, get);
 
             for (const t of traits) {
@@ -783,8 +689,8 @@ app.post("/api/characters/upload-traits", rateLimits.batchUpload, uploadKeys.req
 
         res.json({ success: true, character_id: characterId, traits_updated: traits.length });
     } catch (err) {
-        console.error("Error uploading character traits:", err.message);
-        res.status(err.status || 500).json({ error: err.message });
+        if (!err.status) console.error("Error uploading character traits:", err.message);
+        res.status(err.status || 500).json({ error: err.message, code: err.code });
     }
 });
 
@@ -1679,6 +1585,7 @@ const accounts = createAccounts({
 });
 accounts.addRoutes(app);
 createModeration({ dbPath, dbGet, dbAll, browserUserId }).addRoutes(app);
+createGameAccounts({ dbPath, dbGet, dbAll, browserUserId, uploadKeys, uploadLimit: rateLimits.batchUpload, ownCharacter: ownCharacterFromPath }).addRoutes(app);
 
 /**
  * POST /api/auth/register
@@ -1713,15 +1620,8 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     try {
+        const handle = accountName(eso_handle);
         const pwHash = await passwords.hash(password);
-        let handle = `@${username}`;
-        if (eso_handle && typeof eso_handle === "string") {
-            const trimmedHandle = eso_handle.trim();
-            if (trimmedHandle.length > 0) {
-                handle = trimmedHandle.startsWith("@") ? trimmedHandle : `@${trimmedHandle}`;
-                if (handle.length > 64) handle = handle.substring(0, 64);
-            }
-        }
 
         const { user, session } = await withTransaction(dbPath, async (run, get) => {
             const result = await run(`
@@ -2131,6 +2031,7 @@ if (isDevMode) {
 
         try {
             await withTransaction(dbPath, async run => {
+                await forgetCharacters(run, "user_id = ?", [userId]);
                 await run(`DELETE FROM characters WHERE user_id = ?;`, [userId]);
                 await run(`DELETE FROM users WHERE id = ?;`, [userId]);
             });
@@ -2145,56 +2046,6 @@ if (isDevMode) {
         res.status(404).json({ error: "Developer endpoints are disabled in this environment." });
     });
 }
-
-// ============================================================================
-// CHARACTER MANAGER ENDPOINTS
-// ============================================================================
-
-/**
- * POST /api/characters
- */
-app.post("/api/characters", async (req, res) => {
-    const userId = await getAuthUserId(req);
-    if (!userId) {
-        return res.status(401).json({ error: "Authentication required to manage characters." });
-    }
-    const { name, class: charClass, level, alliance, master_crafter_unlocked } = req.body;
-    if (!name) return res.status(400).json({ error: "Character name is required." });
-
-    try {
-        // The WHERE keeps a character with its owner when someone else adds the same name.
-        const character = await withTransaction(dbPath, (run, get) => get(`
-            INSERT INTO characters (user_id, name, class, level, alliance, master_crafter_unlocked, last_sync_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(name) DO UPDATE SET
-                user_id = excluded.user_id,
-                class = COALESCE(excluded.class, class),
-                level = COALESCE(excluded.level, level),
-                alliance = COALESCE(excluded.alliance, alliance),
-                master_crafter_unlocked = COALESCE(excluded.master_crafter_unlocked, master_crafter_unlocked),
-                last_sync_at = CURRENT_TIMESTAMP
-            WHERE characters.user_id IS NULL OR characters.user_id = excluded.user_id
-            RETURNING *;
-        `, [userId, name, charClass || "Dragonknight", level || 50, alliance || 1, master_crafter_unlocked || 0]));
-        if (!character) return res.status(409).json({ error: "Another account already has a character with this name." });
-
-        res.json({ success: true, message: "Character saved successfully.", character });
-    } catch (err) {
-        res.status(err.status || 500).json({ error: err.message });
-    }
-});
-
-/**
- * DELETE /api/characters/:id
- */
-app.delete("/api/characters/:id", ownCharacterFromPath, async (req, res) => {
-    try {
-        await dbRun(`DELETE FROM characters WHERE id = ? AND user_id = ?;`, [req.character.id, req.character.user_id]);
-        res.json({ success: true, message: "Character removed." });
-    } catch (err) {
-        res.status(err.status || 500).json({ error: err.message });
-    }
-});
 
 // Load Full ESO Sets Catalog (712 acquirable sets) and weights mapping
 let allEsoSets = [];

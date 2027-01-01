@@ -76,7 +76,8 @@ test('history keeps each listing once, without names, after expiry, purchase and
     await send([listing(70)]);
     await sandbox.stop();
     for (const table of ['listing_price_history', 'listing_price_stats']) await query(sandbox.dbPath, `DELETE FROM ${table}`);
-    for (const undo of ['DROP TRIGGER reports_follow_builds', 'DROP TRIGGER reports_follow_requests', 'DROP TABLE reports', 'DROP TABLE moderation_log',
+    for (const undo of ['DROP INDEX characters_native', 'DROP INDEX characters_user', 'ALTER TABLE characters DROP COLUMN game_account_id', 'ALTER TABLE characters DROP COLUMN native_id',
+        'ALTER TABLE characters DROP COLUMN hidden_at', 'DROP TABLE game_accounts', 'DROP TRIGGER reports_follow_builds', 'DROP TRIGGER reports_follow_requests', 'DROP TABLE reports', 'DROP TABLE moderation_log',
         'ALTER TABLE users DROP COLUMN suspended_at', 'DROP TABLE account_links', 'ALTER TABLE users DROP COLUMN email_verified_at', 'DROP TABLE _schema_migrations']) await query(sandbox.dbPath, undo);
     await sandbox.start();
     assert.deepEqual((await history()).map(row => row.unit_price), [70]);
