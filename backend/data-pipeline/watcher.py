@@ -125,9 +125,13 @@ def main(arguments=None):
         if chosen.status:
             report(spool, server)
             return 0
-        adopted = spool.adopt(OLD_DATABASE, server)
-        if adopted:
-            print(f"Took over {adopted} upload(s) left by the older uploader.")
+        try:
+            adopted = spool.adopt(OLD_DATABASE, server)
+            if adopted:
+                print(f"Took over {adopted} upload(s) left by the older uploader.")
+        except (OSError, ValueError, KeyError, sqlite3.Error) as error:
+            # New scans matter more. It is tried again at the next start.
+            print(f"Couldn't read what the older uploader left ({error}). That file was not changed.")
         key = os.environ.get("ESOTRADE_AUTH_TOKEN")
         if not key:
             print("No upload key is set, so scans are kept on this PC for now. Make a key in Settings on the website and set it as ESOTRADE_AUTH_TOKEN.")

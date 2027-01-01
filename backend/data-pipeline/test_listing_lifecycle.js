@@ -240,10 +240,12 @@ test('the uploader sends a saved game file to the site, and repeating it changes
         ["Gear"] = { { ["Slot"] = 0, ["Name"] = "Hat", ["Quality"] = 5 } },
         ["TraitResearch"] = { { ["EquipmentType"] = "Bow", ["CraftingType"] = "Woodworking", ["TraitId"] = 1, ["TraitName"] = "Powered", ["Status"] = "COMPLETED" } } }`;
     const env = createSanitizedEnv({ESOTRADE_HOME: path.join(sandbox.root, 'uploader'), ESOTRADE_AUTH_TOKEN: secret, PYTHONIOENCODING: 'utf8'});
-    const args = ['-B', path.join(__dirname, 'watcher.py'), '--once', '--file', file, '--server-url', base];
+    // It would otherwise look for an older uploader's queue in this project's own database.
+    const start = "import sys, watcher; watcher.OLD_DATABASE = ''; sys.exit(watcher.main(sys.argv[1:]))";
+    const args = ['-B', '-c', start, '--once', '--file', file, '--server-url', base];
     for (let round = 0; round < 2; round++) {
         fs.writeFileSync(file, `${saved}\n-- ${round}`);
-        const options = {env, encoding: 'utf8', timeout: 20000};
+        const options = {cwd: __dirname, env, encoding: 'utf8', timeout: 20000};
         let python = spawnSync('python', args, options);
         if (python.error?.code === 'ENOENT') python = spawnSync('python3', args, options);
         assert.equal(python.status, 0, python.stderr);

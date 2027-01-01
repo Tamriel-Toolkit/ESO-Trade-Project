@@ -375,6 +375,17 @@ class UploaderTests(unittest.TestCase):
             self.assertEqual(1, watcher.main(["--once", "--server-url", "http://example.test"]))
         self.assertEqual(["1"], self.site.uids())
 
+    def test_an_unreadable_older_database_does_not_stop_new_scans(self):
+        self.file.write_text(saved_file([scan("1")]), encoding="utf-8")
+        old = self.folder / "old.db"
+        old.write_bytes(b"not a database, but left exactly as it is")
+        with mock.patch.dict(os.environ, {"ESOTRADE_HOME": str(self.folder / "fresh"), "ESOTRADE_AUTH_TOKEN": KEY}), \
+                mock.patch.object(watcher, "OLD_DATABASE", str(old)), mock.patch("builtins.print") as said:
+            self.assertEqual(0, watcher.main(["--once", "--file", str(self.file), "--server-url", self.site.address]))
+        self.assertTrue(any("older uploader left" in call.args[0] for call in said.call_args_list))
+        self.assertEqual(["1"], self.site.uids())
+        self.assertEqual(b"not a database, but left exactly as it is", old.read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()
