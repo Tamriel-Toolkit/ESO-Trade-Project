@@ -634,6 +634,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                 type="text"
                 aria-label="ESO account name"
                 value={inGameHandle}
+                maxLength={60}
                 onChange={(e) => setInGameHandle(e.target.value)}
                 placeholder="@name"
                 className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground tabular-nums focus:outline-none focus:border-primary"
@@ -648,6 +649,7 @@ export function RequestModal({ isOpen, onClose, defaultServer, onRequestCreated 
                 type="text"
                 aria-label="Note (optional)"
                 value={deliveryNotes}
+                maxLength={500}
                 onChange={(e) => setDeliveryNotes(e.target.value)}
                 placeholder=""
                 className="w-full py-2 px-3 bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
