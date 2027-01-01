@@ -1,424 +1,390 @@
-#!/usr/bin/env python3
-"""Regression tests for ESOTrade SavedVariables watcher feedback handling."""
-
-import io
+"""The whole uploader against a small local web server. Temporary folders only, and no game files."""
+import http.server
+import json
 import os
 import sqlite3
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import closing
+from pathlib import Path
 from unittest import mock
 
-import parse_esotrade_addon
 import watcher
+from sender import Sender, check_address
+from spool import Spool
+from test_savedvariables import purchase, saved_file, scan
+
+KEY = "upload_" + "a" * 64
+OTHER_KEY = "upload_" + "b" * 64
 
 
-class WatcherFeedbackLoopTests(unittest.TestCase):
-    def test_listing_uids_keep_three_identical_stack_counts_idempotent(self):
-        addon_path = os.path.abspath(os.path.join(
-            os.path.dirname(__file__), "..", "..", "addon", "ESOTrade", "ESOTrade.lua"
-        ))
-        with open(addon_path, "r", encoding="utf-8") as addon_file:
-            addon_source = addon_file.read()
-        self.assertRegex(addon_source, r"UID\s+=\s+NormalizeTradingHouseUid\(uid\)")
-        handler_source = addon_source[
-            addon_source.index("local function OnTradingHouseResponse"):addon_source.index("local function RefreshCharacterData")
-        ]
-        self.assertLess(
-            handler_source.index("responseType ~= TRADING_HOUSE_RESULT_SEARCH_PENDING"),
-            handler_source.index("GetTradingHouseSearchResultsInfo()")
-        )
-        self.assertIn("result ~= TRADING_HOUSE_RESULT_SUCCESS", handler_source)
-        self.assertIn("StoreTradingHouseScan(scan)", handler_source)
+class Website:
+    """Answers like the real one. `answer` can replace any reply: it gets (path, body) and returns (status, body, headers) or None."""
+    def __init__(self, test):
+        self.received, self.answer, self.accounts = [], lambda path, body: None, {KEY: 7, OTHER_KEY: 8}
+        site = self
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            database = os.path.join(temp_dir, "eso_catalog.db")
-            with closing(sqlite3.connect(database)) as connection:
-                connection.executescript("""
-                    CREATE TABLE items (game_item_id INTEGER PRIMARY KEY);
-                    INSERT INTO items (game_item_id) VALUES (123);
-                    CREATE TABLE guild_trader_listings (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        game_item_id INTEGER,
-                        item_name TEXT,
-                        server TEXT,
-                        seller_name TEXT,
-                        price REAL,
-                        total_price INTEGER,
-                        quantity INTEGER,
-                        active_stacks INTEGER,
-                        guild_name TEXT,
-                        location TEXT,
-                        level INTEGER,
-                        quality INTEGER,
-                        trait_id INTEGER,
-                        expires_at TEXT,
-                        discovered_at TEXT,
-                        UNIQUE(game_item_id, server, guild_name, seller_name, price, quantity, level, quality, trait_id)
-                    );
-                """)
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def reply(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length)) if length else None
+                account = site.accounts.get((self.headers.get("Authorization") or "").removeprefix("Bearer "))
+                status, answer, headers = site.answer(self.path, body) or site.usual(self.path, body, account)
+                if status == 200 and body:
+                    site.received.append((account, self.path.rsplit("/", 1)[1], body))
+                data = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
+                self.send_response(status)
+                for name, value in {**headers, "Content-Length": str(len(data))}.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(data)
+            do_GET = do_POST = reply
 
-            scan_time = int(time.time())
-            scan_rows = []
-            repeated_search_page = (
-                "101", "102", "103",
-                "101", "102", "103",
-            )
-            for index, uid in enumerate(repeated_search_page, 1):
-                scan_rows.append(
-                    f'        [{index}] = {{ ["UID"] = "{uid}", ["ItemId"] = 123, '
-                    f'["Name"] = "Tide-Born Feathers", ["Price"] = 210000, ["Qty"] = 100, '
-                    f'["Guild"] = "Regression Test Guild", ["Seller"] = "@StackSeller", '
-                    f'["Location"] = "Regression Trader", ["Level"] = 50, ["Quality"] = 4, '
-                    f'["Trait"] = 3, ["Time"] = {scan_time}, ["GuildId"] = "88", ["TimeRemaining"] = 86400 }},\n'
-                )
-            content = (
-                'ESOTrade_SavedVariables = {\n'
-                '    ["Server"] = "NA",\n'
-                '    ["Scans"] = {\n'
-                + ''.join(scan_rows)
-                + '    },\n'
-                '}\n'
-            )
+            def log_message(self, *args):
+                pass
 
-            with mock.patch.dict(os.environ, {"ESOTRADE_AUTH_TOKEN": ""}), \
-                    mock.patch.object(parse_esotrade_addon, "DEFAULT_DB_PATH", database), \
-                    mock.patch("sys.stdout", io.StringIO()):
-                for _ in range(2):
-                    with open(saved_variables, "w", encoding="utf-8") as handle:
-                        handle.write(content)
-                    self.assertEqual(1, parse_esotrade_addon.parse_and_sync_esotrade(saved_variables))
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.address = f"http://127.0.0.1:{self.server.server_address[1]}"
+        thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+        test.addCleanup(self.server.server_close)
+        test.addCleanup(self.server.shutdown)
 
-            with closing(sqlite3.connect(database)) as verification:
-                row = verification.execute("""
-                    SELECT quantity, active_stacks, total_price, price
-                    FROM guild_trader_active_listings
-                    WHERE game_item_id = 123
-                """).fetchone()
-            self.assertEqual((100, 3, 210000, 2100.0), row)
+    @staticmethod
+    def usual(path, body, account):
+        if not account:
+            return 401, {"error": "Bad key"}, {}
+        if body is None:
+            return 200, {"success": True, "account": account}, {}
+        count = len(body.get("observations", [])) + len(body.get("purchases", []))
+        return 200, {"success": True, "lifecycle_version": 1, "accepted": count, "rejected": []}, {}
 
-    def test_fractional_unit_pricing_and_exact_stack_total(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            database = os.path.join(temp_dir, "eso_catalog.db")
-            with closing(sqlite3.connect(database)) as connection:
-                connection.executescript("""
-                    CREATE TABLE items (game_item_id INTEGER PRIMARY KEY);
-                    INSERT INTO items (game_item_id) VALUES (456);
-                    CREATE TABLE guild_trader_listings (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        game_item_id INTEGER,
-                        item_name TEXT,
-                        server TEXT,
-                        seller_name TEXT,
-                        price REAL,
-                        total_price INTEGER,
-                        quantity INTEGER,
-                        active_stacks INTEGER,
-                        guild_name TEXT,
-                        location TEXT,
-                        level INTEGER,
-                        quality INTEGER,
-                        trait_id INTEGER,
-                        expires_at TEXT,
-                        discovered_at TEXT,
-                        UNIQUE(game_item_id, server, guild_name, seller_name, price, quantity, level, quality, trait_id)
-                    );
-                """)
+    def uids(self, name="observations"):
+        return [item["uid"] for _, _, body in self.received for item in body.get(name, [])]
 
-            scan_time = int(time.time())
-            content = (
-                'ESOTrade_SavedVariables = {\n'
-                '    ["Server"] = "NA",\n'
-                '    ["Scans"] = {\n'
-                '        [1] = { ["UID"] = "201", ["GuildId"] = "88", ["ItemId"] = 456, '
-                '["Name"] = "Lockpicks", ["Price"] = 744, ["Qty"] = 200, '
-                '["Guild"] = "Thieves Guild", ["Seller"] = "@LockPicker", '
-                '["Location"] = "Abah\'s Landing", ["Level"] = 1, ["Quality"] = 1, '
-                f'["Trait"] = 0, ["Time"] = {scan_time} }},\n'
-                '    },\n'
-                '}\n'
-            )
 
-            with mock.patch.dict(os.environ, {"ESOTRADE_AUTH_TOKEN": ""}), \
-                    mock.patch.object(parse_esotrade_addon, "DEFAULT_DB_PATH", database), \
-                    mock.patch("sys.stdout", io.StringIO()):
-                with open(saved_variables, "w", encoding="utf-8") as handle:
-                    handle.write(content)
-                self.assertEqual(1, parse_esotrade_addon.parse_and_sync_esotrade(saved_variables))
+class UploaderTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="eso-uploader-tests-")
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.file = self.folder / "ESOTrade.lua"
+        self.site = Website(self)
+        self.said = []
+        self.now = int(time.time())
+        self.open_spool()
+        self.sender = self.sender_for(KEY)
 
-            with closing(sqlite3.connect(database)) as verification:
-                row = verification.execute("""
-                    SELECT quantity, active_stacks, total_price, price
-                    FROM guild_trader_active_listings
-                    WHERE game_item_id = 456
-                """).fetchone()
-            # 744 total / 200 qty = 3.72 unit price, exactly preserving 744g stack purchase price
-            self.assertEqual((200, 1, 744, 3.72), row)
+    def open_spool(self):
+        self.spool = Spool(str(self.folder / "app" / "uploads.db"))
+        self.addCleanup(self.spool.close)
 
-    def test_parser_does_not_rewrite_an_empty_scans_table(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            original = 'ESOTrade_SavedVariables = {\n    ["Scans"] = {\n    },\n    ["PlayerName"] = "TestHero",\n}\n'
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write(original)
+    def sender_for(self, key, address=None):
+        return Sender(self.spool, address or self.site.address, key, say=self.said.append)
 
-            modified_before = os.stat(saved_variables).st_mtime_ns
-            self.assertFalse(parse_esotrade_addon.reset_esotrade_scans_on_disk(saved_variables))
-            self.assertEqual(modified_before, os.stat(saved_variables).st_mtime_ns)
-            with open(saved_variables, "r", encoding="utf-8") as handle:
-                self.assertEqual(original, handle.read())
+    def capture(self, scans=(), purchases=(), sender=None, **options):
+        self.file.write_text(saved_file(scans, purchases, **options), encoding="utf-8")
+        sender = sender or self.sender
+        return watcher.capture(self.spool, str(self.file), sender.server, sender.known_account(), str(self.folder / "copies"), say=self.said.append)
 
-    def test_parser_clears_nonempty_scans_without_touching_other_data(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            original = (
-                'ESOTrade_SavedVariables = {\n'
-                '    ["Scans"] = {\n'
-                '        [1] = { ["ItemId"] = 123, ["Price"] = 100 },\n'
-                '    },\n'
-                '    ["PlayerName"] = "TestHero",\n'
-                '}\n'
-            )
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write(original)
+    def waiting(self):
+        return self.spool.db.execute("SELECT COUNT(*) FROM uploads").fetchone()[0]
 
-            self.assertTrue(parse_esotrade_addon.reset_esotrade_scans_on_disk(saved_variables))
-            with open(saved_variables, "r", encoding="utf-8") as handle:
-                cleared = handle.read()
-            self.assertIn('["Scans"] = {}', cleared)
-            self.assertIn('["PlayerName"] = "TestHero"', cleared)
-            self.assertNotIn('["ItemId"] = 123', cleared)
+    def problems(self):
+        return [row[0] for row in self.spool.db.execute("SELECT problem FROM uploads WHERE problem IS NOT NULL")]
 
-    def test_watcher_ignores_parser_write_but_detects_next_external_write(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write('["Scans"] = { [1] = {} }\n')
+    def set_aside(self):
+        return [(row[0], json.loads(row[1]).get("uid")) for row in self.spool.db.execute("SELECT source, record FROM rejected WHERE source = 'server'")]
 
-            ingested_paths = []
+    def send_all(self, later=0):
+        while self.sender.send(now=self.now + later):
+            pass
 
-            def fake_ingest(path):
-                ingested_paths.append(path)
-                with open(path, "w", encoding="utf-8") as handle:
-                    handle.write('["Scans"] = {}\n')
+    def test_scans_gear_and_research_arrive_and_only_then_leave_the_queue(self):
+        before = self.now - 20 * 86400
+        self.assertTrue(self.capture([scan("18446744073709551615", Time=before), scan("2", Server='"EU"')], [purchase("3", before)]))
+        self.assertNotIn("18446744073709551615", self.file.read_text())
+        self.assertEqual(1, len(list((self.folder / "copies").iterdir())))
+        self.assertEqual(5, self.waiting())
+        self.send_all()
+        self.assertEqual(0, self.waiting())
+        self.assertEqual(["18446744073709551615", "2"], self.site.uids())
+        self.assertEqual([before], [body["observations"][0]["observed_at"] for _, _, body in self.site.received if body.get("server") == "NA" and "observations" in body])
+        self.assertEqual(["3"], self.site.uids("purchases"))
+        (gear,) = [body for _, path, body in self.site.received if path == "upload-gear"]
+        self.assertEqual(("Ann", "Templar", 42, "Hat"), (gear["character_name"], gear["class"], gear["level"], gear["gear"][0]["item_name"]))
+        self.assertEqual(1, len([1 for _, path, _ in self.site.received if path == "upload-traits"]))
+        # Its own clearing of the file is not news.
+        self.assertFalse(watcher.capture(self.spool, str(self.file), self.site.address, 7, str(self.folder / "copies")))
 
-            last_mtimes = {}
-            self.assertTrue(watcher.process_saved_variables_change(saved_variables, last_mtimes, fake_ingest))
-            self.assertFalse(watcher.process_saved_variables_change(saved_variables, last_mtimes, fake_ingest))
-            self.assertEqual([saved_variables], ingested_paths)
+    def test_a_day_offline_and_a_restart_lose_nothing(self):
+        self.capture([scan("1")])
+        self.sender.opener = mock.Mock(side_effect=OSError("offline"))
+        for hour in range(24):
+            self.assertEqual(0, self.sender.send(now=self.now + hour * 3600))
+        self.assertIn("Couldn't send", self.said[-1])
+        self.assertLess(len([line for line in self.said if "Couldn't send" in line]), 15)
+        self.spool.close()
+        self.open_spool()
+        self.sender = self.sender_for(KEY)
+        self.send_all(2 * 86400)
+        self.assertEqual((["1"], 0), (self.site.uids(), self.waiting()))
 
-            previous_mtime = os.stat(saved_variables).st_mtime_ns
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write('["Scans"] = { [2] = {} }\n')
-            os.utime(saved_variables, ns=(previous_mtime + 1_000_000, previous_mtime + 1_000_000))
+    def test_a_lost_answer_is_sent_again_unchanged(self):
+        self.capture([scan("1")])
+        seen = []
+        self.site.answer = lambda path, body: seen.append(body) or (200, b"<html>Sign in to this wifi</html>", {}) if body and "observations" in body else None
+        self.sender.send(now=self.now)
+        self.assertEqual(3, self.waiting())
+        self.site.answer = lambda path, body: seen.append(body) if body and "observations" in body else None
+        self.send_all(3600)
+        self.assertEqual(seen[0], seen[1])
+        self.assertEqual(0, self.waiting())
 
-            self.assertTrue(watcher.process_saved_variables_change(saved_variables, last_mtimes, fake_ingest))
-            self.assertEqual([saved_variables, saved_variables], ingested_paths)
-            self.assertFalse(watcher.process_saved_variables_change(saved_variables, last_mtimes, fake_ingest))
-            self.assertEqual([saved_variables, saved_variables], ingested_paths)
+    def test_a_busy_website_sets_the_pace(self):
+        self.capture([scan("1")])
+        for status in (429, 503):
+            self.spool.db.execute("DELETE FROM settings")
+            self.site.answer = lambda path, body: (status, {"error": "busy"}, {"Retry-After": "900"})
+            self.sender.account = None
+            calls = []
+            self.sender.send(now=self.now)
+            self.site.answer = lambda path, body: calls.append(path)
+            self.sender.send(now=self.now + 890)
+            self.assertEqual([], calls)
+        self.send_all(1200)
+        self.assertEqual(["1"], self.site.uids())
 
-    def test_failed_import_is_retried_without_a_file_change(self):
-        with tempfile.TemporaryDirectory() as temp_dir, mock.patch("sys.stdout", io.StringIO()):
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write('ESOTradeVars = { ["Scans"] = { [1] = {} } }')
-            results = [False, False, True]
-            ingest = mock.Mock(side_effect=lambda path: results.pop(0))
-            mtimes, retries = {}, {}
-            attempts = [now for now in range(0, 200, 10)
-                        if watcher.process_saved_variables_change(saved_variables, mtimes, ingest, retries, now)]
-            self.assertEqual([0, 30, 90], attempts)
-            self.assertEqual({}, retries)
+    def test_a_refused_key_is_not_tried_again_but_a_new_one_is(self):
+        self.capture([scan("1")])
+        calls = []
+        self.site.answer = lambda path, body: calls.append(path)
+        bad = self.sender_for("upload_" + "c" * 64)
+        for _ in range(3):
+            self.assertEqual(0, bad.send(now=self.now))
+        self.assertEqual(1, len(calls))
+        self.assertIn("refused the upload key", self.said[-1])
+        self.send_all()
+        self.assertEqual(["1"], self.site.uids())
 
-    def test_records_saved_by_the_game_during_an_import_are_not_missed(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            def write(content, mtime):
-                with open(saved_variables, "w", encoding="utf-8") as handle:
-                    handle.write(content)
-                os.utime(saved_variables, (mtime, mtime))
-            write('ESOTradeVars = { ["Scans"] = { [1] = {} } }', 1000)
-            ingest = mock.Mock(side_effect=lambda path: write('ESOTradeVars = { ["Scans"] = { [2] = {} } }', 2000))
-            mtimes = {}
-            self.assertTrue(watcher.process_saved_variables_change(saved_variables, mtimes, ingest))
-            self.assertTrue(watcher.process_saved_variables_change(saved_variables, mtimes, ingest))
-            self.assertFalse(watcher.process_saved_variables_change(saved_variables, mtimes, ingest))
+    def test_scans_for_one_account_or_website_never_go_to_another(self):
+        self.sender.send(now=self.now)
+        self.capture([scan("1")], name="Ann")
+        other = self.sender_for(OTHER_KEY)
+        # Not confirmed yet whose key this is, so these wait for it instead of joining the first account's.
+        self.capture([scan("2")], sender=other, name="Bea")
+        while other.send(now=self.now):
+            pass
+        self.assertEqual({8}, {account for account, _, _ in self.site.received})
+        self.assertEqual(["2"], self.site.uids())
+        watcher.report(self.spool, self.site.address, say=self.said.append)
+        self.assertTrue(any("another account or website" in line for line in self.said))
+        second = Website(self)
+        elsewhere = self.sender_for(KEY, second.address)
+        elsewhere.send(now=self.now)
+        self.assertEqual([], second.received)
+        self.send_all()
+        self.assertEqual([7, 7, 7], [account for account, _, _ in self.site.received if account == 7])
+        self.assertEqual(0, self.waiting())
 
-    def test_missing_auth_token_does_not_make_api_requests(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            database = os.path.join(temp_dir, "eso_catalog.db")
-            with closing(sqlite3.connect(database)) as connection:
-                connection.executescript("""
-                    CREATE TABLE items (game_item_id INTEGER PRIMARY KEY);
-                    INSERT INTO items (game_item_id) VALUES (123);
-                    CREATE TABLE guild_trader_listings (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        game_item_id INTEGER,
-                        item_name TEXT,
-                        server TEXT,
-                        seller_name TEXT,
-                        price INTEGER,
-                        quantity INTEGER,
-                        active_stacks INTEGER,
-                        guild_name TEXT,
-                        location TEXT,
-                        level INTEGER,
-                        quality INTEGER,
-                        trait_id INTEGER,
-                        expires_at TEXT,
-                        discovered_at TEXT,
-                        UNIQUE(game_item_id, server, guild_name, seller_name, price, quantity, level, quality, trait_id)
-                    );
-                    CREATE TABLE characters (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        user_id INTEGER,
-                        name TEXT UNIQUE,
-                        class TEXT,
-                        level INTEGER,
-                        alliance INTEGER,
-                        master_crafter_unlocked INTEGER,
-                        last_sync_at TEXT
-                    );
-                    CREATE TABLE character_gear (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        character_id INTEGER,
-                        slot_id INTEGER,
-                        game_item_id INTEGER,
-                        item_name TEXT,
-                        item_link TEXT,
-                        quality INTEGER,
-                        trait_id INTEGER,
-                        set_name TEXT,
-                        enchantment_description TEXT,
-                        item_icon TEXT,
-                        trait_name TEXT,
-                        trait_description TEXT,
-                        armor_rating INTEGER,
-                        weapon_power INTEGER,
-                        updated_at TEXT,
-                        UNIQUE(character_id, slot_id)
-                    );
-                    CREATE TABLE character_trait_research (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        character_id INTEGER,
-                        crafting_type TEXT,
-                        equipment_type TEXT,
-                        trait_id INTEGER,
-                        trait_name TEXT,
-                        research_status TEXT,
-                        started_at TEXT,
-                        completes_at TEXT,
-                        updated_at TEXT,
-                        UNIQUE(character_id, equipment_type, trait_id)
-                    );
-                """)
-            content = (
-                'ESOTrade_SavedVariables = {\n'
-                '    ["PlayerName"] = "TestHero",\n'
-                '    ["Scans"] = {\n'
-                f'        [1] = {{ ["UID"] = "301", ["GuildId"] = "88", ["Time"] = {int(time.time())}, ["ItemId"] = 123, '
-                '["Name"] = "Native Test Item", ["Price"] = 100, ["Qty"] = 1, '
-                '["Guild"] = "Test Trading Guild", ["Seller"] = "@TestSeller" },\n'
-                '    },\n'
-                '    ["Gear"] = {\n'
-                '        [1] = { ["Slot"] = 0, ["Name"] = "Test Sword" },\n'
-                '    },\n'
-                '    ["TraitResearch"] = {\n'
-                '        [1] = { ["EquipmentType"] = "Sword", ["TraitId"] = 3, '
-                '["Status"] = "COMPLETED", ["CraftingType"] = "Blacksmithing" },\n'
-                '    },\n'
-                '}\n'
-            )
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write(content)
+    def test_only_the_latest_gear_waits(self):
+        self.capture()
+        self.capture([scan("1")], extra=', ["IsMasterCrafter"] = 1')
+        gear = [json.loads(row[0]) for row in self.spool.db.execute("SELECT payload FROM uploads WHERE kind = 'gear'")]
+        self.assertEqual([1], [item["master_crafter"] for item in gear])
 
-            # A slot from an earlier sync that is no longer worn.
-            with closing(sqlite3.connect(database)) as earlier, earlier:
-                earlier.execute("INSERT INTO characters (id, name) VALUES (1, 'TestHero')")
-                earlier.execute("INSERT INTO character_gear (character_id, slot_id, item_name) VALUES (1, 5, 'Old Shield')")
+    def test_items_the_website_does_not_know_wait_without_holding_back_the_rest(self):
+        known = {123}
 
-            output = io.StringIO()
-            with mock.patch.dict(os.environ, {"ESOTRADE_AUTH_TOKEN": ""}), \
-                    mock.patch.object(parse_esotrade_addon, "DEFAULT_DB_PATH", database), \
-                    mock.patch.object(parse_esotrade_addon.urllib.request, "urlopen") as urlopen, \
-                    mock.patch("sys.stdout", output):
-                parse_esotrade_addon.parse_and_sync_esotrade(saved_variables)
+        def answer(path, body):
+            ids = {item["game_item_id"] for item in (body or {}).get("observations", [])}
+            return (409, {"code": "UNKNOWN_CATALOG_ITEM", "game_item_ids": sorted(ids - known)}, {}) if ids - known else None
+        self.site.answer = answer
+        self.capture([scan("1"), scan("2", ItemId=999), scan("3")])
+        self.send_all()
+        self.assertEqual(["1", "3"], self.site.uids())
+        self.assertEqual(1, self.waiting())
+        self.assertRegex(self.problems()[0], "item list")
+        known.add(999)
+        self.send_all(2 * 3600)
+        self.assertEqual((["1", "3", "2"], 0), (self.site.uids(), self.waiting()))
 
-            urlopen.assert_not_called()
-            self.assertIn("Data is committed to the local application database", output.getvalue())
-            self.assertIn(
-                "SUCCESS! Local SQLite sync committed "
-                "(listings=1, characters=1, gear_items=1, trait_records=1)",
-                output.getvalue()
-            )
-            with closing(sqlite3.connect(database)) as verification:
-                self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM characters").fetchone()[0])
-                self.assertEqual([(0, "Test Sword")], verification.execute(
-                    "SELECT slot_id, item_name FROM character_gear").fetchall())
-                self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM character_trait_research").fetchone()[0])
-                self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM guild_trader_active_listings").fetchone()[0])
-                self.assertEqual(1, verification.execute("SELECT COUNT(*) FROM native_listing_outbox").fetchone()[0])
+    def test_named_refusals_are_kept_and_the_rest_is_done(self):
+        def answer(path, body):
+            if body and "observations" in body:
+                return 200, {"success": True, "accepted": 1, "rejected": [{"kind": "observation", "index": 0, "error": "Conflict"}]}, {}
+        self.site.answer = answer
+        self.capture([scan("1"), scan("2")])
+        self.send_all()
+        self.assertEqual(([("server", "1")], 0), (self.set_aside(), self.waiting()))
 
-    def test_commit_failure_rolls_back_and_retains_scans(self):
-        class FailingCursor:
-            def execute(self, *_args, **_kwargs):
-                return self
+    def test_an_answer_that_does_not_add_up_keeps_the_scans(self):
+        for answer in ({"success": True, "accepted": 1}, {"success": True, "accepted": 1, "rejected": [{"kind": "observation", "index": 9}]}, {"accepted": 2}):
+            with self.subTest(answer=answer):
+                self.spool.db.execute("DELETE FROM uploads")
+                self.capture([scan("1"), scan("2"), ], extra=f', ["Note"] = "{len(str(answer))}"')
+                self.site.answer = lambda path, body: (200, answer, {}) if body and "observations" in body else None
+                self.sender.send(now=self.now)
+                self.assertEqual((1, []), (self.waiting(), self.set_aside()))
 
-            def fetchall(self):
-                return []
+    def test_one_poisonous_record_ends_up_alone(self):
+        def answer(path, body):
+            if any(item["uid"] == "6" for item in (body or {}).get("observations", [])):
+                return 400, {"error": "Something in here is wrong", "code": "INVALID_SOURCE_RECORD"}, {}
+        self.site.answer = answer
+        self.capture([scan(str(number)) for number in range(1, 10)])
+        self.send_all()
+        self.assertEqual(["1", "2", "3", "4", "5", "7", "8", "9"], sorted(self.site.uids()))
+        self.assertEqual(0, self.waiting())
+        self.assertEqual(1, len(self.spool.db.execute("SELECT * FROM rejected").fetchall()))
 
-            def fetchone(self):
-                return (1,)
+    def test_batches_the_website_finds_too_large_are_split(self):
+        self.site.answer = lambda path, body: (413, b"too large", {}) if len((body or {}).get("observations", [])) > 2 else None
+        self.capture([scan(str(number)) for number in range(1, 8)])
+        self.send_all()
+        self.assertEqual(7, len(set(self.site.uids())))
+        self.assertEqual(0, self.waiting())
 
-        class FailingConnection:
-            def __init__(self):
-                self.cursor_instance = FailingCursor()
-                self.rolled_back = False
-                self.closed = False
+    def test_one_failing_upload_does_not_stop_the_others(self):
+        def answer(path, body):
+            if path.endswith("upload-gear"):
+                return 403, {"error": "Character belongs to another user."}, {}
+            if (body or {}).get("server") == "EU":
+                return 500, {"error": "Broken"}, {}
+        self.site.answer = answer
+        self.capture([scan("1"), scan("2", Server='"EU"')])
+        self.send_all()
+        self.assertEqual(["1"], self.site.uids())
+        self.assertEqual(2, len(self.problems()))
+        self.site.answer = lambda path, body: None
+        self.send_all(86400)
+        self.assertEqual(0, self.waiting())
 
-            def cursor(self):
-                return self.cursor_instance
+    def test_an_outdated_uploader_keeps_everything(self):
+        self.site.answer = lambda path, body: (400, {"error": "Upgrade", "code": "UNSUPPORTED_SCAN_PROTOCOL"}, {}) if body else None
+        self.capture([scan("1"), scan("2")])
+        self.send_all()
+        self.assertEqual(1, self.spool.db.execute("SELECT COUNT(*) FROM uploads WHERE kind = 'market'").fetchone()[0])
+        self.assertIn("newer uploader", self.problems()[0])
 
-            def execute(self, *_args, **_kwargs):
-                return self.cursor_instance
+    def test_the_key_never_follows_a_redirect_or_plain_http(self):
+        stranger = Website(self)
+        seen = []
+        stranger.answer = lambda path, body: seen.append(path)
+        self.site.answer = lambda path, body: (302, {"error": "moved"}, {"Location": stranger.address + path})
+        self.capture([scan("1")])
+        self.sender.send(now=self.now)
+        self.assertEqual([], seen)
+        for address in ("http://example.test", "ftp://localhost", "example.test", "http://localhost.example.test"):
+            with self.subTest(address=address), self.assertRaises(ValueError):
+                check_address(address)
+        self.assertEqual("https://example.test", check_address("https://example.test/"))
 
-            def commit(self):
-                raise sqlite3.OperationalError("simulated commit failure")
+    def test_a_changed_clock_does_not_strand_scans(self):
+        self.capture([scan("1")])
+        self.site.answer = lambda path, body: (500, {"error": "Broken"}, {}) if body else None
+        self.sender.send(now=self.now + 400 * 86400)
+        self.spool.remember(f"pause {self.site.address}", {"until": self.now + 400 * 86400, "failures": 3})
+        self.site.answer = lambda path, body: None
+        self.send_all()
+        self.assertEqual(["1"], self.site.uids())
 
-            def rollback(self):
-                self.rolled_back = True
+    def test_a_second_uploader_does_not_send_the_same_thing(self):
+        self.capture([scan("1")])
+        self.sender.account = 7
+        self.spool.db.execute("UPDATE uploads SET account = 7")
+        taken = [self.sender.take(self.now)["id"] for _ in range(3)]
+        self.assertEqual(3, len(set(taken)))
+        self.assertIsNone(self.sender.take(self.now))
+        self.assertIsNotNone(self.sender.take(self.now + 121))
 
-            def close(self):
-                self.closed = True
+    def test_a_queue_that_cannot_be_written_leaves_the_file_alone(self):
+        original = saved_file([scan("1")])
+        self.file.write_text(original, encoding="utf-8")
+        for broken in ("add_market", "set_aside"):
+            with mock.patch.object(Spool, broken, side_effect=sqlite3.OperationalError("database or disk is full")), self.assertRaises(sqlite3.Error):
+                watcher.capture(self.spool, str(self.file), self.site.address, None, str(self.folder / "copies"))
+            self.assertEqual((original, 0), (self.file.read_text(encoding="utf-8"), self.waiting()))
+        self.assertTrue(watcher.capture(self.spool, str(self.file), self.site.address, None, str(self.folder / "copies"), say=self.said.append))
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            saved_variables = os.path.join(temp_dir, "ESOTrade.lua")
-            content = (
-                'ESOTrade_SavedVariables = {\n'
-                '    ["PlayerName"] = "TestHero",\n'
-                '    ["Scans"] = { [1] = { ["ItemId"] = 123, ["Price"] = 100 } },\n'
-                '}\n'
-            )
-            with open(saved_variables, "w", encoding="utf-8") as handle:
-                handle.write(content)
+    def test_scans_stay_in_the_file_when_the_copy_fails(self):
+        with mock.patch.object(watcher, "back_up", side_effect=OSError("No space left")):
+            self.capture([scan("1")])
+        self.assertIn('"1"', self.file.read_text())
+        self.assertEqual(3, self.waiting())
 
-            connection = FailingConnection()
-            with mock.patch.object(parse_esotrade_addon, "connect_database", return_value=connection), \
-                    mock.patch.object(parse_esotrade_addon, "ensure_schema"), \
-                    mock.patch.object(parse_esotrade_addon, "parse_records", return_value=([], [])), \
-                    mock.patch.object(parse_esotrade_addon, "purge_records"), \
-                    mock.patch.dict(os.environ, {"ESOTRADE_AUTH_TOKEN": ""}):
-                with self.assertRaisesRegex(RuntimeError, "Scans were retained for retry"):
-                    parse_esotrade_addon.parse_and_sync_esotrade(saved_variables)
+    def test_a_file_is_read_once_it_stops_changing_and_again_after_a_failure(self):
+        reads = []
 
-            self.assertTrue(connection.rolled_back)
-            self.assertTrue(connection.closed)
-            with open(saved_variables, "r", encoding="utf-8") as handle:
-                self.assertEqual(content, handle.read())
+        def read(path):
+            reads.append(path)
+            if len(reads) < 3:
+                raise ValueError("Incomplete")
+        watch = watcher.Watch(str(self.file), read, say=self.said.append)
+        watch.check(0)
+        self.file.write_text("half")
+        watch.check(2)
+        self.file.write_text("half and more")
+        watch.check(4)
+        self.assertEqual(0, len(reads))
+        watch.check(6)
+        watch.check(8)
+        self.assertEqual(1, len(reads))
+        watch.check(100)
+        self.assertEqual(2, len(reads))
+        watch.check(110)
+        self.assertEqual(2, len(reads))
+        watch.check(1000)
+        watch.check(9000)
+        self.assertEqual(3, len(reads))
+        self.assertIn("left as it is", self.said[0])
+
+    def test_takes_over_what_the_older_uploader_left(self):
+        old = self.folder / "old site" / "eso_catalog.db"
+        old.parent.mkdir()
+        item = {"uid": "1", "guild_id": "88", "game_item_id": 123, "server": "NA", "observed_at": 5}
+        with closing(sqlite3.connect(old)) as db, db:
+            db.executescript("""CREATE TABLE native_listing_outbox (payload_hash TEXT, payload TEXT);
+                CREATE TABLE native_listing_catalog_pending (server TEXT, payload TEXT);
+                CREATE TABLE native_listing_rejected (record_hash TEXT, source TEXT, kind TEXT, reason TEXT, record TEXT, rejected_at INTEGER);
+                INSERT INTO native_listing_rejected VALUES ('h', 'file', 'observation', 'Bad', 'text', 1);""")
+            db.execute("INSERT INTO native_listing_outbox VALUES ('x', ?)", (json.dumps({"lifecycle_version": 1, "server": "NA", "player_name": "Ann", "observations": [item]}),))
+            db.execute("INSERT INTO native_listing_catalog_pending VALUES ('NA', ?)", (json.dumps({**item, "uid": "2"}),))
+        before = old.read_bytes()
+        self.assertEqual(2, self.spool.adopt(str(old), self.site.address))
+        self.assertEqual(0, self.spool.adopt(str(old), self.site.address))
+        self.assertEqual(before, old.read_bytes())
+        self.send_all()
+        self.assertEqual(["1", "2"], self.site.uids())
+        self.assertNotIn("player_name", self.site.received[0][2])
+        self.assertEqual(1, self.spool.db.execute("SELECT COUNT(*) FROM rejected").fetchone()[0])
+
+    def test_a_queue_from_a_newer_uploader_is_left_alone(self):
+        self.spool.db.execute("PRAGMA user_version = 99")
+        with self.assertRaisesRegex(RuntimeError, "newer uploader"):
+            Spool(str(self.folder / "app" / "uploads.db"))
+
+    def test_runs_once_from_an_empty_folder(self):
+        self.file.write_text(saved_file([scan("1")]), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"ESOTRADE_HOME": str(self.folder / "fresh"), "ESOTRADE_AUTH_TOKEN": KEY}), \
+                mock.patch.object(watcher, "OLD_DATABASE", str(self.folder / "none.db")), mock.patch("builtins.print"):
+            self.assertEqual(0, watcher.main(["--once", "--file", str(self.file), "--server-url", self.site.address]))
+            self.assertEqual(1, watcher.main(["--once", "--file", str(self.folder / "missing.lua"), "--server-url", self.site.address]))
+            self.assertEqual(1, watcher.main(["--once", "--server-url", "http://example.test"]))
+        self.assertEqual(["1"], self.site.uids())
+
+    def test_an_unreadable_older_database_does_not_stop_new_scans(self):
+        self.file.write_text(saved_file([scan("1")]), encoding="utf-8")
+        old = self.folder / "old.db"
+        old.write_bytes(b"not a database, but left exactly as it is")
+        with mock.patch.dict(os.environ, {"ESOTRADE_HOME": str(self.folder / "fresh"), "ESOTRADE_AUTH_TOKEN": KEY}), \
+                mock.patch.object(watcher, "OLD_DATABASE", str(old)), mock.patch("builtins.print") as said:
+            self.assertEqual(0, watcher.main(["--once", "--file", str(self.file), "--server-url", self.site.address]))
+        self.assertTrue(any("older uploader left" in call.args[0] for call in said.call_args_list))
+        self.assertEqual(["1"], self.site.uids())
+        self.assertEqual(b"not a database, but left exactly as it is", old.read_bytes())
 
 
 if __name__ == "__main__":

@@ -2,24 +2,14 @@
 
 Live listing observations come only from the ESOTrade addon.
 
-1. Log into the web app and obtain or configure your API token.
-2. Install ESOTrade **1.7.0** from `addon/ESOTrade`, then in ESO visit guild traders and let the addon record listings.
-3. Exit or reload the game so SavedVariables are written.
-4. Locate `ESOTrade.lua` under your ESO `live/SavedVariables` directory.
-5. Run `python3 backend/data-pipeline/parse_esotrade_addon.py --file "/path/to/ESOTrade.lua"`, or start `python3 backend/data-pipeline/watcher.py`.
-6. Refresh the Marketplace's Native Listings view.
+1. Sign in on the website, open Settings and make an upload key.
+2. Install ESOTrade from `addon/ESOTrade`, visit guild traders in the game and let the addon record listings.
+3. Set the key as `ESOTRADE_AUTH_TOKEN` and the site's address as `ESOTRADE_SERVER_URL`, then run `python3 backend/data-pipeline/watcher.py`.
+4. Log out or type `/reloadui` in the game, which makes it save the scans. The uploader sends them within a few seconds.
 
-The master catalog is separate. Refresh it with `fetch_and_ingest.py` followed by `populate_sqlite.py`. Item images are fetched by the backend on first use and then served from the local cache.
+To see what is still waiting and why, run it with `--status`. If your file is somewhere unusual, add `--file "/path/to/ESOTrade.lua"`.
 
-If a scan references an item missing from your catalog, recognized listings and
-purchase updates still sync. Unresolved observations are committed to a local
-catalog-recovery queue before SavedVariables are cleared. The watcher checks
-this queue every 30 seconds and imports entries once a catalog refresh supplies
-their item IDs, without requiring another in-game scan or file change. Original
-observation times and expiry are preserved. Purchased, expired, or over-30-day-old
-entries cannot return to the marketplace. Do not delete the local database while
-it contains retained observations. A separate central API also needs an up-to-date
-catalog; rejected remote deliveries remain in the outbox for retry.
+Scans wait on your PC if you are offline or have no key yet. Items the site doesn't know wait until its item list is updated, while everything else goes through.
 
 ## Listing availability
 
@@ -59,23 +49,8 @@ that names another account's character returns HTTP 403 and rolls back the whole
 batch. Valid owner updates, exact-ID purchases, and repeat deliveries retain their
 existing behavior.
 
-`ESOTRADE_AUTH_TOKEN` is required when uploading to a separate central API. It is an
-upload key: sign in on the website, open Settings and choose **New key**. Keys last 90
-days and can only upload scans, gear and research. Set
-`ESOTRADE_SERVER_URL` for the watcher, or pass `--server-url` to the importer.
-Use HTTPS for a remote deployment; plain HTTP is intended for localhost testing.
-Without a key, local SQLite synchronization still works and market deliveries
-remain queued on disk. SavedVariables are cleared only after local market records
-and that queue are committed; an offline API cannot lose a confirmed purchase.
-
-The watcher retries queued market batches every 30 seconds when due, even if the
-file does not change. Temporary failures use increasing delays, rate limits
-respect `Retry-After`, and a refused key stops retries for that key.
-Set a new one and restart the watcher to resume. Do not delete the
-local database/outbox while it contains undelivered work. Replaying a delivery
-after a lost acknowledgement does not duplicate stacks or decrement twice.
-Gear/research uploads retain their existing behavior; the durable outbox in this
-change applies to market observations and purchases.
+Keys last 90 days and can only upload scans, gear and research. [How the uploader
+works](../backend/data-pipeline/README.md#scan-uploader) covers its queue and retries.
 
 ## Release validation
 

@@ -58,11 +58,11 @@ Perform systematic static analysis and code reviews across the five key subsyste
   - Check for HTTP security headers (`helmet`), `trust proxy` configuration, and CORS origin restrictions.
 
 ### 2. Python Data Pipeline (`backend/data-pipeline/*.py`)
-- **Parsing & Lua Extractions** (`parse_esotrade_addon.py`):
+- **Parsing & Lua Extractions** (`savedvariables.py`):
   - Check for regex parsing gaps on jewelry traits, weapon enchantments, quality ranks, and set names.
   - Look for silent exception swallowing (`except Exception: pass`) that hides network or parser failures.
   - Verify that SSL certificate verification is enabled on outbound network requests (`verify=True`).
-- **Filesystem Daemon & Synchronization** (`watcher.py`):
+- **Filesystem Daemon & Synchronization** (`watcher.py`, `spool.py`, `sender.py`):
   - Check for race conditions when `SavedVariables/ESOTrade.lua` is being written concurrently by ESO.
   - Verify backoff and retry logic on API upload failures (`POST /api/market/upload-scans`).
   - Verify that auth tokens are passed via HTTP headers rather than URL query parameters.

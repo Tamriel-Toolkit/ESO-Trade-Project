@@ -38,24 +38,28 @@ WHERE source_manifest_sha256 = :approved_manifest_sha256 ORDER BY game_item_id;
 
 The acquisition on November 19, 2026 returned 156,164 distinct source IDs. Compared with the historical export, 707 IDs appeared and 19 were absent. Both acquisitions included the same 40 IDs without names. The new verified membership contained 156,124 items. All 21 extra IDs in the audited 155,497-row database matched named items in the new retrieval. These figures describe that acquisition and database.
 
-## Native listing workflow
+## Scan uploader
 
-Run one import:
-
-```bash
-python3 data-pipeline/parse_esotrade_addon.py --file "/path/to/ESOTrade.lua"
-```
-
-Or continuously watch the standard ESO SavedVariables locations:
+`watcher.py` sends what the ESOTrade addon saves to the website. It needs Python 3.11, the game's file, the site's address and an upload key from Settings. It doesn't need this site's database, item catalog or any Python packages.
 
 ```bash
-python3 data-pipeline/watcher.py
+export ESOTRADE_AUTH_TOKEN=upload_...
+export ESOTRADE_SERVER_URL=https://market.example.com   # http://localhost:5001 if not set
+python3 data-pipeline/watcher.py            # keep running
+python3 data-pipeline/watcher.py --once --file "/path/to/ESOTrade.lua"
+python3 data-pipeline/watcher.py --status   # what is waiting, and why
 ```
 
-Set `ESOTRADE_AUTH_TOKEN` to an upload key (Settings on the website) before starting
-the watcher when remote API synchronization is required. Without it, native data is still
-written to the local SQLite database, but authenticated API pushes are skipped.
-The watcher records the parser's post-import auto-clear write and waits for the
-next genuine ESO SavedVariables update instead of processing its own write.
+Its files are in `%LOCALAPPDATA%\ESOTrade` (`~/.local/share/ESOTrade` elsewhere, or `ESOTRADE_HOME`):
 
-Only `ESOTrade.lua` is accepted for live listing observations. Aggregates such as observed minimum, maximum, average, and count are calculated from `guild_trader_listings` at query time.
+- `uploads.db`, the queue. Records it couldn't read or the site refused are in its `rejected` table with the reason.
+- `scan-backups/`, a compressed copy of each file made before its scans are cleared. They are never deleted automatically.
+
+How it works:
+
+- `savedvariables.py` reads the file once it has stopped changing. Everything is stored in the queue in one step before scans are cleared from the file. If anything fails, the file stays as it was and is tried again, even if it never changes.
+- `sender.py` removes an upload only when the site has accounted for every record in it. Scans keep their original ID and time however late they arrive.
+- Network trouble, rate limits and a busy site pause everything, with growing and slightly random delays. A refused key is not tried again until it changes. A problem with one upload doesn't hold back the others.
+- Batches that are too large, or refused without saying which record is wrong, are split until the bad record is alone. Items missing from the site's catalog wait on their own.
+- Uploads belong to one site and one account. If you change either, the rest wait until you change back.
+- The key is only sent over https, except to this PC, and never follows a redirect.

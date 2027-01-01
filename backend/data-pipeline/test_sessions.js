@@ -90,6 +90,21 @@ test('an upload key uploads and does nothing else', async t => {
         ['POST', '/api/characters/sync', { name: 'New' }], ['POST', '/api/inventory/sync', { character_id: sent.body.character_id }],
     ]) assert.equal((await call(method, path, owner.upload, body)).status, 401, `${method} ${path}`);
     assert.deepEqual((await call('GET', '/api/characters', owner.upload)).body.characters, []);
+    // The uploader asks whose key it has.
+    assert.deepEqual((await call('GET', '/api/upload-keys/current', owner.upload)).body, { success: true, account: owner.user.id });
+    assert.equal((await call('GET', '/api/upload-keys/current', owner.session)).status, 401);
+
+    // Gear can say who the character is. Without that, what is known stays.
+    const hero = async () => (await query(sandbox.dbPath, "SELECT class, level, alliance, master_crafter_unlocked AS crafter FROM characters WHERE name = 'Key Hero'"))[0];
+    const described = { ...gear, class: 'Templar', level: 42, alliance: 3, master_crafter: 1 };
+    assert.equal((await call('POST', '/api/characters/upload-gear', owner.upload, described)).status, 200);
+    assert.equal((await call('POST', '/api/characters/upload-gear', owner.upload, gear)).status, 200);
+    assert.deepEqual(await hero(), { class: 'Templar', level: 42, alliance: 3, crafter: 1 });
+    for (const wrong of [{ class: 'Bard' }, { level: 51 }, { alliance: 4 }, { master_crafter: 2 }]) {
+        assert.equal((await call('POST', '/api/characters/upload-gear', owner.upload, { ...described, ...wrong })).status, 400, JSON.stringify(wrong));
+    }
+    assert.equal((await call('POST', '/api/characters/upload-gear', other.upload, { ...described, class: 'Warden' })).status, 403);
+    assert.deepEqual(await hero(), { class: 'Templar', level: 42, alliance: 3, crafter: 1 });
     // A website session is refused on every upload route.
     for (const path of ['/api/market/upload-scans', '/api/characters/upload-gear', '/api/characters/upload-traits']) {
         const refused = await call('POST', path, owner.session, gear);
