@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {createSandbox, createSanitizedEnv, query} = require('../test-support/sandbox');
 const { signIn } = require('../test-support/session');
 const {spawnSync} = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const now = () => Math.floor(Date.now() / 1000);
 const observation = (uid, overrides = {}) => ({
@@ -30,7 +32,7 @@ async function fixture(t) {
     };
     const send = (observations = [], purchases = [], server = 'NA') => upload({lifecycle_version: 1, server, observations, purchases});
     const listings = async () => (await fetch(base + '/api/market/listings?server=NA&trait=Precise&search=Lifecycle').then(r => r.json())).listings;
-    return {sandbox, base, session: account.session, upload, send, listings};
+    return {sandbox, base, secret: account.secret, session: account.session, upload, send, listings};
 }
 
 test('individual Id64s remain distinct through repeat, filter and chunk uploads; exact price survives', async t => {
@@ -138,6 +140,21 @@ test('30-day retention hides old native and legacy NULL-expiry rows immediately 
     assert.equal((await query(sandbox.dbPath, 'SELECT * FROM guild_trader_listings')).length, 0);
 });
 
+test('starting the site removes expired listings without being asked', async t => {
+    const {send, sandbox} = await fixture(t);
+    assert.equal((await send([observation('201'), observation('202')])).status, 200);
+    await query(sandbox.dbPath, "UPDATE native_listing_observations SET expires_at = unixepoch() - 60 WHERE uid = '201'");
+    await sandbox.stop();
+    await sandbox.start();
+    let left;
+    for (let wait = 0; wait < 50; wait++) {
+        left = (await query(sandbox.dbPath, 'SELECT uid FROM native_listing_observations')).map(row => row.uid);
+        if (left.length === 1) break;
+        await new Promise(done => setTimeout(done, 100));
+    }
+    assert.deepEqual(left, ['202']);
+});
+
 test('stored legacy rows keep their identity; native takeover cannot double-count or resurrect purchases', async t => {
     const {upload, send, listings, sandbox} = await fixture(t);
     const legacy = {...observation('101'), price: 3.72, active_stacks: 3};
@@ -212,40 +229,31 @@ test('multiple 500-record chunks and concurrent collectors never reconcile absen
     assert.equal((await listings())[0].active_stacks, 501);
 });
 
-test('desktop and central API apply the same lifecycle sequence to identical active read models', async t => {
-    const {send, sandbox} = await fixture(t);
-    const batches = [
-        {observations: [observation('101'), observation('102')]},
-        {observations: [observation('101', {observed_at: now() - 60})]},
-        {purchases: [{uid: '101', guild_id: '88', purchased_at: now()}]},
-        {observations: [observation('101'), observation('103', {time_remaining: 0}), observation('104', {observed_at: now() - 2592001, time_remaining: null})]},
-    ];
-    for (const batch of batches) assert.equal((await send(batch.observations || [], batch.purchases || [])).status, 200);
-    const env = createSanitizedEnv();
-    const pythonArgs = ['-B', '-c', `
-import json, sqlite3, sys
-from contextlib import closing
-from listing_lifecycle import ensure_schema, apply_records
-with closing(sqlite3.connect(':memory:')) as db:
-    db.executescript("""CREATE TABLE items (game_item_id INTEGER PRIMARY KEY); INSERT INTO items VALUES (123456);
-    CREATE TABLE guild_trader_listings (id INTEGER, game_item_id INTEGER, item_name TEXT, server TEXT,
-    seller_name TEXT, price REAL, total_price INTEGER, quantity INTEGER, active_stacks INTEGER,
-    guild_name TEXT, location TEXT, level INTEGER, quality INTEGER, trait_id INTEGER, expires_at TEXT, discovered_at TEXT);""")
-    ensure_schema(db)
-    for batch in json.load(sys.stdin):
-        apply_records(db, 'NA', batch.get('observations', []), batch.get('purchases', []))
-    db.commit()
-    print(json.dumps(db.execute('SELECT game_item_id, server, price, total_price, quantity, active_stacks, trait_id, discovered_at, expires_at FROM guild_trader_active_listings ORDER BY game_item_id').fetchall()))
-`];
-    const pythonOpts = {cwd: __dirname, env, input: JSON.stringify(batches), encoding: 'utf8', timeout: 10000};
-    let python = spawnSync('python', pythonArgs, pythonOpts);
-    if (python.error && python.error.code === 'ENOENT') {
-        python = spawnSync('python3', pythonArgs, pythonOpts);
+test('the uploader sends a saved game file to the site, and repeating it changes nothing', async t => {
+    const {sandbox, base, secret} = await fixture(t);
+    const file = path.join(sandbox.root, 'ESOTrade.lua');
+    const scan = (uid, time) => `{ ["UID"] = "${uid}", ["GuildId"] = "88", ["ItemId"] = 123456, ["Name"] = "Test Item^n", ["Price"] = 744, ["Qty"] = 200,
+        ["Seller"] = "@Test", ["Guild"] = "Test Guild", ["Server"] = "NA", ["Time"] = ${time}, ["Trait"] = 3, ["TimeRemaining"] = 86400 }`;
+    const saved = `ESOTradeVars = { ["PlayerName"] = "Uploader Hero", ["PlayerClass"] = 6, ["PlayerLevel"] = 42, ["PlayerAlliance"] = 3,
+        ["Scans"] = { ${scan('18446744073709551615', now() - 60)}, ${scan('102', now() - 60)}, ${scan('103', now() - 60).replace('123456', '999999')} },
+        ["Purchases"] = { { ["UID"] = "102", ["GuildId"] = "88", ["Time"] = ${now()}, ["Server"] = "NA" } },
+        ["Gear"] = { { ["Slot"] = 0, ["Name"] = "Hat", ["Quality"] = 5 } },
+        ["TraitResearch"] = { { ["EquipmentType"] = "Bow", ["CraftingType"] = "Woodworking", ["TraitId"] = 1, ["TraitName"] = "Powered", ["Status"] = "COMPLETED" } } }`;
+    const env = createSanitizedEnv({ESOTRADE_HOME: path.join(sandbox.root, 'uploader'), ESOTRADE_AUTH_TOKEN: secret, PYTHONIOENCODING: 'utf8'});
+    const args = ['-B', path.join(__dirname, 'watcher.py'), '--once', '--file', file, '--server-url', base];
+    for (let round = 0; round < 2; round++) {
+        fs.writeFileSync(file, `${saved}\n-- ${round}`);
+        const options = {env, encoding: 'utf8', timeout: 20000};
+        let python = spawnSync('python', args, options);
+        if (python.error?.code === 'ENOENT') python = spawnSync('python3', args, options);
+        assert.equal(python.status, 0, python.stderr);
+        assert.match(python.stdout, /1 waiting: The website's item list/);
+        assert.deepEqual(await query(sandbox.dbPath, 'SELECT uid, total_price FROM native_listing_observations'), [{uid: '18446744073709551615', total_price: 744}]);
+        assert.deepEqual(await query(sandbox.dbPath, 'SELECT uid FROM native_listing_tombstones'), [{uid: '102'}]);
+        assert.deepEqual(await query(sandbox.dbPath, "SELECT c.class, c.level, c.alliance, g.item_name FROM characters c JOIN character_gear g ON g.character_id = c.id WHERE c.name = 'Uploader Hero'"),
+            [{class: 'Templar', level: 42, alliance: 3, item_name: 'Hat'}]);
+        assert.deepEqual(await query(sandbox.dbPath, "SELECT research_status FROM character_trait_research WHERE equipment_type = 'Bow' AND trait_id = 1"), [{research_status: 'COMPLETED'}]);
     }
-    assert.equal(python.status, 0, python.stderr);
-    const central = await query(sandbox.dbPath, `SELECT game_item_id, server, price, total_price, quantity, active_stacks,
-        trait_id, discovered_at, expires_at FROM guild_trader_active_listings ORDER BY game_item_id`);
-    assert.deepEqual(central.map(row => Object.values(row)), JSON.parse(python.stdout));
 });
 
 test('disjoint single-guild page uploads, guild-switch sequences, and empty uploads preserve unseen UIDs across guilds', async t => {

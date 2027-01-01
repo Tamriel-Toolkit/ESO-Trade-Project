@@ -62,6 +62,11 @@ function createUploadKeys({ dbGet, dbAll, dbRun, dbWrite, browserUserId, isBcryp
             res.json({ success: true, keys: await dbAll(`SELECT ${KEY_COLUMNS} FROM upload_keys WHERE user_id = ? ORDER BY id`, [req.userId]) });
         });
 
+        // Tells the uploader whose key it has, so scans waiting for one account are never sent as another.
+        app.get("/api/upload-keys/current", requireUploadKey, (req, res) => {
+            res.set("Cache-Control", "private, no-store").json({ success: true, account: req.uploadUserId });
+        });
+
         app.post("/api/upload-keys", signedIn, async (req, res) => {
             await dbRun("DELETE FROM upload_keys WHERE user_id = ? AND expires_at <= unixepoch()", [req.userId]);
             const secret = newSecret("upload_");

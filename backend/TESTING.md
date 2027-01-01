@@ -9,7 +9,7 @@ npm test
 Run from `backend/data-pipeline/` with Python 3.11 or later:
 
 ```sh
-python -B -m unittest -v test_db_queries test_ttl_purge test_catalog test_watcher test_parser_failures test_listing_lifecycle test_addon_lifecycle test_fetch_and_ingest
+python -B -m unittest -v test_db_queries test_ttl_purge test_catalog test_savedvariables test_watcher test_addon_lifecycle test_fetch_and_ingest
 ```
 
 CI explicitly runs both commands. Frontend testing is separate.
@@ -46,14 +46,14 @@ CI explicitly runs both commands. Frontend testing is separate.
 | `test_password_verification.js` | Pure `password_helpers.js` unit contracts (`$2a$`, `$2b$`, `$2y$`, malformed/legacy rejection, salt rounds) plus zero-side-effect import and unisolated `server.js` startup rejection |
 | `test_api_endpoints.js` | Existing authentication, cross-account authorization, migration diagnostics, rollback diagnostics, traits, exact stack prices, requests, builds, saved searches; includes proxy regressions |
 | `test_backend_failures.js` | Real icon route cache/fallback/validation/concurrency, production cookies/dev-route denial, expired sessions, malformed JSON, native-upload rollback and replay, fixture startup cleanup, sandbox DB path guard, and child credential/dotenv isolation |
-| `test_listing_lifecycle.js` | Native UID lifecycle, purchase tombstones, expiry/30-day retention, legacy coexistence, multi-chunk concurrency, and desktop-to-API parity |
+| `test_listing_lifecycle.js` | Native UID lifecycle, purchase tombstones, expiry/30-day retention, legacy coexistence, multi-chunk concurrency, and the real uploader sending a saved file |
 | `test_scan_authorization.js` | Atomic scan protocol version and character ownership checks across `production`, `development`, and `test` modes |
 | `test_marketplace_filters.js` | Exact equipment filters, pagination totals, SQL injection resilience, and saved-search round-tripping |
 | `test_catalog.py` | Repeat upserts, preservation of dependent listings/equipment and omitted items, rollback across the 5,000-row batch boundary and SQL errors, invalid JSON |
 | `test_db_queries.py` | Exact query results/category counts, replacing print-only checks |
 | `test_ttl_purge.py` | Production expiry-trigger SQL: expired insert, active/null expiry, selective update deletion |
-| `test_watcher.py` | Repeated stacks, exact pricing, self-write suppression, no-token local sync, commit-failure scan preservation |
-| `test_parser_failures.py` | Truncated/unbalanced files, invalid UTF-8, invalid price/quantity, missing files, safe reset refusal, actual SQLite rollback |
+| `test_savedvariables.py` | Reading the game's file, setting bad records aside, refusing incomplete files, and clearing it safely on a full disk |
+| `test_watcher.py` | The uploader against a small web server: a day offline, restarts, lost answers, refused keys, rate limits, unknown items, account changes, redirects, full disk and a wrong clock |
 | `test_fetch_and_ingest.py` | Integer parsing error paths, missing keys, default overrides, quality string parsing, item type resolution, normalization |
 
 ## Safety fixes exposed by the tests

@@ -97,7 +97,7 @@ jobs:
           ESOTRADE_AUTH_TOKEN: ci_ambient_sync_token
         run: |
           SENTINEL_STATE_BEFORE="$(sha256sum "$DB_PATH" ../exports/eso_catalog.db && stat -c '%n:%Y:%y' "$DB_PATH" ../exports/eso_catalog.db)"
-          python -B -m unittest -v test_db_queries test_ttl_purge test_catalog test_watcher test_parser_failures test_listing_lifecycle test_addon_lifecycle test_fetch_and_ingest
+          python -B -m unittest -v test_db_queries test_ttl_purge test_catalog test_savedvariables test_watcher test_addon_lifecycle test_fetch_and_ingest
           SENTINEL_STATE_AFTER="$(sha256sum "$DB_PATH" ../exports/eso_catalog.db && stat -c '%n:%Y:%y' "$DB_PATH" ../exports/eso_catalog.db)"
           test "$SENTINEL_STATE_BEFORE" = "$SENTINEL_STATE_AFTER"
           rm -f ../exports/eso_catalog.db ../.env "$DB_PATH"

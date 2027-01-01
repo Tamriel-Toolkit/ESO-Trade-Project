@@ -18,7 +18,7 @@ Databases from before this record existed are checked and brought up to version 
 
 Before changing a database that has tables, the upgrade writes a copy beside it named `<database>.before-v<version>-<time>.db`. Allow free disk space for it. Copies are never deleted automatically. A copy from before version 1 can contain old account keys, so delete it once the upgrade is confirmed.
 
-An older app refuses a newer database. To go back, stop the API and the watcher, move the database and its `-wal` and `-shm` files away, put the copy in its place and start the older app. Anything saved after the upgrade is lost.
+An older app refuses a newer database. To go back, stop the API, move the database and its `-wal` and `-shm` files away, put the copy in its place and start the older app. Anything saved after the upgrade is lost.
 
 ## Catalog
 
@@ -67,32 +67,16 @@ independently. Legacy rows are included only until replaced by UID observations.
 Its negative aggregate row IDs distinguish native groups from positive legacy
 row IDs; these are presentation IDs, **not** ESO listing UIDs.
 
-Expiry and age are filtered at query time, without waiting for cleanup. Both API
-and watcher physically delete listings that have expired or were last genuinely
-observed **more than 30 days ago**, including legacy NULL-expiry rows. API cleanup
-runs after startup and hourly; watcher cleanup runs at startup and hourly. Invalid
-or missing legacy discovery dates cannot establish freshness and are removed.
-
-The desktop-only `native_listing_outbox` stores canonical JSON batches, a payload
-hash, retry count/due time, error category and an unauthorized-token fingerprint
-(never the token itself). Local observations/purchases and queued deliveries
-commit in the same transaction before SavedVariables can be cleared. Delivery
-is retried independently of file modifications and removed only after an exact
-versioned acknowledgement, or when every event is past the 30-day retention
-window and cannot affect the marketplace.
+Expiry and age are filtered at query time, without waiting for cleanup. The API
+deletes listings that have expired or were last genuinely observed **more than 30
+days ago** at startup and hourly, including legacy NULL-expiry rows. Invalid or
+missing legacy discovery dates cannot establish freshness and are removed.
 
 Observed minimum, maximum, average, count, and value index are query-time aggregates grouped by `game_item_id` and server. They are not persisted as a second market dataset.
 
-The desktop-only `native_listing_catalog_pending` table holds validated native
-observations whose item ID is absent from `items`. Its `(server, uid)` primary key
-deduplicates replays; the JSON payload preserves the newest genuine observation
-and its original timing, with separate scanner metadata for eventual delivery.
-There is intentionally no catalog foreign key on this holding table. It commits
-atomically alongside recognized observations, purchases, and the delivery outbox.
-Conflicting identities still fail validation. Every 30 seconds the watcher moves
-up to 500 now-resolvable entries into the normal lifecycle and outbox in one
-transaction. Purchases and expiry/30-day retention also remove pending entries,
-so catalog recovery cannot resurrect unavailable stock.
+Databases used with the older scan importer may still hold `native_listing_outbox`,
+`native_listing_catalog_pending` and `native_listing_rejected`. Nothing writes to them
+now. The uploader copies them into its own queue the first time it runs.
 
 ## User-owned data
 

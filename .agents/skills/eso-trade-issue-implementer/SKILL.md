@@ -32,8 +32,9 @@ ESO-Trade-Project/
 ├── backend/data-pipeline/     # Python ingestion scripts
 │   ├── fetch_and_ingest.py    # UESP API → items.json (master catalog)
 │   ├── populate_sqlite.py     # items.json → safe SQLite `items` upserts
-│   ├── parse_esotrade_addon.py   # Native addon SavedVariables → DB + API sync
-│   ├── watcher.py             # Watches only ESOTrade.lua
+│   ├── savedvariables.py      # Reads and clears ESOTrade.lua
+│   ├── spool.py, sender.py    # Upload queue on the player's PC, and sending it
+│   ├── watcher.py             # The uploader: watches only ESOTrade.lua
 │   ├── validate_items.py      # JSON schema validator
 │   ├── test_api_endpoints.js  # Integration tests (4 GET endpoints)
 │   ├── test_db_queries.py     # DB validation queries
@@ -148,7 +149,7 @@ These rules come from `.agents/AGENTS.md` and override everything else:
 ### Data Pipeline (Python)
 - **Python 3** with `requests`, `playwright`, `sqlite3` stdlib
 - **Lua Parsing**: Custom regex-based parser (not a full Lua interpreter)
-- **File Monitoring**: `os.path.getmtime()` polling in `watcher.py`
+- **File Monitoring**: `os.stat()` polling in `watcher.py`
 
 ---
 
@@ -176,7 +177,7 @@ Use this quick reference to find what to edit:
 | **Styling** | `frontend/src/index.css`, `frontend/src/App.css`, inline Tailwind classes |
 | **Documentation** | `docs/*.md`, `README.md`, `backend/README.md` |
 | **Dependencies** | `backend/package.json`, `frontend/package.json`, `backend/data-pipeline/requirements.txt` |
-| **TOS / Addon** | `backend/data-pipeline/parse_esotrade_addon.py`, `backend/data-pipeline/watcher.py` |
+| **TOS / Addon** | `backend/data-pipeline/savedvariables.py`, `backend/data-pipeline/watcher.py` |
 
 ### Step 3: Implement the Fix
 - Read the target file(s) in full before editing

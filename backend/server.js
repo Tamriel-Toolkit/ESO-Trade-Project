@@ -632,6 +632,27 @@ app.get("/api/characters/:id/profile", ownCharacterFromPath, async (req, res) =>
     }
 });
 
+/** Finds or adds a character named in an upload, and returns its ID. It never takes one from another account. */
+async function uploadedCharacter(run, get, userId, name, details) {
+    const refuse = (status, message) => Object.assign(new Error(message), { status });
+    if (typeof name !== "string" || !name.trim() || name.length > 160) throw refuse(400, "Invalid character name.");
+    const { class: className = null, level = null, alliance = null, master_crafter = null } = details || {};
+    if ((className != null && !["Dragonknight", "Sorcerer", "Nightblade", "Warden", "Necromancer", "Templar", "Arcanist"].includes(className))
+        || (level != null && (!Number.isInteger(level) || level < 1 || level > 50))
+        || (alliance != null && ![1, 2, 3].includes(alliance)) || (master_crafter != null && ![0, 1].includes(master_crafter))) {
+        throw refuse(400, "Invalid scanner character metadata.");
+    }
+    const found = await get("SELECT id, user_id FROM characters WHERE name = ?", [name]);
+    if (found?.user_id && found.user_id !== userId) throw refuse(403, "Character belongs to another user.");
+    if (found && !details) return found.id;
+    const { id } = await get(`INSERT INTO characters (user_id, name, class, level, alliance, master_crafter_unlocked, last_sync_at)
+        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(name) DO UPDATE SET class = excluded.class, level = excluded.level, alliance = excluded.alliance,
+            master_crafter_unlocked = excluded.master_crafter_unlocked, last_sync_at = CURRENT_TIMESTAMP RETURNING id`,
+    [userId, name, className || "Dragonknight", level || 50, alliance || 1, master_crafter || 0]);
+    return id;
+}
+
 /**
  * POST /api/characters/upload-gear
  * Receives JSON loadout payload containing BAG_WORN slots [0-13] and updates character_gear table.
@@ -649,20 +670,7 @@ app.post("/api/characters/upload-gear", rateLimits.batchUpload, uploadKeys.requi
 
     try {
         const characterId = await withTransaction(dbPath, async (run, get) => {
-            let charRow = await get("SELECT id, user_id FROM characters WHERE name = ?", [character_name]);
-            if (charRow) {
-                if (charRow.user_id && charRow.user_id !== userId) {
-                    throw Object.assign(new Error("Forbidden: You do not have permission to modify gear for this character."), { status: 403 });
-                }
-            } else {
-                await run(`
-                    INSERT INTO characters (name, class, level, is_master_crafter, user_id, last_sync_at)
-                    VALUES (?, 'Dragonknight', 50, 0, ?, CURRENT_TIMESTAMP)
-                `, [character_name, userId]);
-                charRow = await get("SELECT id, user_id FROM characters WHERE name = ?", [character_name]);
-            }
-
-            const characterId = charRow.id;
+            const characterId = await uploadedCharacter(run, get, userId, character_name, req.body.class ? req.body : null);
 
             for (const item of gear) {
                 const { slot_id, game_item_id, item_name, item_link, quality, trait_id, set_name, enchantment_description, item_icon, trait_name, trait_description, armor_rating, weapon_power } = item;
@@ -740,20 +748,7 @@ app.post("/api/characters/upload-traits", rateLimits.batchUpload, uploadKeys.req
 
     try {
         const characterId = await withTransaction(dbPath, async (run, get) => {
-            let charRow = await get("SELECT id, user_id FROM characters WHERE name = ?", [character_name]);
-            if (charRow) {
-                if (charRow.user_id && charRow.user_id !== userId) {
-                    throw Object.assign(new Error("Forbidden: You do not have permission to modify traits for this character."), { status: 403 });
-                }
-            } else {
-                await run(`
-                    INSERT INTO characters (name, class, level, is_master_crafter, user_id, last_sync_at)
-                    VALUES (?, 'Dragonknight', 50, 0, ?, CURRENT_TIMESTAMP)
-                `, [character_name, userId]);
-                charRow = await get("SELECT id, user_id FROM characters WHERE name = ?", [character_name]);
-            }
-
-            const characterId = charRow.id;
+            const characterId = await uploadedCharacter(run, get, userId, character_name);
             await ensureResearchRows(characterId, run, get);
 
             for (const t of traits) {
@@ -1513,25 +1508,7 @@ app.post("/api/market/upload-scans", rateLimits.batchUpload, uploadKeys.requireU
         const payload = validateLifecycle(req.body);
         const result = await withTransaction(dbPath, async (run, get) => {
             if (player_name) {
-                if (typeof player_name !== 'string' || player_name.length > 160) {
-                    const error = new Error('Invalid player_name.'); error.status = 400; throw error;
-                }
-                if ((player_class != null && !['Dragonknight', 'Sorcerer', 'Nightblade', 'Warden', 'Necromancer', 'Templar', 'Arcanist'].includes(player_class))
-                    || (player_level != null && (!Number.isInteger(player_level) || player_level < 1 || player_level > 50))
-                    || (player_alliance != null && ![1, 2, 3].includes(player_alliance))
-                    || (master_crafter != null && ![0, 1].includes(master_crafter))) {
-                    const error = new Error('Invalid scanner character metadata.'); error.status = 400; throw error;
-                }
-                const character = await get('SELECT user_id FROM characters WHERE name = ?', [player_name]);
-                if (character?.user_id && character.user_id !== userId) {
-                    const error = new Error('Character belongs to another user.'); error.status = 403; throw error;
-                }
-                await run(`INSERT INTO characters (user_id, name, class, level, alliance, master_crafter_unlocked, last_sync_at)
-                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                    ON CONFLICT(name) DO UPDATE SET class = excluded.class, level = excluded.level,
-                        alliance = excluded.alliance, master_crafter_unlocked = excluded.master_crafter_unlocked,
-                        last_sync_at = CURRENT_TIMESTAMP`,
-                [userId, player_name, player_class || 'Dragonknight', player_level || 50, player_alliance || 1, master_crafter || 0]);
+                await uploadedCharacter(run, get, userId, player_name, { class: player_class, level: player_level, alliance: player_alliance, master_crafter });
             }
             // Preflight in the same owned transaction as the observation writes.
             // Preserved legacy item rows can still support old links. Only verified
@@ -3643,6 +3620,9 @@ function startServer() {
     if (server) return server;
     cleanupTradeRequests();
     setInterval(cleanupTradeRequests, 60_000).unref();
+    const purge = () => purgeExpiredListings().catch(error => console.error("[TTL Purge] Failed:", error.message));
+    purge();
+    setInterval(purge, TTL_PURGE_INTERVAL_MS).unref();
     server = app.listen(PORT, () => {
         health.start(process.env.HEALTH_PING_URL);
         console.log(`Server is running on port ${PORT}`);
