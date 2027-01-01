@@ -1,0 +1,90 @@
+/* One build: its gear as in the character window, and a ledger of what to buy. */
+.build-page { padding-block: 12px 48px; }
+.build-heading { padding-bottom: 18px; }
+.build-heading h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; overflow-wrap: anywhere; }
+.build-heading p { margin-top: 6px; font-size: 18px; color: var(--muted-foreground); }
+.build-heading .build-notes { max-width: 75ch; color: var(--foreground); overflow-wrap: anywhere; }
+.build-page :is(.build-heading, .shopping-note) a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.build-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 430px); align-items: start; gap: 28px 36px; }
+.build-columns h2 { font-size: 28px; }
+.build-columns > .shopping { grid-column: 2; grid-row: 1; }
+.build-columns > section:not(.shopping) { grid-column: 1; grid-row: 1; }
+.build-sets { margin: 2px 0 14px; font-size: 16px; color: var(--muted-foreground); }
+
+.gear-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 18px 24px; }
+.gear-group.is-armor { grid-row: span 2; }
+.gear-group h3 { padding-bottom: 5px; font: 400 19px/1.3 var(--title); color: var(--primary); border-bottom: 1px solid var(--border-accent); }
+.gear-piece { border-bottom: 1px solid var(--border); }
+.gear-piece summary { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 6px; cursor: pointer; list-style: none; }
+.gear-piece summary::-webkit-details-marker { display: none; }
+.gear-piece summary:hover, .gear-piece details[open] summary { background: linear-gradient(to right, var(--surface-elevated), transparent); }
+.gear-piece-text { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
+.gear-piece-name { font-size: 18px; font-weight: 550; }
+.gear-piece small { font-size: 15px; color: var(--muted-foreground); }
+.gear-piece-status { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; color: var(--muted-foreground); }
+.is-matched .gear-piece-status { color: var(--status-success); }
+.is-trait_mismatch .gear-piece-status { color: var(--status-warning); }
+.is-matched .gear-piece-text, .is-matched .item-slot img { opacity: .62; }
+.gear-piece dl { display: grid; gap: 6px; padding: 8px 6px 4px 74px; font-size: 16px; }
+.gear-piece dl > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 10px; }
+.gear-piece dt { color: var(--muted-foreground); }
+.gear-piece .market-link { display: inline-flex; margin-left: 74px; }
+
+.item-slot { width: 56px; height: 56px; display: grid; place-items: center; flex-shrink: 0; background: radial-gradient(circle at 50% 35%, var(--surface-elevated), var(--recess) 75%); border: 1px solid var(--border-accent); box-shadow: inset 0 0 0 1px var(--recess); }
+.item-slot img { width: 50px; height: 50px; object-fit: contain; }
+.item-slot.is-small { width: 40px; height: 40px; }
+.item-slot.is-small img { width: 36px; height: 36px; }
+.quality-edge-2 { border-color: var(--quality-fine); }
+.quality-edge-3 { border-color: var(--quality-superior); }
+.quality-edge-4 { border-color: var(--quality-epic); }
+.quality-edge-5 { border-color: var(--quality-legendary); }
+
+.shopping { padding: 18px 20px 20px; background: var(--card); border: 1px solid var(--border-accent); }
+.shopping-for { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block: 8px 14px; }
+.shopping-note { margin-block: 8px; font-size: 16px; color: var(--muted-foreground); }
+.shopping-done, .shopping-empty { padding-block: 10px; font-size: 18px; }
+.worn-count { margin-bottom: 14px; font-size: 16px; }
+.worn-count ul { display: flex; gap: 4px; margin-top: 6px; }
+.worn-count li { flex: 1; height: 7px; background: var(--recess); border: 1px solid var(--border-accent); }
+.worn-count .is-matched { background: var(--primary); border-color: var(--primary); }
+.worn-count .is-trait_mismatch { background: linear-gradient(to right, var(--primary) 50%, var(--recess) 50%); }
+.shopping-modes { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 12px; border: 1px solid var(--input); }
+.shopping-modes small { display: block; font-size: 15px; color: var(--muted-foreground); }
+.shopping-modes button { min-height: 40px; padding: 6px; font-size: 16px; color: var(--muted-foreground); background: var(--recess); }
+.shopping-modes button[aria-pressed=true] { color: var(--foreground); background: var(--surface-elevated); box-shadow: inset 0 -2px var(--primary); }
+.ledger { display: grid; gap: 18px; }
+.ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
+.ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
+.ledger > li > ul { margin-top: 6px; border-top: 1px solid var(--border-accent); }
+.ledger label { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.ledger label:hover { background: var(--secondary); }
+.ledger input { width: 20px; height: 20px; accent-color: var(--primary); }
+.ledger-item { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
+.ledger-name { font-size: 17px; font-weight: 550; }
+.ledger small, .shopping-rest small { font-size: 15px; color: var(--muted-foreground); }
+.ledger small b { font-weight: 500; color: var(--status-warning); }
+.ledger-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.is-bought :is(.ledger-item, .ledger-price, .item-slot) { opacity: .5; }
+.is-bought :is(.ledger-name, .ledger-price) { text-decoration: line-through; }
+/* Two lines under the last entry, as at the foot of an account book. */
+.ledger-total { margin-top: 16px; padding-block: 8px 6px; border-block: 1px solid var(--border-accent); border-bottom: 4px double var(--border-accent); }
+.ledger-total > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 17px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.ledger-total > div:last-child { font-size: 22px; font-weight: 600; color: var(--foreground); }
+.ledger-total > div:last-child dt { font: 400 21px/1.3 var(--title); }
+.shopping-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.shopping-rest { margin-top: 20px; }
+.shopping-rest li { display: grid; padding-block: 6px; border-bottom: 1px solid var(--border); font-size: 16px; overflow-wrap: anywhere; }
+.shopping-rest a { color: var(--primary); }
+.shopping-rest a:hover { text-decoration: underline; }
+.build-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 28px; }
+@media (max-width: 1080px) {
+  .build-columns { grid-template-columns: minmax(0, 1fr); }
+  .build-columns > section.shopping, .build-columns > section:not(.shopping) { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 640px) {
+  .gear-sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .gear-group.is-armor { grid-row: auto; }
+  .shopping { margin-inline: -16px; padding-inline: 16px; border-inline: 0; }
+  .gear-piece dl { padding-left: 6px; }
+  .gear-piece .market-link { margin-left: 6px; }
+}

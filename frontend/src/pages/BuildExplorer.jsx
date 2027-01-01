@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
@@ -7,7 +7,7 @@ import RecoveryBoundary from "@/components/RecoveryBoundary";
 import Navbar from "@/components/ui/navbar";
 import { MarketSelect } from "@/components/MarketSelect";
 import { Pager } from "@/components/Pager";
-import { BuildDetailModal } from "@/components/builds/BuildDetailModal";
+import { useReturnPosition } from "@/hooks/useReturnPosition";
 import { BuildCreatorModal } from "@/components/builds/BuildCreatorModal";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
@@ -19,14 +19,12 @@ const SOURCES = { players: "Players", examples: "Examples" };
 const SORTS = { newest: "Newest", examples: "Examples first", title: "Name, A to Z" };
 const LABELS = { search: "Search", class: "Class", role: "Role", from: "From" };
 
-function BuildRow({ build, search }) {
-  const open = { pathname: `/builds/${build.id}`, search };
-  const compare = new URLSearchParams(search);
-  compare.set("tab", "diff");
+function BuildRow({ build, search, onOpen }) {
+  const id = `build-${build.id}`;
   const total = build.tradeable_items + build.bop_items;
   return <tr role="row">
     <td role="cell" className="cell-build">
-      <Link className="row-open" to={open} state={{ fromBuildList: true }}>{build.title}</Link>
+      <Link id={id} className="row-open" to={`/builds/${build.id}`} state={{ fromBuilds: search }} onClick={() => onOpen(id)}>{build.title}</Link>
       {build.description && <small className="line-clamp-1">{build.description}</small>}
     </td>
     <td role="cell" className="cell-class">{build.class === "All" ? "Any class" : build.class}</td>
@@ -34,9 +32,6 @@ function BuildRow({ build, search }) {
     <td role="cell" className="cell-sets">{build.sets?.join(", ") || "–"}</td>
     <td role="cell" className="cell-buyable">{total ? `${build.tradeable_items} of ${total}` : "–"}</td>
     <td role="cell" className="cell-author">{build.is_curated ? "Example" : build.author || "Unknown"}</td>
-    <td role="cell" className="cell-action">
-      <Link className="market-link" to={{ pathname: open.pathname, search: compare.toString() }} state={{ fromBuildList: true }} aria-label={`Compare gear with ${build.title}`}>Compare</Link>
-    </td>
   </tr>;
 }
 
@@ -86,12 +81,7 @@ export function BuildExplorer() {
   const { builds, total, error } = state.query === query ? state : {};
   const reload = () => { setState({}); setAttempt(value => value + 1); };
 
-  const buildId = useMatch("/builds/:buildId")?.params.buildId;
-  const tab = params.get("tab") === "diff" ? "diff" : "gear";
-  const list = new URLSearchParams(params);
-  list.delete("tab");
-  const search = list.toString();
-  const close = () => (location.state?.fromBuildList ? navigate(-1) : navigate({ pathname: "/builds", search }, { replace: true }));
+  const remember = useReturnPosition(Boolean(builds));
   const active = Object.keys(LABELS).filter(key => filters[key]);
   const clear = () => update({ search: "", class: "", role: "", from: "" });
 
@@ -132,18 +122,16 @@ export function BuildExplorer() {
       {builds && (builds.length ? <>
         <table role="table" className="market-table is-builds" aria-label="Builds">
           <thead role="rowgroup"><tr role="row">{[["build", "Build"], ["class", "Class"], ["role", "Role"], ["sets", "Sets"], ["buyable", "Can buy"], ["author", "By"]].map(([key, title]) =>
-            <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}
-            <th role="columnheader" scope="col" className="cell-action"><span className="sr-only">Compare</span></th></tr></thead>
-          <tbody role="rowgroup">{builds.map(build => <BuildRow key={build.id} build={build} search={search} />)}</tbody>
+            <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}</tr></thead>
+          <tbody role="rowgroup">{builds.map(build => <BuildRow key={build.id} build={build} search={params.toString()} onOpen={remember} />)}</tbody>
         </table>
         <Pager label="Build pages" page={page} pages={Math.ceil(total / PAGE_SIZE)} onPage={value => update({ page: value })} />
       </> : <div className="market-message"><h2>{active.length ? "No matching builds" : "No builds yet"}</h2>
         {active.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
-    {buildId && <RecoveryBoundary onClose={close} resetKey={buildId + tab}><BuildDetailModal key={buildId + tab} buildId={buildId} initialTab={tab} onClose={close} onBuildDeleted={() => { reload(); close(); }} /></RecoveryBoundary>}
     {creating && <RecoveryBoundary onClose={() => setCreating(false)}><BuildCreatorModal onClose={() => setCreating(false)} onBuildCreated={id => {
       reload();
-      navigate({ pathname: `/builds/${id}`, search }, { state: { fromBuildList: true } });
+      navigate(`/builds/${id}`, { state: { fromBuilds: params.toString() } });
     }} /></RecoveryBoundary>}
   </div>;
 }

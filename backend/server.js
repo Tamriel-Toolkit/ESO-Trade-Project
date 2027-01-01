@@ -2705,7 +2705,6 @@ app.get("/api/builds/:id/deals", async (req, res) => {
         const dealsBySlot = [];
         let totalEstCost = 0;
         let differentTraitCount = 0;
-        const zoneListings = {};
         const stacksUsed = {}; // Two rings need two listings, not the same one twice.
 
         for (const { target_item: item, status } of piecesToBuy) {
@@ -2736,7 +2735,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                     SELECT *, ${traitMatches} AS trait_matches FROM offers
                     -- The set piece is already worn, so only the right trait is worth buying.
                     ${status === "trait_mismatch" ? `WHERE ${traitMatches}` : ""}
-                    ORDER BY trait_matches DESC, price ASC, id ASC LIMIT 5
+                    ORDER BY trait_matches DESC, price ASC, id ASC LIMIT 12
                 )
                 SELECT best.*, COALESCE(n.item_name, l.item_name, c.name) AS item_name,
                     COALESCE(n.seller_name, l.seller_name) AS seller_name,
@@ -2755,21 +2754,14 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                 // Null until there are enough samples to say what is typical.
                 const discount = l.typical_price ? Math.round((1 - l.price / l.typical_price) * 100) : null;
 
-                const zone = l.location || "Unknown location";
-                if (!zoneListings[zone]) zoneListings[zone] = [];
-                zoneListings[zone].push({
-                    item_name: l.item_name || item.item_name,
-                    price: l.price,
-                    guild_name: l.guild_name,
-                    seller: l.seller_name
-                });
-
                 return {
                     id: l.id,
                     game_item_id: l.game_item_id,
                     item_name: l.item_name || item.item_name,
                     price: l.price,
                     quantity: l.quantity,
+                    active_stacks: l.active_stacks,
+                    seen_at: l.seen_at,
                     guild_name: l.guild_name,
                     location: l.location,
                     seller_name: l.seller_name,
@@ -2806,12 +2798,6 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             });
         }
 
-        const zoneItinerary = Object.keys(zoneListings).map((zone) => ({
-            zone_location: zone,
-            items_available: zoneListings[zone].length,
-            listings: zoneListings[zone]
-        })).sort((a, b) => b.items_available - a.items_available);
-
         res.json({
             success: true,
             build_id: Number(buildId),
@@ -2820,8 +2806,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             total_items_checked: piecesToBuy.length,
             different_trait_count: differentTraitCount,
             total_estimated_gold: totalEstCost,
-            deals_by_slot: dealsBySlot,
-            zone_itinerary: zoneItinerary
+            deals_by_slot: dealsBySlot
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

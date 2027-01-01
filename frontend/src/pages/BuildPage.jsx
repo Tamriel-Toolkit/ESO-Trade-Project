@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { fetchBuildById, fetchBuildDeals, fetchBuildGearDiff, fetchCharacters, deleteBuild } from "@/api/api";
+import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/components/theme-provider";
+import Navbar from "@/components/ui/navbar";
+import { MarketSelect } from "@/components/MarketSelect";
+import { ReportButton } from "@/components/ReportButton";
+import { GearSheet } from "@/components/builds/GearSheet";
+import { ShoppingList } from "@/components/builds/ShoppingList";
+import "@/styles/marketplace.css";
+import "@/styles/build-page.css";
+
+const SERVERS = { NA: "North America", EU: "Europe" };
+const PIP_ORDER = [0, 3, 2, 16, 6, 7, 8, 1, 9, 10, 11, 4, 5, 12, 20, 13, 21];
+const PIP = { matched: "worn", trait_mismatch: "wrong trait", missing: "needed" };
+
+function useShopping(buildId, characterId, server, ready) {
+  const [state, setState] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const key = `${buildId}:${characterId}:${server}`;
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    Promise.all([characterId ? fetchBuildGearDiff(buildId, characterId) : { success: true, slot_diffs: null },
+      fetchBuildDeals(buildId, { server, characterId: characterId || undefined })]).then(([diff, deals]) => {
+      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs, slots: deals.deals_by_slot } : { key, error: true });
+    }).catch(() => { if (active) setState({ key, error: true }); });
+    return () => { active = false; };
+  }, [buildId, characterId, server, ready, key, attempt]);
+  return { ...(state.key === key ? state : {}), retry: () => { setState({}); setAttempt(value => value + 1); } };
+}
+
+export default function BuildPage() {
+  const { buildId } = useParams();
+  const { user, loading: signingIn } = useAuth();
+  const { serverLocation } = useTheme();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [build, setBuild] = useState(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [characters, setCharacters] = useState(null);
+  const [deleting, setDeleting] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setBuild(null);
+    setError("");
+    fetchBuildById(buildId).then(result => {
+      if (!active) return;
+      if (result?.success) setBuild(result.build);
+      else setError(result?.error || "Check your connection and try again.");
+    });
+    return () => { active = false; };
+  }, [buildId, attempt]);
+  useEffect(() => {
+    let active = true;
+    setCharacters(null);
+    if (signingIn) return;
+    if (!user) { setCharacters([]); return; }
+    fetchCharacters().then(result => { if (active) setCharacters(result?.characters || []); }).catch(() => { if (active) setCharacters([]); });
+    return () => { active = false; };
+  }, [user?.id, signingIn]);
+
+  const server = SERVERS[params.get("server")] ? params.get("server") : SERVERS[serverLocation] ? serverLocation : "NA";
+  // "none" shops for the whole build. Without a choice, a character of the build's class comes first.
+  const asked = params.get("character");
+  const character = asked === "none" ? null : characters?.find(({ id }) => String(id) === asked) || characters?.find(({ class: name }) => name === build?.class) || characters?.[0];
+  const change = patch => setParams(current => {
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries(patch)) next.set(key, value);
+    return next;
+  }, { replace: true, state: location.state });
+
+  const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
+  const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, diff])), [shopping.diffs]);
+  const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
+  const back = { pathname: "/builds", search: location.state?.fromBuilds || "" };
+  const canDelete = build && user && !build.is_curated && (build.user_id === user.id || user.role === "admin");
+
+  async function remove() {
+    if (!window.confirm(`Delete "${build.title}"? This can’t be undone.`)) return;
+    setDeleting("busy");
+    const result = await deleteBuild(buildId);
+    if (result?.success) navigate(back);
+    else setDeleting(result?.error || "Couldn’t delete the build.");
+  }
+
+  return <div className="exchange-page">
+    <Navbar />
+    <main className="exchange-container build-page">
+      <Link to={back} className="market-link">All builds</Link>
+      {error ? <div role="alert" className="market-message"><h1>Couldn’t open this build</h1><p>{error}</p>
+        <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
+        : !build ? <p role="status">Loading build…</p> : <>
+          <header className="build-heading">
+            <h1>{build.title}</h1>
+            <p>{[build.class === "All" ? "Any class" : build.class, build.role, build.is_curated ? "Example build" : build.author && `By ${build.author}`].filter(Boolean).join(", ")}
+              {build.source_url && <> <a href={build.source_url} target="_blank" rel="noopener noreferrer">Read the guide</a></>}</p>
+            {build.description && <p className="build-notes">{build.description}</p>}
+          </header>
+          <div className="build-columns">
+            <section className="shopping" aria-labelledby="shopping-title">
+              <h2 id="shopping-title">Shopping list</h2>
+              <div className="shopping-for">
+                {characters?.length > 0 && <MarketSelect label="For" value={character ? String(character.id) : "none"}
+                  options={[...characters.map(({ id, name }) => [String(id), name]), ["none", "The whole build"]]} onChange={value => change({ character: value })} />}
+                <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => change({ server: value })} />
+              </div>
+              {characters && !characters.length && <p className="shopping-note">{user ? <><Link to="/characters">Add your characters</Link> to leave out what they already wear.</>
+                : <><Link to="/login" state={{ from: location }}>Sign in</Link> to leave out what your character already wears.</>}</p>}
+              {shopping.error ? <div role="alert" className="market-message"><p>Couldn’t load the shopping list.</p>
+                <button type="button" className="market-secondary" onClick={shopping.retry}>Try again</button></div>
+                : !shopping.slots ? <p role="status" className="shopping-note">Looking for the best offers…</p> : <>
+                  {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
+                    <ul aria-hidden="true">{[...shopping.diffs].sort((a, b) => PIP_ORDER.indexOf(a.slot_id) - PIP_ORDER.indexOf(b.slot_id))
+                      .map(diff => <li key={diff.slot_id} className={`is-${diff.status}`} title={`${diff.slot_name}: ${PIP[diff.status]}`} />)}</ul></div>}
+                  <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id}
+                    slots={shopping.slots} items={build.items} server={server} />
+                </>}
+            </section>
+            <section aria-labelledby="gear-title">
+              <h2 id="gear-title">Gear</h2>
+              <p className="build-sets">{build.sets.map(set => `${set.count} ${set.name}`).join(", ")}</p>
+              <GearSheet items={build.items} comparisons={comparisons} server={server} />
+            </section>
+          </div>
+          <footer className="build-footer">
+            {!build.is_curated && build.user_id !== user?.id && <ReportButton kind="build" id={build.id} signedIn={Boolean(user)} />}
+            {canDelete && <button type="button" className="market-link" disabled={deleting === "busy"} onClick={remove}>{deleting === "busy" ? "Deleting…" : "Delete build"}</button>}
+            {deleting && deleting !== "busy" && <p role="alert">{deleting}</p>}
+          </footer>
+        </>}
+    </main>
+  </div>;
+}

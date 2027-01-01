@@ -2,10 +2,10 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BuildExplorer } from '../pages/BuildExplorer';
 import { BuildCreatorModal } from '../components/builds/BuildCreatorModal';
-import { BuildDetailModal } from '../components/builds/BuildDetailModal';
+import BuildPage from '../pages/BuildPage';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: 1, role: 'user' } },
@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchBuildGearDiff: vi.fn(), fetchBuildDeals: vi.fn(), fetchCharacters: vi.fn(), deleteBuild: vi.fn(),
 }));
 vi.mock('../api/api', () => mocks);
+vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ serverLocation: 'NA' }) }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main navigation" /> }));
 
@@ -30,7 +31,8 @@ beforeEach(() => {
   mocks.fetchBuildById.mockResolvedValue({ success: true, build });
   mocks.fetchCharacters.mockResolvedValue({ characters: [{ id: 1, name: 'Summonerofthedead', class: 'Necromancer', level: 50 }] });
   mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, completion_rate: 0, matched_count: 0, total_slots: 1, trait_mismatch_count: 0, missing_count: 1, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', target_item: item, status: 'missing' }] });
-  mocks.fetchBuildDeals.mockResolvedValue({ success: true, total_estimated_gold: 0, deals_by_slot: [], zone_itinerary: [] });
+  mocks.fetchBuildDeals.mockResolvedValue({ success: true, total_estimated_gold: 0, deals_by_slot: [] });
+  localStorage.clear();
 });
 
 describe('build presentation and workflow parity', () => {
@@ -51,9 +53,8 @@ describe('build presentation and workflow parity', () => {
     mocks.fetchBuilds.mockResolvedValue({ success: true, total: 60, builds: [{ ...build, sets: ['Deadly Strike'], tradeable_items: 4, bop_items: 9 }] });
     render(<MemoryRouter initialEntries={['/builds?page=2']}><BuildExplorer /></MemoryRouter>);
     const link = await screen.findByRole('link', { name: build.title });
-    expect(link).toHaveAttribute('href', '/builds/1?page=2');
+    expect(link).toHaveAttribute('href', '/builds/1');
     expect(link.closest('tr')).toHaveTextContent('Deadly Strike4 of 13Example');
-    expect(screen.getByRole('link', { name: `Compare gear with ${build.title}` })).toHaveAttribute('href', '/builds/1?page=2&tab=diff');
     expect(screen.getByRole('status')).toHaveTextContent('60 builds');
     expect(mocks.fetchBuilds.mock.lastCall[0].offset).toBe(25);
     fireEvent.change(screen.getByRole('combobox', { name: 'From' }), { target: { value: 'players' } });
@@ -115,39 +116,98 @@ describe('build presentation and workflow parity', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(await screen.findByText("Order's Wrath Hat")).toBeVisible();
   });
+});
 
-  it('lists every piece, opens its details by click and does not offer to delete an example', async () => {
-    render(<MemoryRouter><BuildDetailModal buildId={1} onClose={vi.fn()} /></MemoryRouter>);
-    const gear = await screen.findByRole('table', { name: 'Gear' });
-    expect(within(gear).getByRole('row', { name: /Ring 1.*Deadly Ring.*Deadly Strike.*Bloodthirsty.*Epic/ })).toBeVisible();
-    expect(screen.queryByText('More damage to enemies on low Health')).not.toBeVisible();
-    await userEvent.click(within(gear).getByRole('button', { name: 'Deadly Ring' }));
-    expect(screen.getByText('More damage to enemies on low Health')).toBeVisible();
+describe('build page', () => {
+  const offer = changes => ({ id: 1, item_name: 'Ring of Deadly Strike', price: 900, quantity: 1, active_stacks: 1, seen_at: Date.now() / 1000, guild_name: 'Shop Guild', location: 'Vivec City', quality: 4, trait_name: 'Bloodthirsty', trait_matches: true, ...changes });
+  const needed = (changes, ...listings) => ({ slot_id: 9, slot_name: 'Ring 1', item_name: 'Deadly Ring', set_name: 'Deadly Strike', is_tradeable: 1, wanted_trait: 'Bloodthirsty', status: 'missing', listings, ...changes });
+  const deals = (...slots) => mocks.fetchBuildDeals.mockResolvedValue({ success: true, deals_by_slot: slots });
+  const open = (path = '/builds/1') => render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/builds/:buildId" element={<BuildPage />} /><Route path="/builds" element={<p>Build list</p>} /></Routes></MemoryRouter>);
+
+  it('shows every piece and its details, and credits nobody for an example', async () => {
+    open();
+    expect(await screen.findByRole('heading', { name: build.title, level: 1 })).toBeVisible();
+    expect(screen.getByText('Arcanist, Stamina DPS, Example build')).toBeVisible();
+    const gear = within(screen.getByRole('region', { name: 'Gear' }));
+    expect(gear.getByText('Deadly Ring')).toBeVisible();
+    expect(gear.getByText('Deadly Strike, Bloodthirsty')).toBeVisible();
+    await userEvent.click(gear.getByText('Deadly Ring'));
+    expect(Object.fromEntries(new URL(gear.getByRole('link', { name: 'See all listings' }).href).searchParams))
+      .toEqual({ server: 'NA', platform: 'PC', set: 'Deadly Strike', slot: 'ring', trait: 'Bloodthirsty', category: 'Jewelry', subcategory: 'Ring' });
     expect(screen.queryByRole('button', { name: 'Delete build' })).not.toBeInTheDocument();
   });
 
-  it('credits nobody for an example build and says when the cheapest listing has another trait', async () => {
-    mocks.fetchBuildDeals.mockResolvedValue({ success: true, total_estimated_gold: 900, different_trait_count: 1, zone_itinerary: [],
-      deals_by_slot: [{ slot_id: 9, cheapest_price: 900, cheapest_trait: 'Arcane', trait_matches: false, listings: [] }] });
-    render(<MemoryRouter><BuildDetailModal buildId={1} initialTab="diff" onClose={vi.fn()} /></MemoryRouter>);
-    expect(await screen.findByText('Arcane')).toBeVisible();
-    expect(screen.getByText(/Includes 1 with a different trait/)).toBeVisible();
-    expect(screen.getByText(/, Example$/)).toBeVisible();
-    expect(screen.queryByText(/By /)).not.toBeInTheDocument();
+  it('starts with a character of the build’s class and follows the choices', async () => {
+    mocks.fetchCharacters.mockResolvedValue({ characters: [{ id: 1, name: 'Summonerofthedead', class: 'Necromancer' }, { id: 2, name: 'Beam Mage', class: 'Arcanist' }] });
+    open();
+    expect(await screen.findByText('Beam Mage wears 0 of 1 pieces')).toBeVisible();
+    expect(mocks.fetchBuildGearDiff).toHaveBeenLastCalledWith('1', 2);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'EU' } });
+    await waitFor(() => expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith('1', { server: 'EU', characterId: 2 }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'For' }), { target: { value: 'none' } });
+    await waitFor(() => expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith('1', { server: 'EU', characterId: undefined }));
+    expect(screen.queryByText(/wears/)).not.toBeInTheDocument();
   });
 
-  it('preserves comparison requests, server switching and structured marketplace destination', async () => {
-    function Location() { return <output aria-label="Current location">{useLocation().search}</output>; }
-    const onClose = vi.fn();
-    render(<MemoryRouter><BuildDetailModal buildId={1} initialTab="diff" onClose={onClose} /><Location /></MemoryRouter>);
-    await screen.findByRole('button', { name: 'Search market' });
-    expect(mocks.fetchBuildGearDiff).toHaveBeenLastCalledWith(1, 1);
-    expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith(1, { server: 'NA', characterId: 1 });
-    expect(screen.getByText('No listings found')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'EU', exact: true }));
-    await waitFor(() => expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith(1, { server: 'EU', characterId: 1 }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Search market' }));
-    expect(Object.fromEntries(new URLSearchParams(screen.getByLabelText('Current location').textContent))).toEqual({ server: 'EU', platform: 'PC', set: 'Deadly Strike', slot: 'ring', trait: 'Bloodthirsty', category: 'Jewelry', subcategory: 'Ring' });
-    expect(onClose).toHaveBeenCalledOnce();
+  it('works signed out without asking for characters', async () => {
+    mocks.auth.user = null;
+    mocks.fetchCharacters.mockClear();
+    deals(needed({}, offer()));
+    open();
+    const list = within(await screen.findByRole('region', { name: 'Shopping list' }));
+    expect(await list.findByText('Vivec City')).toBeVisible();
+    expect(list.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(mocks.fetchCharacters).not.toHaveBeenCalled();
+  });
+
+  it('ticks pieces off, keeps them for this person only and lowers what is left to pay', async () => {
+    deals(needed({}, offer()), needed({ slot_id: 0, slot_name: 'Head' }, offer({ id: 2, item_name: 'Deadly Hat', price: 100, trait_name: 'Arcane', trait_matches: false })),
+      needed({ slot_id: 3, slot_name: 'Shoulders', item_name: 'Deadly Arms' }), needed({ slot_id: 2, slot_name: 'Chest', item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest' }));
+    const view = open();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Bought Ring of Deadly Strike, Ring 1' }));
+    expect(screen.getByText('Left to pay').nextSibling).toHaveTextContent('100g');
+    expect(screen.getByText('Arcane instead of Bloodthirsty')).toBeVisible();
+    expect(screen.getByText('1 piece has a different trait because nobody sells the right one.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Deadly Arms' })).toHaveAttribute('href', expect.stringContaining('/marketplace?'));
+    expect(screen.getByText('Trial - Cloudrest')).toBeVisible();
+    view.unmount();
+    const again = open();
+    expect(await screen.findByRole('checkbox', { name: /Ring 1/ })).toBeChecked();
+    again.unmount();
+    mocks.auth.user = { id: 2, role: 'user' };
+    open();
+    expect(await screen.findByRole('checkbox', { name: /Ring 1/ })).not.toBeChecked();
+  });
+
+  it('says when nothing is for sale, when everything is worn and when loading fails', async () => {
+    deals(needed({}));
+    const first = open();
+    expect(await screen.findByText(/None of the missing pieces are for sale in North America/)).toBeVisible();
+    first.unmount();
+    deals();
+    const second = open();
+    expect(await screen.findByText(/Nothing left to buy/)).toBeVisible();
+    second.unmount();
+    mocks.fetchBuildDeals.mockResolvedValueOnce({ success: false });
+    const third = open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Nothing left to buy/)).toBeVisible();
+    third.unmount();
+    mocks.fetchBuildById.mockResolvedValueOnce({ success: false, error: 'Build not found.' });
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Build not found.');
+  });
+
+  it('lets only the owner delete a build, after asking', async () => {
+    mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, is_curated: 0 } });
+    mocks.deleteBuild.mockResolvedValue({ success: true });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete build' }));
+    expect(mocks.deleteBuild).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete build' }));
+    expect(await screen.findByText('Build list')).toBeVisible();
+    confirm.mockRestore();
   });
 });
