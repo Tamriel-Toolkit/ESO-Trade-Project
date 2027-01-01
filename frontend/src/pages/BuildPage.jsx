@@ -8,12 +8,12 @@ import { MarketSelect } from "@/components/MarketSelect";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
 import { ShoppingList } from "@/components/builds/ShoppingList";
+import { PieceCount } from "@/components/builds/PieceCount";
+import { lastShopping, saveLastShopping } from "@/lib/shoppingMemory";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 
 const SERVERS = { NA: "North America", EU: "Europe" };
-const PIP_ORDER = [0, 3, 2, 16, 6, 7, 8, 1, 9, 10, 11, 4, 5, 12, 20, 13, 21];
-const PIP = { matched: "worn", trait_mismatch: "wrong trait", missing: "needed" };
 
 function useShopping(buildId, characterId, server, ready) {
   const [state, setState] = useState({});
@@ -65,14 +65,22 @@ export default function BuildPage() {
   }, [user?.id, signingIn]);
 
   const server = SERVERS[params.get("server")] ? params.get("server") : SERVERS[serverLocation] ? serverLocation : "NA";
-  // "none" shops for the whole build. Without a choice, a character of the build's class comes first.
+  // "none" shops for the whole build. Without a choice, a character of the build's class comes first,
+  // then the one used last time.
   const asked = params.get("character");
-  const character = asked === "none" ? null : characters?.find(({ id }) => String(id) === asked) || characters?.find(({ class: name }) => name === build?.class) || characters?.[0];
+  const last = characters?.find(({ id }) => id === lastShopping(user?.id)?.character?.id);
+  const fits = ({ class: name }) => name === build?.class;
+  const preferred = (last && fits(last) ? last : characters?.find(fits)) || last || characters?.[0];
+  const character = asked === "none" ? null : characters?.find(({ id }) => String(id) === asked) || preferred;
   const change = patch => setParams(current => {
     const next = new URLSearchParams(current);
     for (const [key, value] of Object.entries(patch)) next.set(key, value);
     return next;
   }, { replace: true, state: location.state });
+
+  useEffect(() => {
+    if (user && build && character) saveLastShopping(user.id, { build: { id: build.id, title: build.title }, character: { id: character.id, name: character.name } });
+  }, [user?.id, build, character?.id]);
 
   const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
   const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, diff])), [shopping.diffs]);
@@ -115,8 +123,7 @@ export default function BuildPage() {
                 <button type="button" className="market-secondary" onClick={shopping.retry}>Try again</button></div>
                 : !shopping.slots ? <p role="status" className="shopping-note">Looking for the best offers…</p> : <>
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
-                    <ul aria-hidden="true">{[...shopping.diffs].sort((a, b) => PIP_ORDER.indexOf(a.slot_id) - PIP_ORDER.indexOf(b.slot_id))
-                      .map(diff => <li key={diff.slot_id} className={`is-${diff.status}`} title={`${diff.slot_name}: ${PIP[diff.status]}`} />)}</ul></div>}
+                    <PieceCount pieces={shopping.diffs} /></div>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id}
                     slots={shopping.slots} items={build.items} server={server} />
                 </>}
@@ -124,7 +131,7 @@ export default function BuildPage() {
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
               <p className="build-sets">{build.sets.map(set => `${set.count} ${set.name}`).join(", ")}</p>
-              <GearSheet items={build.items} comparisons={comparisons} server={server} />
+              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: item.slot_name, item }))} comparisons={comparisons} server={server} />
             </section>
           </div>
           <footer className="build-footer">

@@ -26,3 +26,17 @@ export function saveBoughtSlots(userId, buildId, characterId, slots) {
   const bought = slots.size ? [[name, [...slots]], ...others].slice(0, LISTS_KEPT) : others;
   save({ ...all, [owner(userId)]: { ...mine, bought } });
 }
+
+/** The build and character shopped for last, or undefined. */
+export const lastShopping = userId => readAll()[owner(userId)]?.last;
+
+export function saveLastShopping(userId, last) {
+  const all = readAll();
+  save({ ...all, [owner(userId)]: { ...all[owner(userId)], last } });
+}
+
+/** Signing out leaves nothing about the account behind. */
+export function forgetShopping(userId) {
+  const { [owner(userId)]: _, ...others } = readAll();
+  save(others);
+}

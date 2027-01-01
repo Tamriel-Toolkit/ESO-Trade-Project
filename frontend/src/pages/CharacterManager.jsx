@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useAuth } from "@/context/AuthContext";
 import { deleteCharacter, fetchCharacters } from "@/api/api";
 import { MarketSelect } from "@/components/MarketSelect";
-import { CharacterDialog } from "@/components/character/CharacterDialog";
+import { useReturnPosition } from "@/hooks/useReturnPosition";
 import { GameAccounts } from "@/components/character/GameAccounts";
 import { ALLIANCES, CLASSES, utcDate } from "@/lib/characters";
 import "@/styles/marketplace.css";
@@ -14,8 +14,6 @@ import "@/styles/characters.css";
 export default function CharacterManager() {
   const { user, loading: checkingUser } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
-  const { characterId } = useParams();
   const [characters, setCharacters] = useState(null);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ class: "", alliance: "" });
@@ -42,7 +40,7 @@ export default function CharacterManager() {
   const filtered = Boolean(filters.class || filters.alliance);
   const shown = (characters || []).filter(character => (!filters.class || character.class === filters.class)
     && (!filters.alliance || String(character.alliance) === filters.alliance));
-  const close = () => (location.state?.fromList ? navigate(-1) : navigate("/characters", { replace: true }));
+  const remember = useReturnPosition(Boolean(characters));
 
   return <div className="exchange-page">
     <Navbar />
@@ -70,7 +68,7 @@ export default function CharacterManager() {
             <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}
             <th role="columnheader" scope="col" className="cell-action"><span className="sr-only">Remove</span></th></tr></thead>
           <tbody role="rowgroup">{shown.map(character => <tr role="row" key={character.id}>
-            <td role="cell" className="cell-name"><Link className="row-open" to={`/characters/${character.id}`} state={{ fromList: true }}>{character.name}</Link>
+            <td role="cell" className="cell-name"><Link id={`character-${character.id}`} className="row-open" to={`/characters/${character.id}`} onClick={() => remember(`character-${character.id}`)}>{character.name}</Link>
               {Boolean(character.master_crafter_unlocked) && <small>Master Crafter</small>}</td>
             <td role="cell" className="cell-class">{character.class || "–"}</td>
             <td role="cell" className="cell-level">{character.level || "–"}</td>
@@ -83,6 +81,5 @@ export default function CharacterManager() {
         </GameAccounts>
       </>}
     </main>
-    {user && characterId && <CharacterDialog key={characterId} id={characterId} onClose={close} />}
   </div>;
 }

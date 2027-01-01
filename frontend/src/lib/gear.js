@@ -1,5 +1,5 @@
-import { cleanEsoText } from "@/lib/utils";
-import { TRAIT_NAMES } from "@/lib/traits";
+import { cleanEsoText, renderEsoFormattedText } from "@/lib/utils";
+import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
 
 const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
 
@@ -27,4 +27,18 @@ export function countSets(slots) {
     sets.set(name, set);
   }
   return [...sets.values()].sort((a, b) => Math.max(b.front, b.back) - Math.max(a.front, a.back) || a.name.localeCompare(b.name));
+}
+
+/** What an item does, as [label, value] pairs. */
+export function gearFacts(item) {
+  const trait = gearTrait(item);
+  const effect = item.trait_description ? renderEsoFormattedText(item.trait_description) : traitEffect(trait);
+  return [
+    trait && effect && [trait, effect],
+    item.enchantment_description && ["Enchantment", renderEsoFormattedText(item.enchantment_description)],
+    item.enchantment && ["Enchantment", item.enchantment],
+    item.armor_rating > 0 && ["Armor", item.armor_rating.toLocaleString()],
+    item.weapon_power > 0 && ["Weapon damage", item.weapon_power.toLocaleString()],
+    item.source_location && ["Source", item.source_location],
+  ].filter(Boolean);
 }

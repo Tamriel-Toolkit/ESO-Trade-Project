@@ -21,6 +21,7 @@ const ROUTES = [
     ['POST', '/api/inventory/sync', { character_id: ':id', inventory: [] }],
     ['POST', '/api/watchlist', { character_id: ':id', game_item_id: 1129, target_price: 50 }],
     ['DELETE', '/api/watchlist/:id/1129'],
+    ['GET', '/api/characters/:id/builds'],
     ['DELETE', '/api/characters/:id'],
 ];
 

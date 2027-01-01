@@ -7,8 +7,8 @@
 .build-page :is(.build-heading, .shopping-note) a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .build-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 430px); align-items: start; gap: 28px 36px; }
 .build-columns h2 { font-size: 28px; }
-.build-columns > .shopping { grid-column: 2; grid-row: 1; }
-.build-columns > section:not(.shopping) { grid-column: 1; grid-row: 1; }
+.build-columns > :first-child { grid-column: 2; grid-row: 1; }
+.build-columns > :last-child { grid-column: 1; grid-row: 1; }
 .build-sets { margin: 2px 0 14px; font-size: 16px; color: var(--muted-foreground); }
 
 .gear-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 18px 24px; }
@@ -17,6 +17,8 @@
 .gear-piece { border-bottom: 1px solid var(--border); }
 .gear-piece summary { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 6px; cursor: pointer; list-style: none; }
 .gear-piece summary::-webkit-details-marker { display: none; }
+.gear-piece.is-empty { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 6px; color: var(--muted-foreground); }
+.gear-piece.is-empty .item-slot { border-style: dashed; border-color: var(--border); }
 .gear-piece summary:hover, .gear-piece details[open] summary { background: linear-gradient(to right, var(--surface-elevated), transparent); }
 .gear-piece-text { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
 .gear-piece-name { font-size: 18px; font-weight: 550; }
@@ -44,10 +46,10 @@
 .shopping-note { margin-block: 8px; font-size: 16px; color: var(--muted-foreground); }
 .shopping-done, .shopping-empty { padding-block: 10px; font-size: 18px; }
 .worn-count { margin-bottom: 14px; font-size: 16px; }
-.worn-count ul { display: flex; gap: 4px; margin-top: 6px; }
-.worn-count li { flex: 1; height: 7px; background: var(--recess); border: 1px solid var(--border-accent); }
-.worn-count .is-matched { background: var(--primary); border-color: var(--primary); }
-.worn-count .is-trait_mismatch { background: linear-gradient(to right, var(--primary) 50%, var(--recess) 50%); }
+.piece-count { display: flex; gap: 4px; margin-top: 6px; }
+.piece-count i { flex: 1; height: 7px; background: var(--recess); border: 1px solid var(--border-accent); }
+.piece-count .is-matched { background: var(--primary); border-color: var(--primary); }
+.piece-count .is-trait_mismatch { background: linear-gradient(to right, var(--primary) 50%, var(--recess) 50%); }
 .shopping-modes { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 12px; border: 1px solid var(--input); }
 .shopping-modes small { display: block; font-size: 15px; color: var(--muted-foreground); }
 .shopping-modes button { min-height: 40px; padding: 6px; font-size: 16px; color: var(--muted-foreground); background: var(--recess); }
@@ -66,6 +68,17 @@
 .ledger-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .is-bought :is(.ledger-item, .ledger-price, .item-slot) { opacity: .5; }
 .is-bought :is(.ledger-name, .ledger-price) { text-decoration: line-through; }
+.closest-builds { margin-top: 10px; border-top: 1px solid var(--border-accent); }
+.closest-builds li { position: relative; padding-block: 11px 13px; border-bottom: 1px solid var(--border); }
+.closest-builds a { display: block; font: 400 21px/1.25 var(--title); overflow-wrap: anywhere; }
+.closest-builds a::after { content: ''; position: absolute; inset: 0; }
+.closest-builds li:hover { background: linear-gradient(to right, var(--surface-elevated), transparent); }
+.closest-builds li:hover a { color: var(--primary); }
+.closest-builds small { font-size: 16px; color: var(--muted-foreground); }
+.character-sets { width: 100%; margin-top: 24px; font-size: 16px; }
+.character-sets caption { padding-bottom: 6px; text-align: left; font: 400 21px/1.3 var(--title); }
+.character-sets :is(th, td) { padding: 6px 12px 6px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--border); }
+.character-sets thead th { font-size: 15px; color: var(--muted-foreground); }
 /* Two lines under the last entry, as at the foot of an account book. */
 .ledger-total { margin-top: 16px; padding-block: 8px 6px; border-block: 1px solid var(--border-accent); border-bottom: 4px double var(--border-accent); }
 .ledger-total > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 17px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
@@ -79,7 +92,7 @@
 .build-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 28px; }
 @media (max-width: 1080px) {
   .build-columns { grid-template-columns: minmax(0, 1fr); }
-  .build-columns > section.shopping, .build-columns > section:not(.shopping) { grid-column: 1; grid-row: auto; }
+  .build-columns > :is(:first-child, :last-child) { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 640px) {
   .gear-sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
