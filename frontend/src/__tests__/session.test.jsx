@@ -49,8 +49,10 @@ describe('session', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t sign out');
     expect(screen.getAllByText('Tester')[0]).toBeVisible();
+    localStorage.setItem('eso-shopping', JSON.stringify({ [USER.id]: { last: {} }, other: { last: {} } }));
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(screen.getByText('nobody')).toBeVisible();
+    expect(JSON.parse(localStorage.getItem('eso-shopping'))).toEqual({ other: { last: {} } });
   });
 });
 

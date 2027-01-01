@@ -7,10 +7,11 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { countSets, gearQuality, gearTrait } from '../lib/gear';
 import { researchMarketplaceUrl as getMarketplaceUrlForTrait } from '../lib/marketplaceFilters';
 import CharacterManager from '../pages/CharacterManager';
+import CharacterPage from '../pages/CharacterPage';
 import TraitTracker from '../pages/TraitTracker';
 
 const mocks = vi.hoisted(() => ({
-  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), deleteCharacter: vi.fn(),
+  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), fetchClosestBuilds: vi.fn(), deleteCharacter: vi.fn(),
   fetchGameAccounts: vi.fn(), changeGameAccount: vi.fn(), restoreCharacter: vi.fn(),
   fetchCharacterTraits: vi.fn(), fetchTraitMarketMatches: vi.fn(),
 }));
@@ -36,13 +37,14 @@ const MARKET = { success: true, available_matches_count: 1, matches: [
 
 function Address() { const { pathname, search } = useLocation(); return <output aria-label="Address">{pathname + search}</output>; }
 const open = path => render(<MemoryRouter initialEntries={[path]}><Routes>
-  <Route path="/characters" element={<CharacterManager />} /><Route path="/characters/:characterId" element={<CharacterManager />} />
+  <Route path="/characters" element={<CharacterManager />} /><Route path="/characters/:characterId" element={<CharacterPage />} />
   <Route path="/traits" element={<TraitTracker />} /></Routes><Address /></MemoryRouter>);
 
 beforeEach(() => {
   mocks.user = { id: 1 };
   mocks.fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: CHARACTERS });
   mocks.fetchCharacterProfile.mockReset().mockResolvedValue({ success: true, character: CHARACTERS[0], slots: SLOTS });
+  mocks.fetchClosestBuilds.mockReset().mockResolvedValue({ success: true, total: 7, builds: [{ id: 3, title: 'Radiant Healer', role: 'Healer', worn: 2, total: 13, can_buy: 4 }] });
   mocks.fetchGameAccounts.mockReset().mockResolvedValue({ success: true, eso_handle: '@Ann', accounts: [], removed: [] });
   mocks.changeGameAccount.mockReset().mockResolvedValue({ success: true });
   mocks.restoreCharacter.mockReset().mockResolvedValue({ success: true });
@@ -61,23 +63,44 @@ describe('characters', () => {
     expect(screen.getByText('1 character')).toBeVisible();
   });
 
-  it('opens gear from the row, shows details by keyboard, and returns to the list', async () => {
+  it('opens a character with its gear, set counts and the builds it is closest to', async () => {
     const user = userEvent.setup();
     open('/characters');
     await user.click(await screen.findByRole('link', { name: 'First Hero' }));
     expect(screen.getByLabelText('Address')).toHaveTextContent('/characters/1');
-    const dialog = await screen.findByRole('dialog', { name: 'First Hero, gear' });
-    expect(within(dialog).getByRole('row', { name: 'Chest Empty' })).toBeVisible();
-    const hat = within(dialog).getByRole('button', { name: 'Order Hat' });
-    expect(hat).toHaveAttribute('aria-expanded', 'false');
-    expect(within(dialog).getByText('Adds 800 Magicka')).not.toBeVisible();
-    hat.focus();
-    await user.keyboard('{Enter}');
-    expect(hat).toHaveAttribute('aria-expanded', 'true');
-    expect(within(dialog).getByText('Adds 800 Magicka')).toBeVisible();
-    expect(within(dialog).getByRole('row', { name: "Order's Wrath 1 3" })).toBeVisible();
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent(/^\/characters$/));
+    expect(await screen.findByRole('heading', { name: 'First Hero', level: 1 })).toBeVisible();
+    const gear = within(screen.getByRole('region', { name: 'Gear' }));
+    expect(gear.getByText('Chest').parentElement).toHaveTextContent('Empty');
+    expect(gear.getByText('Adds 800 Magicka')).not.toBeVisible();
+    await user.click(gear.getByText('Order Hat'));
+    expect(gear.getByText('Adds 800 Magicka')).toBeVisible();
+    expect(screen.getByRole('row', { name: "Order's Wrath 1 3" })).toBeVisible();
+    const builds = within(screen.getByRole('region', { name: 'Shop for a build' }));
+    expect(await builds.findByRole('link', { name: 'Radiant Healer' })).toHaveAttribute('href', '/builds/3?character=1');
+    expect(builds.getByText('Healer, wears 2 of 13, 4 to buy')).toBeVisible();
+    expect(builds.getByRole('link', { name: 'All 7 builds' })).toHaveAttribute('href', '/builds?class=Templar');
+    expect(screen.getByRole('link', { name: 'Trait research' })).toHaveAttribute('href', '/traits?character=1');
+  });
+
+  it('keeps the gear when builds can’t be compared, and says when a character has none', async () => {
+    mocks.fetchClosestBuilds.mockResolvedValue({ success: false });
+    const view = open('/characters/1');
+    expect(await screen.findByText('Order Hat')).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t compare builds');
+    view.unmount();
+    mocks.fetchCharacterProfile.mockResolvedValueOnce({ success: false, error: 'Character not found.' });
+    open('/characters/1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Character not found.');
+    mocks.fetchCharacterProfile.mockResolvedValue({ success: true, character: CHARACTERS[1], slots: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/No gear yet/)).toBeVisible();
+  });
+
+  it('asks signed-out visitors to sign in and comes back afterwards', () => {
+    mocks.user = null;
+    open('/characters/1');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(mocks.fetchCharacterProfile).not.toHaveBeenCalled();
   });
 
   it('removes a character only after confirming, and can put it back', async () => {

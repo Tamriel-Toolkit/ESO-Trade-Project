@@ -150,6 +150,15 @@ describe('build page', () => {
     expect(screen.queryByText(/wears/)).not.toBeInTheDocument();
   });
 
+  it('comes back to the character used last time when none has the build’s class', async () => {
+    mocks.fetchCharacters.mockResolvedValue({ characters: [{ id: 1, name: 'First', class: 'Templar' }, { id: 2, name: 'Second', class: 'Warden' }] });
+    const view = open('/builds/1?character=2');
+    expect(await screen.findByText(/Second wears/)).toBeVisible();
+    view.unmount();
+    open();
+    expect(await screen.findByText(/Second wears/)).toBeVisible();
+  });
+
   it('works signed out without asking for characters', async () => {
     mocks.auth.user = null;
     mocks.fetchCharacters.mockClear();

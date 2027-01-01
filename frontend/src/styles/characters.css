@@ -15,26 +15,6 @@
 .market-table .cell-level { width: 10%; }
 .market-table.is-characters .cell-class { width: 16%; }
 .market-table.is-characters .cell-seen { width: 13%; }
-.character-dialog { max-width: 980px; }
-.character-dialog .exchange-modal-heading p { margin-top: 2px; font-size: 16px; color: var(--muted-foreground); }
-.character-body { padding: 12px 24px 24px; }
-.market-table .cell-slot { width: 15%; }
-.market-table tbody th.cell-slot { font-weight: 400; vertical-align: middle; border-bottom: 1px solid var(--border); }
-.market-table.is-gear .cell-item { width: 35%; }
-.market-table.is-gear td.cell-item { position: relative; }
-.market-table.is-gear .row-open::after { content: none; }
-.market-table.is-gear .cell-trait { width: 15%; }
-.market-table.is-gear .cell-quality { width: 12%; }
-.market-table.is-gear .is-empty td { color: var(--muted-foreground); padding-left: 8px; }
-.market-table .row-name { font-weight: 550; }
-.market-table .gear-details:hover { background: none; }
-.gear-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 24px; padding: 8px 0 12px; }
-.gear-details dt { font-size: 14px; color: var(--muted-foreground); }
-.character-sets { margin-top: 20px; border-collapse: collapse; font-size: 16px; }
-.character-sets caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
-.character-sets :is(th, td) { padding: 6px 24px 6px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--border); }
-.character-sets thead th { font-size: 15px; color: var(--muted-foreground); }
-.character-traits { margin-top: 16px; font-size: 16px; }
 .research-total { margin-block: 12px 4px; font-size: 16px; }
 .research-scroll { overflow-x: auto; margin-top: 12px; }
 .research-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -66,14 +46,6 @@
   .market-table.is-characters tbody td:is(.cell-class, .cell-level, .cell-seen) { grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-characters tbody .cell-level::before { content: 'Level '; }
   .market-table.is-characters tbody .cell-seen::before { content: 'Last sync '; }
-  .character-body { padding: 8px 16px 20px; }
-  .market-table.is-gear tbody tr { grid-template-columns: minmax(0, 1fr); }
-  .market-table.is-gear tbody tr[hidden] { display: none; }
-  .market-table.is-gear tbody th.cell-slot { width: auto; padding: 0; border: 0; font-size: 14px; }
-  .market-table.is-gear tbody tr { position: relative; }
-  .market-table.is-gear tbody td[class]:is(.cell-item, .cell-set, .cell-trait) { display: block; position: static; width: auto; padding: 0; height: auto; }
-  .market-table.is-gear tbody td:is(.cell-set, .cell-trait) { font-size: 15px; color: var(--muted-foreground); }
-  .market-table.is-gear .gear-details td { display: block; padding: 0; border: 0; }
   .market-table.is-research tbody td[class] { width: auto; }
   .market-table.is-research tbody td.cell-trait { display: block; padding: 0; grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-research tbody .cell-unit::after { content: none; }

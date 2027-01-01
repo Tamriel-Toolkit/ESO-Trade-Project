@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { forgetShopping } from '../lib/shoppingMemory';
 import { fetchCurrentUser, loginUser, registerUser, devBypassLogin, logoutUser } from '../api/api';
 
 const AuthContext = createContext();
@@ -47,7 +48,10 @@ export function AuthProvider({ children }) {
     };
     const logout = async () => {
         const result = await logoutUser();
-        if (result?.success) changeUser(null);
+        if (result?.success) {
+            forgetShopping(user?.id);
+            changeUser(null);
+        }
         return { success: Boolean(result?.success) };
     };
 

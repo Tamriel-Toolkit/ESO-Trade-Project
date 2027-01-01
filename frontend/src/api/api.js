@@ -304,6 +304,8 @@ export async function deleteCharacter(id) {
     }
 }
 
+export const fetchClosestBuilds = id => characterRequest(`/api/characters/${id}/builds`);
+
 export async function fetchCharacterProfile(id) {
     try {
         const response = await apiFetch(`/api/characters/${id}/profile`);

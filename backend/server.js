@@ -499,6 +499,29 @@ const uploadKeys = createUploadKeys({
     dbWrite: (sql, params) => withTransaction(dbPath, (run, get) => get(sql, params)),
 });
 
+/** The builds for this character's class that it is closest to completing. */
+app.get("/api/characters/:id/builds", ownCharacterFromPath, async (req, res) => {
+    try {
+        const builds = await dbAll(`SELECT id, title, class, role, is_curated FROM builds b
+            WHERE ${notSuspended("b.user_id")} AND (? = '' OR b.class IN ('All', ?)) ORDER BY id DESC LIMIT 200`,
+        [req.character.class || "", req.character.class || ""]);
+        const items = {};
+        for (const item of await dbAll(`SELECT * FROM build_items WHERE build_id IN (${builds.map(() => "?").join(", ")}) ORDER BY slot_id`, builds.map(({ id }) => id))) {
+            (items[item.build_id] ||= []).push(item);
+        }
+        const gear = await dbAll(CHARACTER_GEAR_SQL, [req.character.id]);
+        const closest = builds.filter(({ id }) => items[id]).map(build => {
+            const pieces = compareGear(items[build.id], gear);
+            return { ...build, total: pieces.length, worn: pieces.filter(piece => piece.status === "matched").length,
+                can_buy: pieces.filter(piece => piece.status !== "matched" && piece.target_item.is_tradeable).length };
+        }).sort((a, b) => b.worn / b.total - a.worn / a.total || b.can_buy - a.can_buy || b.id - a.id);
+        res.json({ success: true, total: closest.length, builds: closest.slice(0, 5) });
+    } catch (err) {
+        console.error("Error comparing builds:", err.message);
+        res.status(500).json({ error: "Couldn’t compare builds." });
+    }
+});
+
 /**
  * GET /api/characters/:id/profile
  * Returns character details, stats, equipped gear list by slot ID, and aggregated set/trait summaries.

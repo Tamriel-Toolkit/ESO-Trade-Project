@@ -126,3 +126,25 @@ test('example builds credit nobody, including ones already saved', async t => {
     assert.equal(rows.length, 8);
     assert.ok(rows.every(row => row.author === null && row.source_url === null));
 });
+
+test('a character sees the builds it is closest to, for its class only', async t => {
+    const { sandbox, base, build, wear } = await fixture(t);
+    const other = async (title, name, slots) => {
+        const [{ id }] = await query(sandbox.dbPath, `INSERT INTO builds (title, class, role) VALUES (?, ?, 'Tank') RETURNING id`, [title, name]);
+        for (const slot of slots) await query(sandbox.dbPath, `INSERT INTO build_items (build_id, slot_id, slot_name, item_name, set_name, item_type, trait_name, is_tradeable)
+            VALUES (?, ?, 'Slot', 'Piece', ?, ?, 'Divines', 1)`, [id, slot, SET, slot === 0 ? 'Medium Armor' : 'Ring']);
+        return id;
+    };
+    const close = await other('Nearly there', 'All', [0, 9]);
+    const wrongClass = await other('Other class', 'Warden', [0]);
+    const empty = await other('No gear listed', 'Templar', []);
+    const id = await wear('Shopper', [[0, 700001, 'Divines']]);
+    await query(sandbox.dbPath, `UPDATE characters SET class = 'Templar' WHERE id = ?`, [id]);
+    const { session } = await signIn(base, { user_id: 1 });
+    const { total, builds } = await (await fetch(`${base}/api/characters/${id}/builds`, { headers: session })).json();
+    assert.deepEqual([builds[0].id, builds[0].worn, builds[0].total, builds[0].can_buy], [close, 1, 2, 1]);
+    const ids = builds.map(row => row.id);
+    assert.ok(!ids.includes(wrongClass) && !ids.includes(empty));
+    const shopping = await (await fetch(`${base}/api/builds/${build.id}/diff/${id}`, { headers: session })).json();
+    assert.ok(total >= 2 && (!ids.includes(build.id) || builds.find(row => row.id === build.id).worn === shopping.matched_count));
+});
