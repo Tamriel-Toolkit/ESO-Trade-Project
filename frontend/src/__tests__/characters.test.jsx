@@ -10,7 +10,8 @@ import CharacterManager from '../pages/CharacterManager';
 import TraitTracker from '../pages/TraitTracker';
 
 const mocks = vi.hoisted(() => ({
-  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), createCharacter: vi.fn(), deleteCharacter: vi.fn(),
+  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), deleteCharacter: vi.fn(),
+  fetchGameAccounts: vi.fn(), changeGameAccount: vi.fn(), restoreCharacter: vi.fn(),
   fetchCharacterTraits: vi.fn(), fetchTraitMarketMatches: vi.fn(),
 }));
 vi.mock('../api/api', async importOriginal => ({ ...await importOriginal(), ...mocks }));
@@ -42,7 +43,9 @@ beforeEach(() => {
   mocks.user = { id: 1 };
   mocks.fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: CHARACTERS });
   mocks.fetchCharacterProfile.mockReset().mockResolvedValue({ success: true, character: CHARACTERS[0], slots: SLOTS });
-  mocks.createCharacter.mockReset().mockResolvedValue({ success: true });
+  mocks.fetchGameAccounts.mockReset().mockResolvedValue({ success: true, eso_handle: '@Ann', accounts: [], removed: [] });
+  mocks.changeGameAccount.mockReset().mockResolvedValue({ success: true });
+  mocks.restoreCharacter.mockReset().mockResolvedValue({ success: true });
   mocks.deleteCharacter.mockReset().mockResolvedValue({ success: true });
   mocks.fetchCharacterTraits.mockReset().mockResolvedValue(RESEARCH);
   mocks.fetchTraitMarketMatches.mockReset().mockResolvedValue(MARKET);
@@ -77,23 +80,44 @@ describe('characters', () => {
     await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent(/^\/characters$/));
   });
 
-  it('adds a character, shows why it failed, and removes one only after confirming', async () => {
+  it('removes a character only after confirming, and can put it back', async () => {
     const user = userEvent.setup();
-    mocks.createCharacter.mockResolvedValueOnce({ error: 'Another account already has a character with this name.' });
+    mocks.fetchGameAccounts.mockResolvedValue({ success: true, eso_handle: '@Ann', accounts: [], removed: [{ id: 9, name: 'Old Hero' }] });
     open('/characters');
-    await user.click(screen.getByRole('button', { name: 'Add character' }));
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), ' New Hero ');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Another account already has');
-    expect(mocks.createCharacter).toHaveBeenLastCalledWith({ name: 'New Hero', class: 'Arcanist', alliance: 1, level: 50 });
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-
+    await user.click(await screen.findByRole('button', { name: 'Put back Old Hero' }));
+    expect(mocks.restoreCharacter).toHaveBeenCalledExactlyOnceWith(9);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     await user.click(await screen.findByRole('button', { name: 'Remove Second Hero' }));
     expect(mocks.deleteCharacter).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Remove Second Hero' }));
     expect(mocks.deleteCharacter).toHaveBeenCalledExactlyOnceWith(2);
+    confirm.mockRestore();
+  });
+
+  it('asks before adding an ESO account, says what changes, and can disconnect it', async () => {
+    const user = userEvent.setup();
+    const account = { id: 4, account_name: '@ann.test', server: 'NA', status: 'waiting', roster_at: 1790000000, characters: ['First Hero', 'New Hero'], existing: ['First Hero'] };
+    const answer = changes => ({ success: true, eso_handle: '@Ann', accounts: [{ ...account, ...changes }], removed: [] });
+    mocks.fetchGameAccounts.mockResolvedValue(answer());
+    open('/characters');
+    const card = await screen.findByRole('region', { name: 'New ESO account @ann.test' });
+    expect(card).toHaveTextContent('2 characters on North America: First Hero, New Hero');
+    expect(card).toHaveTextContent('First Hero is already here and will be kept');
+    expect(card).toHaveTextContent('change from @Ann to @ann.test');
+    expect(mocks.changeGameAccount).not.toHaveBeenCalled();
+    mocks.changeGameAccount.mockResolvedValueOnce({ success: false, error: 'Try later.' });
+    await user.click(within(card).getByRole('button', { name: 'Yes, add 2 characters' }));
+    expect(await screen.findByText('Try later.')).toBeVisible();
+    mocks.fetchGameAccounts.mockResolvedValue(answer({ status: 'linked' }));
+    await user.click(within(card).getByRole('button', { name: 'Yes, add 2 characters' }));
+    expect(mocks.changeGameAccount).toHaveBeenLastCalledWith(4, 'connect');
+    const disconnect = await screen.findByRole('button', { name: 'Disconnect @ann.test (North America)' });
+    expect(mocks.fetchCharacters).toHaveBeenCalledTimes(2);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await user.click(disconnect);
+    expect(mocks.changeGameAccount).toHaveBeenCalledTimes(2);
+    await user.click(disconnect);
+    expect(mocks.changeGameAccount).toHaveBeenLastCalledWith(4, 'ignore');
     confirm.mockRestore();
   });
 

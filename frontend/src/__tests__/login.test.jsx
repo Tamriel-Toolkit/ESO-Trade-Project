@@ -49,7 +49,7 @@ describe('account form presentation parity', () => {
     renderLogin({ defaultTab: 'register' });
     expect(screen.getByLabelText('Username', { exact: true })).toHaveFocus();
     expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email');
-    expect(screen.getByLabelText('ESO account name (optional)')).not.toBeRequired();
+    expect(screen.getByLabelText('ESO account name')).toBeRequired();
     const password = screen.getByLabelText('Password', { exact: true });
     const confirmation = screen.getByLabelText('Repeat password', { exact: true });
     await user.type(password, 'test-password');
@@ -86,7 +86,7 @@ describe('account form presentation parity', () => {
     renderLogin({ tab: 'register' });
     await user.type(screen.getByLabelText('Username', { exact: true }), 'sample-user');
     await user.type(screen.getByLabelText('Email'), 'user@example.test');
-    await user.type(screen.getByLabelText('ESO account name (optional)'), 'sample-account');
+    await user.type(screen.getByLabelText('ESO account name'), 'sample-account');
     await user.type(screen.getByLabelText('Password', { exact: true }), 'test-password');
     await user.type(screen.getByLabelText('Repeat password', { exact: true }), 'mismatched-password');
     await user.click(screen.getByRole('button', { name: 'Create account', exact: true }));

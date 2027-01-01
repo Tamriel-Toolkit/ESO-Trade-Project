@@ -1,5 +1,5 @@
 -- ============================================================================
--- ESO Trade Addon v1.7.1 (UID observations, expiry & confirmed purchases)
+-- ESO Trade Addon v1.8.0 (UID observations, expiry & confirmed purchases)
 -- Captures 100% real Item ID, Level, Quality, Trait, Guild, Location, and Equipped Gear.
 -- ============================================================================
 
@@ -404,6 +404,22 @@ local function OnTradingHouseResponse(eventCode, responseType, result)
     end
 end
 
+-- The account's characters, as listed on the character select screen. The game tells
+-- addons about all of them, so each one doesn't have to log in.
+local function ExportRoster()
+    local world = GetWorldName() or ""
+    ESOTradeVars.Account = GetDisplayName() or ""
+    ESOTradeVars.CharacterId = GetCurrentCharacterId() or ""
+    -- The website covers the live PC servers only.
+    ESOTradeVars.Megaserver = string.find(world, "^EU") and "EU" or string.find(world, "^NA") and "NA" or ""
+    ESOTradeVars.RosterTime = GetTimeStamp()
+    ESOTradeVars.Roster = {}
+    for i = 1, GetNumCharacters() do
+        local name, _, level, classId, _, alliance, id = GetCharacterInfo(i)
+        table.insert(ESOTradeVars.Roster, { Id = tostring(id), Name = name, Level = level, Class = classId, Alliance = alliance })
+    end
+end
+
 -- Refresh Character Metadata, Equipped Gear & Trait Research
 local function RefreshCharacterData()
     local _, _, _, _, isMasterCrafterComplete = GetAchievementInfo(1683)
@@ -412,6 +428,7 @@ local function RefreshCharacterData()
     ESOTradeVars.PlayerLevel = GetUnitLevel("player") or 50
     ESOTradeVars.PlayerAlliance = GetUnitAlliance("player") or 1
     ESOTradeVars.IsMasterCrafter = isMasterCrafterComplete and 1 or 0
+    ExportRoster()
     ExportEquippedGear()
     ExportTraitResearch()
 end
@@ -500,7 +517,7 @@ local function OnAddOnLoaded(eventCode, addOnName)
     EVENT_MANAGER:RegisterForEvent(ESOTrade.name, EVENT_SMITHING_TRAIT_RESEARCH_COMPLETED, RefreshCharacterData)
     EVENT_MANAGER:RegisterForEvent(ESOTrade.name, EVENT_SMITHING_TRAIT_RESEARCH_STARTED, RefreshCharacterData)
 
-    d("|c00FF00[ESOTrade Addon v1.7.0 Loaded]|r Automatic metadata, gear & trait research sync active for character '" .. (ESOTradeVars.PlayerName or "Hero") .. "' on " .. (GetWorldName() or "NA"))
+    d("|c00FF00[ESOTrade Addon v1.8.0 Loaded]|r Automatic metadata, gear & trait research sync active for character '" .. (ESOTradeVars.PlayerName or "Hero") .. "' on " .. (GetWorldName() or "NA"))
 end
 
 EVENT_MANAGER:RegisterForEvent(ESOTrade.name, EVENT_ADD_ON_LOADED, OnAddOnLoaded)

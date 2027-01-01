@@ -77,6 +77,7 @@ async function configureConnection(connection, waitMs = WAIT_MS) {
 }
 
 // options.waitMs replaces the usual limit on waiting for another process to finish writing.
+// options.foreignKeys: false is only for upgrades, where replacing a table must not delete the rows that point to it.
 function withTransaction(dbPath, operation, options = {}) {
     return admitWriter(async remainingMs => {
         const waitMs = options.waitMs || remainingMs;
@@ -87,6 +88,7 @@ function withTransaction(dbPath, operation, options = {}) {
         let began = false;
         try {
             await configureConnection(connection, waitMs);
+            if (options.foreignKeys === false) await run('PRAGMA foreign_keys = 0');
             await run('BEGIN IMMEDIATE');
             began = true;
             const result = await operation(run, get, all, exec);

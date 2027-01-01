@@ -29,6 +29,24 @@ CREATE TABLE rejected (
     reason TEXT NOT NULL, record TEXT NOT NULL, rejected_at INTEGER NOT NULL
 );
 CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+""", """
+CREATE TABLE uploads_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    server TEXT NOT NULL,
+    account INTEGER,
+    kind TEXT NOT NULL CHECK (kind IN ('market', 'roster', 'gear', 'traits')),
+    slot TEXT,
+    hash TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt INTEGER NOT NULL DEFAULT 0,
+    problem TEXT
+);
+INSERT INTO uploads_new SELECT * FROM uploads;
+DROP TABLE uploads;
+ALTER TABLE uploads_new RENAME TO uploads;
+CREATE UNIQUE INDEX uploads_once ON uploads (server, COALESCE(account, 0), hash);
 """]
 BATCH = 500
 KINDS = (("observations", "observation"), ("purchases", "purchase"))

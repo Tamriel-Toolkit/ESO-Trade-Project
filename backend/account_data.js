@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { withTransaction } = require("./sqlite_writer");
+const { forgetCharacters } = require("./game_accounts");
 
 const GONE = "Deleted account";
 
@@ -17,6 +18,8 @@ async function exportAccount({ dbGet, dbAll }, userId) {
         sessions: await mine("SELECT created_at, expires_at FROM sessions WHERE user_id = ?"),
         upload_keys: await mine("SELECT created_at, expires_at, last_used_at FROM upload_keys WHERE user_id = ?"),
         saved_searches: await mine("SELECT name, filter_params, is_pinned, created_at FROM saved_searches WHERE user_id = ?"),
+        game_accounts: (await mine("SELECT account_name, server, status, roster, roster_at FROM game_accounts WHERE user_id = ? ORDER BY id"))
+            .map(({ roster, ...account }) => ({ ...account, characters: JSON.parse(roster) })),
         characters: await mine("SELECT name, class, level, alliance, last_sync_at FROM characters WHERE user_id = ? ORDER BY id"),
         gear: await ofCharacters("t.slot_id, t.item_name, t.item_link, t.quality, t.trait_name, t.set_name, t.enchantment_description, t.updated_at", "character_gear"),
         research: await ofCharacters("t.crafting_type, t.equipment_type, t.trait_name, t.research_status, t.started_at, t.completes_at", "character_trait_research"),
@@ -43,6 +46,7 @@ async function eraseAccount(run, userId) {
         WHERE claimed_by_user_id = ? AND status = 'IN_PROGRESS'`, [userId]);
     await run("UPDATE trade_requests SET claimed_by_handle = ? WHERE claimed_by_user_id = ?", [GONE, userId]);
     await run("DELETE FROM builds WHERE user_id = ? AND is_curated = 0", [userId]);
+    await forgetCharacters(run, "user_id = ?", [userId]);
     await run("DELETE FROM characters WHERE user_id = ?", [userId]);
     // Sessions, upload keys, links, saved searches and saved builds go with the account.
     return run("DELETE FROM users WHERE id = ?", [userId]);

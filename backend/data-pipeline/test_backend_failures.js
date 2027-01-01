@@ -102,7 +102,7 @@ test('production auth rejects expired sessions and disables development endpoint
     assert.equal((await (await request('/api/taxonomy')).json()).Legacy, undefined);
     assert.equal((await (await request('/api/items/999999')).json()).name, 'Legacy link');
     const registration = await request('/api/auth/register', post({
-        username: 'ProductionFixture', email: 'production@example.test', password: 'FixturePassword123!',
+        username: 'ProductionFixture', email: 'production@example.test', password: 'FixturePassword123!', eso_handle: '@ProductionFixture',
     }));
     assert.equal(registration.status, 200);
     assert.equal((await registration.json()).token, undefined);
@@ -208,15 +208,15 @@ test('character, inventory, build and maintenance writes isolate a failed build 
         options.headers = account.headers(route);
         return request(route, options);
     };
-    const character = { name: 'ConcurrentFixture', known_items: [1129] };
-    const created = await mutate('/api/characters/sync', character);
+    const character = { character_name: 'ConcurrentFixture', gear: [{ slot_id: 0, item_name: 'Hat' }] };
+    const created = await mutate('/api/characters/upload-gear', character);
     assert.equal(created.status, 200);
     const { character_id } = await created.json();
     await query(sandbox.dbPath, `CREATE TRIGGER reject_item BEFORE INSERT ON build_items
         BEGIN SELECT RAISE(ABORT, 'reject fixture build item'); END`);
     const responses = await Promise.all([
         mutate('/api/builds', { title: 'RollbackFixture', class: 'Templar', role: 'Tank', items: [{}] }),
-        mutate('/api/characters/sync', character),
+        mutate('/api/characters/upload-gear', character),
         mutate('/api/inventory/sync', { character_id, inventory: [{ game_item_id: 1129, quantity: 4 }] }),
         mutate('/api/market/listings/purge-expired', {}),
         mutate('/api/requests', { request_type: 'WTB', server: 'NA', game_item_id: 1129,

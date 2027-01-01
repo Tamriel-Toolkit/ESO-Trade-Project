@@ -279,17 +279,19 @@ export async function fetchCharacters() {
     }
 }
 
-export async function createCharacter(charData) {
+async function characterRequest(path, method = 'GET') {
     try {
-        const response = await apiFetch('/api/characters', {
-            method: 'POST',
-            body: JSON.stringify(charData)
-        });
-        return await response.json();
-    } catch (error) {
-        return { success: false, error: error.message };
+        const response = await apiFetch(path, { method });
+        const data = await response.json();
+        return response.ok ? data : { success: false, error: data.error };
+    } catch {
+        return { success: false, error: 'Check your connection and try again.' };
     }
 }
+export const fetchGameAccounts = () => characterRequest('/api/game-accounts');
+/** `action` is "connect" or "ignore". */
+export const changeGameAccount = (id, action) => characterRequest(`/api/game-accounts/${id}/${action}`, 'POST');
+export const restoreCharacter = id => characterRequest(`/api/characters/${id}/restore`, 'POST');
 
 export async function deleteCharacter(id) {
     try {

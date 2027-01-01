@@ -83,6 +83,10 @@ export default function Login() {
         setError('Enter a valid email address.');
         return false;
       }
+      if (!/^@?[^@<>"]{1,63}$/.test(esoHandle.trim())) {
+        setError('Enter your ESO account name, like @name.');
+        return false;
+      }
       if (password.length < 8) {
         setError('Password must be at least 8 characters.');
         return false;
@@ -120,7 +124,7 @@ export default function Login() {
           username.trim(),
           email.trim(),
           password,
-          esoHandle.trim() ? (esoHandle.startsWith('@') ? esoHandle.trim() : `@${esoHandle.trim()}`) : null
+          `@${esoHandle.trim().replace(/^@/, '')}`
         );
         if (res.success) {
           setSuccessMsg('Account created.');
@@ -174,7 +178,8 @@ export default function Login() {
           : <>
             {text('Username', 'username', username, setUsername, { ref: primaryInputRef, autoComplete: 'username', required: true })}
             {text('Email', 'email', email, setEmail, { type: 'email', autoComplete: 'email', required: true })}
-            {text('ESO account name (optional)', 'handle', esoHandle, setEsoHandle, { placeholder: '@name' })}
+            {text('ESO account name', 'handle', esoHandle, setEsoHandle, { placeholder: '@name', required: true, 'aria-describedby': `${formId}-handle-help` })}
+            <p id={`${formId}-handle-help`} className="auth-help">The @name you use in the game, not a character. Other players see it on your requests.</p>
           </>}
         <PasswordField id={`${formId}-password`} label="Password" name="password" visible={showPassword} onToggle={() => setShowPassword(!showPassword)}
           value={password} onChange={event => setPassword(event.target.value)} disabled={isSubmitting}

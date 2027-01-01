@@ -91,19 +91,6 @@ for (const mode of ['production', 'development', 'test']) {
             }
         });
 
-        await t.test('native ownership checks protect both accounts', async () => {
-            for (const [account, target] of [[other, owner], [owner, other]]) {
-                for (const records of [{ observations: native.observations }, {
-                    purchases: [{ uid: '9007199254740993', guild_id: '88', purchased_at: Math.floor(Date.now() / 1000) }],
-                }]) {
-                    const result = await upload({ lifecycle_version: 1, server: 'NA', player_name: target.name,
-                        player_class: 'Arcanist', player_level: 50, ...records }, account);
-                    assert.equal(result.status, 403);
-                    assert.deepEqual(await snapshot(), baseline);
-                }
-            }
-        });
-
         await t.test('empty and fully invalid native batches leave metadata and listings untouched', async () => {
             for (const observations of [[], [{}], [null], [{}, null]]) {
                 const result = await upload({ ...native, player_class: 'Arcanist', observations });
@@ -149,6 +136,14 @@ for (const mode of ['production', 'development', 'test']) {
             await upload(native);
             assert.equal((await market()).some(row => row.seller_name === '@ScanFixture'), false, 'Replay cannot resurrect a purchase');
             assert.deepEqual(await query(sandbox.dbPath, 'SELECT * FROM guild_trader_listings ORDER BY rowid'), baseline.guild_trader_listings);
+        });
+
+        await t.test('a scan that names someone else\'s character leaves that character alone', async () => {
+            const theirs = () => query(sandbox.dbPath, 'SELECT * FROM characters WHERE user_id = ? ORDER BY id', [owner.id]);
+            const before = await theirs();
+            const result = await upload({ ...native, player_name: owner.name, player_class: 'Warden', player_level: 3, observations: [observation('77')] }, other);
+            assert.equal(result.status, 200);
+            assert.deepEqual(await theirs(), before);
         });
     });
 }

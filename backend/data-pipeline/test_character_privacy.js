@@ -93,8 +93,8 @@ test('trade matches only name your own characters', async t => {
 });
 
 test('a new character route cannot skip the ownership check', () => {
-    const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-    const routes = source.match(/^app\.\w+\("[^"]*(?::character_id|\/characters\/:id)[^\n]*/gm);
+    const source = ['server.js', 'game_accounts.js'].map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
+    const routes = source.match(/^\s*app\.\w+\("[^"]*(?::character_id|\/characters\/:id)[^\n]*/gm);
     assert.ok(routes.length >= 12);
-    for (const route of routes) assert.match(route, /ownCharacterFromPath/, route);
+    for (const route of routes) assert.match(route, /ownCharacter(FromPath)?, /, route);
 });

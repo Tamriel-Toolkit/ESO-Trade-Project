@@ -334,6 +334,29 @@ def parse_character(content):
             "alliance": field("PlayerAlliance", 1), "master_crafter": field("IsMasterCrafter", 0)}
 
 
+def parse_roster(content):
+    """The ESO account and its characters, or None. Addons before 1.8.0 don't save them."""
+    def field(name, pattern):
+        match = re.search(r'\["' + name + r'"\]\s*=\s*' + pattern, content)
+        return match.group(1) if match else ""
+
+    account, server, saved = field("Account", r'"([^"]*)"'), field("Megaserver", r'"([^"]*)"'), field("RosterTime", r"(\d+)")
+    characters = {}
+    for item in blocks(content, "Roster"):
+        number, name, level, alliance = str(item.get("Id", "")), clean_name(str(item.get("Name", ""))), item.get("Level"), item.get("Alliance")
+        if re.fullmatch(r"[1-9]\d{0,19}", number) and name:
+            characters[number] = {"id": number, "name": name, "class": CLASSES.get(item.get("Class")),
+                                  "level": level if level in range(1, 51) else None, "alliance": alliance if alliance in (1, 2, 3) else None}
+    if not account.startswith("@") or server not in ("NA", "EU") or not saved or not characters:
+        return None
+    return {"account": account, "server": server, "captured_at": int(saved), "characters": list(characters.values())}
+
+
+def parse_character_id(content):
+    match = re.search(r'\["CharacterId"\]\s*=\s*"([1-9]\d{0,19})"', content)
+    return match.group(1) if match else None
+
+
 def write_whole(folder, path, data, unchanged=lambda: True):
     """Write a complete file beside the old one, then swap them, so a full disk can't cut either short."""
     staged = None

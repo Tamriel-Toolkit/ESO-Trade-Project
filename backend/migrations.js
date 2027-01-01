@@ -14,6 +14,7 @@ const MIGRATIONS = [
     },
     { version: 2, name: 'account_links', files: ['migrations/0002_account_links.sql'] },
     { version: 3, name: 'moderation', files: ['migrations/0003_moderation.sql'] },
+    { version: 4, name: 'game_accounts', files: ['migrations/0004_game_accounts.sql'] },
 ];
 
 const LEDGER = `CREATE TABLE IF NOT EXISTS _schema_migrations (
@@ -153,6 +154,7 @@ async function migrate(dbPath, { migrations = MIGRATIONS, directory = __dirname,
             const ledger = before.has('_schema_migrations')
                 ? await all('SELECT version, checksum FROM _schema_migrations ORDER BY version') : [];
             checkLedger(ledger, known);
+            const loose = (await all('PRAGMA foreign_key_check')).length;
             const pending = known.slice(ledger.length);
 
             if (pending.length && before.size) {
@@ -174,8 +176,9 @@ async function migrate(dbPath, { migrations = MIGRATIONS, directory = __dirname,
 
             const problems = schemaProblems(await expectedSchema(known), await describe(all));
             if (problems.length) throw new Error(`The database does not match schema version ${known.length}: ${problems.join('; ')}.`);
+            if ((await all('PRAGMA foreign_key_check')).length > loose) throw new Error('The upgrade would have left rows without the record they belong to.');
             return { version: known.length, applied: pending.map(migration => migration.version) };
-        }, { waitMs: OWNERSHIP_WAIT_MS });
+        }, { waitMs: OWNERSHIP_WAIT_MS, foreignKeys: false });
     } catch (error) {
         // Nothing was committed, so the copy is no use.
         if (backup) fs.rmSync(partial, { force: true });

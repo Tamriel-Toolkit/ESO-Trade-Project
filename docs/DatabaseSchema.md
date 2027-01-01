@@ -34,7 +34,7 @@ Stores listing observations captured by the native ESOTrade addon: item, server,
 
 Existing aggregates remain readable until their expiry or 30-day age limit. They
 are not assigned fabricated ESO UIDs. Legacy aggregate replays do not refresh
-discovery time or extend expiry. Install addon 1.7.0 and rescan for UID-based
+discovery time or extend expiry. Install the current addon and rescan for UID-based
 freshness and purchase removal.
 
 ### UID lifecycle tables and active view (#118)
@@ -80,6 +80,8 @@ now. The uploader copies them into its own queue the first time it runs.
 
 ## User-owned data
 
-Accounts and sessions live in `users` and `sessions`. Character state uses `characters`, `knowledge`, `character_gear`, `character_trait_research`, and `user_inventory`. Builds use `builds`, `build_items`, and `user_saved_builds`. Public orders use `trade_requests`; users set the offered gold amount explicitly.
+Accounts and sessions live in `users` and `sessions`. `game_accounts` holds each ESO account the uploader found, per website account and server, with the last character list. Its `status` is `waiting` until the person adds it, then `linked`, or `ignored`. This never proves who owns an ESO account, so the same one can be on several website accounts, each with its own characters.
+
+A character is identified by `game_account_id` and `native_id` (the game's ID, as text). `name` can change and is not unique. Characters without a `native_id` came from addons before 1.8.0. Removing a character from the game sets `hidden_at` and deletes its gear and research, so the next upload doesn't bring it back. A character missing from a list is never deleted. Character state uses `characters`, `knowledge`, `character_gear`, `character_trait_research`, and `user_inventory`. Builds use `builds`, `build_items`, and `user_saved_builds`. Public orders use `trade_requests`; users set the offered gold amount explicitly.
 
 Foreign keys are enabled. Catalog refreshes update item metadata in place so linked rows remain intact.

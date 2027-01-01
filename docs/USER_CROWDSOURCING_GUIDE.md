@@ -6,6 +6,7 @@ Live listing observations come only from the ESOTrade addon.
 2. Install ESOTrade from `addon/ESOTrade`, visit guild traders in the game and let the addon record listings.
 3. Set the key as `ESOTRADE_AUTH_TOKEN` and the site's address as `ESOTRADE_SERVER_URL`, then run `python3 backend/data-pipeline/watcher.py`.
 4. Log out or type `/reloadui` in the game, which makes it save the scans. The uploader sends them within a few seconds.
+5. Open Characters on the website and confirm your ESO account. All its characters are added, and their gear and research follow as you play each one. This needs addon 1.8.0 and the PC servers (NA or EU).
 
 To see what is still waiting and why, run it with `--status`. If your file is somewhere unusual, add `--file "/path/to/ESOTrade.lua"`.
 

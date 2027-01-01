@@ -83,6 +83,31 @@ test('an older database keeps its rows, gains what it lacked and is backed up fi
     assert.deepEqual((await migrate(dbPath, { logger: quiet })).applied, VERSIONS);
 });
 
+test('giving characters an ESO identity keeps them and everything that belongs to them', async t => {
+    const { dbPath, all, seed } = setup(t);
+    await migrate(dbPath, { logger: quiet, migrations: MIGRATIONS.slice(0, 3) });
+    await seed(`INSERT INTO items (game_item_id, name) VALUES (5, 'Hat');
+        INSERT INTO users (id, username, email, password_hash, api_token) VALUES (70, 'Ann', 'ann@example.test', 'x', 'unused-70');
+        INSERT INTO characters (id, user_id, name, class) VALUES (3, 70, 'Ann', 'Warden'), (4, NULL, 'Nobody', NULL), (90, 70, 'Gone', NULL);
+        DELETE FROM characters WHERE id = 90;
+        INSERT INTO character_gear (character_id, slot_id, game_item_id, item_name, item_link) VALUES (3, 0, 5, 'Hat', '');
+        INSERT INTO character_trait_research (character_id, crafting_type, equipment_type, trait_id, trait_name) VALUES (3, 'Blacksmithing', 'Axe', 1, 'Powered');
+        INSERT INTO knowledge (character_id, game_item_id) VALUES (3, 5);
+        INSERT INTO user_inventory (character_id, game_item_id, quantity) VALUES (3, 5, 2);
+        INSERT INTO watchlists (character_id, game_item_id, target_price) VALUES (3, 5, 9);`);
+    assert.deepEqual((await migrate(dbPath, { logger: quiet })).applied, VERSIONS.slice(3));
+    assert.deepEqual(await all('SELECT id, user_id, name, class, native_id FROM characters'), [
+        { id: 3, user_id: 70, name: 'Ann', class: 'Warden', native_id: null }, { id: 4, user_id: null, name: 'Nobody', class: null, native_id: null }]);
+    for (const table of ['character_gear', 'character_trait_research', 'knowledge', 'user_inventory', 'watchlists']) {
+        assert.deepEqual(await all(`SELECT character_id FROM ${table}`), [{ character_id: 3 }], table);
+    }
+    assert.deepEqual(await all('PRAGMA foreign_key_check'), []);
+    // The number of a removed character is not used again, and removing one still takes its things along.
+    await seed("INSERT INTO characters (name) VALUES ('Ann'); DELETE FROM characters WHERE id = 3;");
+    assert.deepEqual(await all("SELECT id FROM characters WHERE name = 'Ann'"), [{ id: 91 }]);
+    assert.deepEqual(await all('SELECT * FROM knowledge'), []);
+});
+
 test('an old database that cannot be brought up to date is left alone', async t => {
     const { dbPath, all, seed, backups } = setup(t);
     await seed('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, email TEXT, password_hash TEXT, api_token TEXT)');

@@ -14,7 +14,7 @@ from unittest import mock
 import watcher
 from sender import Sender, check_address
 from spool import Spool
-from test_savedvariables import purchase, saved_file, scan
+from test_savedvariables import ROSTER, purchase, saved_file, scan
 
 KEY = "upload_" + "a" * 64
 OTHER_KEY = "upload_" + "b" * 64
@@ -188,6 +188,24 @@ class UploaderTests(unittest.TestCase):
         self.send_all()
         self.assertEqual([7, 7, 7], [account for account, _, _ in self.site.received if account == 7])
         self.assertEqual(0, self.waiting())
+
+    def test_gear_waits_until_the_eso_account_is_confirmed_on_the_website(self):
+        confirmed = []
+
+        def answer(path, body):
+            if (body or {}).get("character_id") and not confirmed:
+                return 409, {"error": "Not yet", "code": "ACCOUNT_NOT_CONNECTED"}, {}
+        self.site.answer = answer
+        self.capture([scan("1")], extra=ROSTER)
+        self.send_all()
+        self.assertEqual(["upload-scans", "upload-roster"], [path for _, path, _ in self.site.received])
+        self.assertEqual(2, len(self.problems()))
+        self.assertIn("add this ESO account", self.problems()[0])
+        confirmed.append(True)
+        self.send_all(301)
+        self.assertEqual(0, self.waiting())
+        gear = [body for _, path, body in self.site.received if path == "upload-gear"]
+        self.assertEqual([("@Ann.Test", "EU", "8796093022208000001")], [(body["account"], body["server"], body["character_id"]) for body in gear])
 
     def test_only_the_latest_gear_waits(self):
         self.capture()

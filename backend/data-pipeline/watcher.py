@@ -9,8 +9,8 @@ import os
 import sqlite3
 import sys
 import time
-from savedvariables import (back_up, clear_scans, parse_character, parse_gear, parse_records, parse_research, table_text,
-                            validate_savedvariables_structure)
+from savedvariables import (back_up, clear_scans, parse_character, parse_character_id, parse_gear, parse_records, parse_research,
+                            parse_roster, table_text, validate_savedvariables_structure)
 from sender import Sender, backoff, check_address
 from spool import Spool, home
 
@@ -31,7 +31,7 @@ def capture(spool, path, server, account, backups, say=print):
     validate_savedvariables_structure(content)
     rejected = []
     observations, purchases = parse_records(content, rejected)
-    character, gear, research = parse_character(content), parse_gear(content), parse_research(content)
+    character, gear, research, roster = parse_character(content), parse_gear(content), parse_research(content), parse_roster(content)
 
     def read(version):
         spool.db.execute("INSERT INTO sources VALUES (?, ?, ?) ON CONFLICT (path) DO UPDATE SET content_hash = excluded.content_hash, captured_at = excluded.captured_at",
@@ -40,11 +40,15 @@ def capture(spool, path, server, account, backups, say=print):
     with spool.change():
         for region in ("NA", "EU"):
             spool.add_market(server, account, region, *([item for item in records if item["server"] == region] for records in (observations, purchases)))
+        if roster:
+            spool.add(server, account, "roster", roster, slot=f"roster {roster['account']} {roster['server']}")
         if character:
             name = character["character_name"]
-            spool.add(server, account, "gear", {**character, "gear": gear}, slot=f"gear {name}")
+            number = roster and parse_character_id(content)
+            whose = {"account": roster["account"], "server": roster["server"], "character_id": number} if number else {}
+            spool.add(server, account, "gear", {**character, **whose, "gear": gear}, slot=f"gear {number or name}")
             if research:
-                spool.add(server, account, "traits", {"character_name": name, "traits": research}, slot=f"traits {name}")
+                spool.add(server, account, "traits", {"character_name": name, **whose, "traits": research}, slot=f"traits {number or name}")
         spool.set_aside("file", rejected)
         read(digest)
     source = f" from {character['character_name']}" if character else ""

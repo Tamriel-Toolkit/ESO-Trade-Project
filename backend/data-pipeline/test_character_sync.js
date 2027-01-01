@@ -24,22 +24,18 @@ async function fixture(t) {
 const upload = rows => rows.map(([crafting_type, equipment_type, trait_id, trait_name]) =>
     ({ crafting_type, equipment_type, trait_id, trait_name, research_status: 'COMPLETED' }));
 
-test('adding a character never takes one from another account', async t => {
+test('two accounts can have a character with the same name, and neither sees the other\'s', async t => {
     const { account } = await fixture(t);
     const owner = await account('SyncOwner');
     const other = await account('SyncOther');
-    const added = await owner.call('POST', '/api/characters', { name: 'Taken Name', class: 'Templar', level: 40 });
-    assert.equal(added.status, 200);
-    await owner.call('POST', '/api/characters/upload-gear', { character_name: 'Taken Name', gear: [{ slot_id: 0, item_name: 'Private Hat' }] });
-
-    const attempt = await other.call('POST', '/api/characters', { name: 'Taken Name', class: 'Warden' });
-    assert.equal(attempt.status, 409);
-    assert.deepEqual((await other.call('GET', '/api/characters')).body.characters, []);
-    const [kept] = (await owner.call('GET', '/api/characters')).body.characters;
-    assert.equal(kept.class, 'Templar');
-    assert.equal((await owner.call('GET', `/api/characters/${kept.id}/profile`)).body.gear[0].item_name, 'Private Hat');
-    // The owner can still update it.
-    assert.equal((await owner.call('POST', '/api/characters', { name: 'Taken Name', class: 'Templar', level: 50 })).body.character.level, 50);
+    const wear = (person, item_name, details) => person.call('POST', '/api/characters/upload-gear', { character_name: 'Shared Name', gear: [{ slot_id: 0, item_name }], ...details });
+    const first = (await wear(owner, 'Private Hat', { class: 'Templar', level: 40 })).body.character_id;
+    const second = (await wear(other, 'Other Hat', { class: 'Warden' })).body.character_id;
+    assert.notEqual(first, second);
+    const list = async person => (await person.call('GET', '/api/characters')).body.characters.map(({ id, class: className, level }) => [id, className, level]);
+    assert.deepEqual([await list(owner), await list(other)], [[[first, 'Templar', 40]], [[second, 'Warden', 50]]]);
+    assert.equal((await owner.call('GET', `/api/characters/${first}/profile`)).body.gear[0].item_name, 'Private Hat');
+    assert.equal((await other.call('GET', `/api/characters/${first}/profile`)).status, 404);
 });
 
 test('a gear upload clears slots that are now empty', async t => {
@@ -57,7 +53,7 @@ test('a gear upload clears slots that are now empty', async t => {
 test('research has one row per trait before and after a sync', async t => {
     const { sandbox, account } = await fixture(t);
     const owner = await account('SyncResearch');
-    const { character } = (await owner.call('POST', '/api/characters', { name: 'Research Hero' })).body;
+    const character = { id: (await owner.call('POST', '/api/characters/upload-gear', { character_name: 'Research Hero', gear: [] })).body.character_id };
     const research = async () => (await owner.call('GET', `/api/characters/${character.id}/traits`)).body;
     // Defaults written by an older version, before any sync.
     await query(sandbox.dbPath, `INSERT INTO character_trait_research (character_id, crafting_type, equipment_type, trait_id, trait_name)
@@ -83,7 +79,7 @@ test('research has one row per trait before and after a sync', async t => {
 test('items to research are matched by type, not by words in the name', async t => {
     const { sandbox, account } = await fixture(t);
     const owner = await account('SyncMatches');
-    const { character } = (await owner.call('POST', '/api/characters', { name: 'Shopper' })).body;
+    const character = { id: (await owner.call('POST', '/api/characters/upload-gear', { character_name: 'Shopper', gear: [] })).body.character_id };
     const items = [
         [990001, 'Tempering Alloy', { type: 41, equip_type: 0, weapon_type: 0, armor_type: 0 }, 31, 10],
         [990002, 'Glittering Goad Epaulets', { type: 2, equip_type: 4, weapon_type: 0, armor_type: 1 }, 18, 20],

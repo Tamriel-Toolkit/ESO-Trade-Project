@@ -9,7 +9,7 @@ import urllib.request
 from email.utils import parsedate_to_datetime
 from spool import KINDS
 
-PATHS = {"market": "/api/market/upload-scans", "gear": "/api/characters/upload-gear", "traits": "/api/characters/upload-traits"}
+PATHS = {"market": "/api/market/upload-scans", "roster": "/api/characters/upload-roster", "gear": "/api/characters/upload-gear", "traits": "/api/characters/upload-traits"}
 LONGEST_WAIT = 6 * 3600
 LEASE = 120
 
@@ -139,9 +139,9 @@ class Sender:
         """Claim one upload for two minutes, so a second uploader doesn't send it too and no lock is held while sending."""
         row = self.spool.db.execute("""UPDATE uploads SET next_attempt = ? WHERE id = (
                 SELECT id FROM uploads WHERE server = ? AND account = ? AND (next_attempt <= ? OR next_attempt > ?)
-                ORDER BY attempts, id LIMIT 1) RETURNING id, kind, slot, payload, attempts""",
+                ORDER BY attempts, id LIMIT 1) RETURNING id, kind, slot, payload, attempts, problem""",
             (now + LEASE, self.server, self.account, now, now + 2 * 86400)).fetchone()
-        return dict(zip(("id", "kind", "slot", "payload", "attempts"), row)) if row else None
+        return dict(zip(("id", "kind", "slot", "payload", "attempts", "problem"), row)) if row else None
 
     def settle(self, row, status, answer, now):
         """Store what the website said about one upload. Returns 1 if that moved it along, or 0 if it has to wait."""
@@ -165,8 +165,12 @@ class Sender:
         }.get(status, f"The website had a problem (HTTP {status})")
         # Only a person can fix these, so there is no point in asking often.
         wait = backoff(row["attempts"], 30 if status >= 500 or status == 200 else 3600)
+        if code == "ACCOUNT_NOT_CONNECTED":
+            # Usually fixed moments later, with one click on the website.
+            problem, wait = "Open Characters on the website and add this ESO account", 300
         self.spool.db.execute("UPDATE uploads SET attempts = attempts + 1, next_attempt = ?, problem = ? WHERE id = ?", (now + wait, problem, row["id"]))
-        self.say(f"An upload is waiting: {problem}.")
+        if problem != row["problem"]:
+            self.say(f"An upload is waiting: {problem}.")
         return 0
 
     def finish(self, row, refused):
