@@ -4,6 +4,7 @@ import Navbar from '../components/ui/navbar';
 import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import { lastShopping } from '../lib/shoppingMemory';
+import { itemUrl } from '../lib/marketplaceFilters';
 import { GearStrip } from '../components/builds/PieceCount';
 import { MarketTable } from '../components/MarketOffer';
 import CategoryTabs from '../components/CategoryTabs';
@@ -95,7 +96,7 @@ export default function Home() {
       {recent.length > 0 && <section aria-labelledby="recent-title">
         <div className="home-heading"><h2 id="recent-title">Newest listings</h2>
           <Link to={`/marketplace?${new URLSearchParams(market)}`}>See all</Link></div>
-        <MarketTable label="Newest listings" items={recent} linkFor={(item, name) => `/marketplace?${new URLSearchParams({ ...market, search: name })}`} />
+        <MarketTable label="Newest listings" items={recent} linkFor={item => itemUrl(item, item.server)} />
       </section>}
     </main>
   </div>;

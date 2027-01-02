@@ -16,6 +16,10 @@
 
   /* Brand & Interactive Accents */
   --primary: #d8bf86;
+  /* Price graph. Told apart with color blindness too; check again before changing. */
+  --price-average: #b8943a;
+  --price-lowest: #4a9bd1;
+  --price-highest: #cf6a45;
   --primary-foreground: #17130a;
   --primary-hover: #efdcae;
   --primary-inset: #8d7848;

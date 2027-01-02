@@ -80,6 +80,7 @@ a.row-open { display: inline-flex; align-items: center; }
 .market-table.is-compact td.cell-item { padding-left: 44px; font-size: 16px; }
 .is-compact .row-open { min-height: 26px; }
 .is-compact .cell-guild small { display: inline; margin-left: 6px; }
+.market-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .market-message { padding: 24px 0; }
 .market-message h2, .market-saved h2 { font-size: 25px; }
 .market-detail-item h2 { font: 700 23px/1.2 var(--sans); text-transform: uppercase; }

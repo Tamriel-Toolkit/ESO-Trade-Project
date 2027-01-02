@@ -3,6 +3,7 @@ const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
 const { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchingItems, traitIds, traitName } = require('./build_gear');
+const { addItemMarketRoutes } = require('./item_market');
 const { dropUnmentionedRows, ensureResearchRows, findResearchListings } = require('./trait_research');
 
 const isTestSandboxChild = Boolean(
@@ -1207,6 +1208,8 @@ const OFFER_TRAIT = "COALESCE(NULLIF(o.trait_id, 0), it.trait_id, 0)";
 // Prices are comparable only between offers with the same quality, trait and level.
 const sameKindOfOffer = (prices, offer, trait) => `${prices}.server = ${offer}.server AND ${prices}.game_item_id = ${offer}.game_item_id
                 AND ${prices}.quality = ${offer}.quality AND ${prices}.trait_id = ${offer}.${trait} AND ${prices}.level = ${offer}.level`;
+
+addItemMarketRoutes(app, { dbGet, dbAll, matchingItems, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName });
 
 /**
  * GET /api/market/listings
