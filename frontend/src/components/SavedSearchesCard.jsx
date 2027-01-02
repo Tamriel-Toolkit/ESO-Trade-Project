@@ -16,8 +16,8 @@ export default function SavedSearchesCard({ mode, suggestedName = "", searches, 
     {mode !== "save" && (isLoading ? <p role="status">Loading saved searches…</p> : searches.length ? <ul>
       {searches.map(search => {
         const f = search.filter_params || {};
-        const market = [f.platform, f.server].filter(Boolean).join(" · ");
-        const description = [market, f.search, f.category, f.subcategory, f.set, f.trait].filter(Boolean).join(" · ");
+        const market = [f.platform, f.server].filter(Boolean).join(", ");
+        const description = [market, f.search, f.category, f.subcategory, f.set, f.trait].filter(Boolean).join(", ");
         return <li key={search.id}><button type="button" aria-label={`Apply ${search.name}`} onClick={() => onApply(search)}>
           <strong>{search.name}</strong><small>{description}</small></button>
           <button type="button" className="market-icon-button" disabled={isMutating} onClick={() => onTogglePin(search)}

@@ -139,7 +139,7 @@ export function MarketOfferDetails({ item, changed, onItemPage, onClose }) {
       <div className="market-dialog-heading"><span>{item.item_subcategory || item.item_category || "Listing"}</span>
         <button type="button" className="market-icon-button" aria-label="Close listing" onClick={onClose}><X size={20} /></button></div>
       <div className="market-detail-item"><ItemArt item={item} opened /><div><h2 id="market-detail-name" className={`quality-${item.quality || item.item_rarity}`}>{name}</h2>
-        <p>{[quality, item.level > 0 && `Item level ${item.level}`].filter(Boolean).join(" · ")}</p></div></div>
+        <p>{[quality, item.level > 0 && `Item level ${item.level}`].filter(Boolean).join(", ")}</p></div></div>
       {(meta.description || trait || meta.set?.name) && <div className="tooltip-rule" />}
       <ItemText item={item} />
       {changed && <p role="status">This listing is no longer in the results.</p>}
