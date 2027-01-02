@@ -72,19 +72,22 @@
 .ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
 .ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
 .ledger > li > ul { margin-top: 6px; border-top: 1px solid var(--border-accent); }
-.ledger label { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; cursor: pointer; }
+.ledger label { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding-block: 7px; cursor: pointer; }
 .ledger > li > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--border); }
 .ledger-skip { display: grid; place-items: center; width: 32px; min-height: 40px; color: var(--muted-foreground); }
 .ledger-skip:hover { color: var(--foreground); }
 .shopping-rest .has-action { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
 .has-action .market-link { grid-area: 1 / 2 / span 2; align-self: center; }
 .ledger input { width: 20px; height: 20px; accent-color: var(--primary); }
-.ledger-item { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
-.ledger-name { font-size: 17px; font-weight: 550; }
+/* The name gets the whole width, so it rarely wraps. What it is and its price share the line below. */
+.ledger label > :is(input, .item-slot) { grid-row: 1 / span 2; }
+.ledger-item { display: contents; line-height: 1.3; overflow-wrap: anywhere; }
+.ledger-name { grid-column: 3 / -1; align-self: end; font-size: 17px; font-weight: 550; }
 .ledger small, .shopping-rest small { font-size: 15px; color: var(--muted-foreground); }
 .ledger small b { font-weight: 500; color: var(--status-warning); }
+.ledger :is(.ledger-item small, .ledger-price) { grid-row: 2; align-self: start; line-height: 1.3; }
 .ledger-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.is-bought :is(.ledger-item, .ledger-price, .item-slot) { opacity: .5; }
+.is-bought :is(.ledger-name, small, .ledger-price, .item-slot) { opacity: .5; }
 .closest-builds { margin-top: 10px; border-top: 1px solid var(--border-accent); }
 .closest-builds li { position: relative; padding-block: 11px 13px; border-bottom: 1px solid var(--border); }
 .closest-builds a { display: block; font: 400 21px/1.25 var(--title); overflow-wrap: anywhere; }
