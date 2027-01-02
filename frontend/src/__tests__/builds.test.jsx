@@ -159,6 +159,22 @@ describe('build page', () => {
     expect(await screen.findByRole('checkbox', { name: /Ring 1/ })).not.toBeChecked();
   });
 
+  it('leaves a piece out of the plan and the total, remembers it, and puts it back', async () => {
+    deals(needed({}, offer()), needed({ slot_id: 0, slot_name: 'Head', item_name: 'Deadly Hat' }, offer({ id: 2, item_name: 'Deadly Hat', price: 100 })));
+    const view = open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave out Ring of Deadly Strike, Ring 1' }));
+    expect(screen.queryByRole('checkbox', { name: /Ring 1/ })).toBeNull();
+    expect(screen.getByText('Total').nextSibling).toHaveTextContent('100g');
+    view.unmount();
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave out Deadly Hat, Head' }));
+    expect(screen.queryByText(/None of the missing pieces/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy list' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Put back Deadly Ring, Ring 1' }));
+    expect(screen.getByRole('checkbox', { name: /Ring 1/ })).not.toBeChecked();
+    expect(screen.getByText('Total').nextSibling).toHaveTextContent('900g');
+  });
+
   it('says on each missing piece what it costs, or where it comes from', async () => {
     const robe = { ...item, slot_id: 2, slot_name: 'Chest', item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest' };
     const hat = { ...item, slot_id: 0, slot_name: 'Head', item_name: 'Deadly Hat' };

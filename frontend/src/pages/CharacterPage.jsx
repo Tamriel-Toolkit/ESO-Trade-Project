@@ -22,19 +22,23 @@ function ClosestBuilds({ character }) {
     fetchClosestBuilds(character.id).then(value => { if (active) setResult(value); });
     return () => { active = false; };
   }, [character.id]);
+  // Started builds first, then any that still need something. Finished ones only when nothing else is left.
+  const unfinished = result?.builds?.filter(build => build.worn < build.total) || [];
+  const started = unfinished.filter(build => build.worn);
+  const shown = started.length ? started : unfinished.length ? unfinished : result?.builds;
   const all = `/builds${character.class ? `?${new URLSearchParams({ class: character.class })}` : ""}`;
   return <section className="shopping" aria-labelledby="closest-title">
     <h2 id="closest-title">Shop for a build</h2>
     {!result ? <p role="status" className="shopping-note">Comparing builds…</p>
       : !result.success ? <p role="alert" className="shopping-note">Couldn’t compare builds. You can still <Link to={all}>choose one</Link>.</p>
         : !result.builds.length ? <p className="shopping-note">No builds for this class yet. <Link to="/builds">See all builds</Link></p> : <>
-          <p className="shopping-note">{result.builds[0].worn ? `The builds ${character.name} is closest to finishing.` : "Choose a build to see what it needs and what it costs."}</p>
-          <ul className="closest-builds">{result.builds.map(build => <li key={build.id}>
+          <p className="shopping-note">{started.length ? `The builds ${character.name} is closest to finishing.` : "Choose a build to see what it needs and what it costs."}</p>
+          <ul className="closest-builds">{shown.map(build => <li key={build.id}>
             <Link to={`/builds/${build.id}?character=${character.id}`}>{build.title}</Link>
-            <small>{build.role}, wears {build.worn} of {build.total}, {build.can_buy} to buy</small>
+            <small>{build.role}, wears {build.worn} of {build.total}, {build.can_buy ? `${build.can_buy} to buy` : build.worn === build.total ? "complete" : "nothing to buy"}</small>
             <PieceCount worn={build.worn} total={build.total} />
           </li>)}</ul>
-          {result.total > result.builds.length && <Link to={all} className="market-link">All {result.total} builds</Link>}
+          {result.total > shown.length && <Link to={all} className="market-link">All {result.total} builds</Link>}
         </>}
   </section>;
 }

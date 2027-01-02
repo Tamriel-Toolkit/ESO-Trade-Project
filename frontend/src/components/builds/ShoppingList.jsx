@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { X } from "lucide-react";
 import Gold from "@/components/Gold";
 import { bySource, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
-import { boughtSlots, saveBoughtSlots } from "@/lib/shoppingMemory";
+import { markedSlots, saveMarkedSlots } from "@/lib/shoppingMemory";
 import { ItemSlot } from "./GearSheet";
 
 const MODES = { cheapest: "Cheapest", fewest: "Fewest stops" };
@@ -16,20 +17,23 @@ function daysAgo(seconds) {
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
 export function ShoppingList({ title, buildId, characterId, userId, slots, items, server }) {
   const [mode, setMode] = useState("cheapest");
-  const [bought, setBought] = useState(() => boughtSlots(userId, buildId, characterId));
+  const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
+  const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
   const [copied, setCopied] = useState("");
-  const plan = useMemo(() => planShopping(slots, mode), [slots, mode]);
+  const wanted = useMemo(() => slots.filter(slot => !skipped.has(slot.slot_id)), [slots, skipped]);
+  const leftOut = slots.filter(slot => skipped.has(slot.slot_id));
+  const plan = useMemo(() => planShopping(wanted, mode), [wanted, mode]);
   const itemAt = new Map(items.map(item => [item.slot_id, item]));
-  const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(slots, key) }));
+  const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(wanted, key) }));
   const pieces = plan.stops.flatMap(stop => stop.pieces);
   const left = pieces.filter(({ slot }) => !bought.has(slot.slot_id)).reduce((sum, { listing }) => sum + listing.price, 0);
   const otherTraits = pieces.filter(({ listing }) => !listing.trait_matches).length;
 
-  function toggle(slotId) {
-    const next = new Set(bought);
+  function toggle(mark, slotId) {
+    const next = new Set(mark === "bought" ? bought : skipped);
     if (!next.delete(slotId)) next.add(slotId);
-    setBought(next);
-    saveBoughtSlots(userId, buildId, characterId, next);
+    (mark === "bought" ? setBought : setSkipped)(next);
+    saveMarkedSlots(mark, userId, buildId, characterId, next);
   }
   async function copy() {
     try {
@@ -52,12 +56,13 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
             const done = bought.has(slot.slot_id);
             return <li key={slot.slot_id} className={done ? "is-bought" : undefined}>
               <label>
-                <input type="checkbox" checked={done} onChange={() => toggle(slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
+                <input type="checkbox" checked={done} onChange={() => toggle("bought", slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
                 <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />
                 <span className="ledger-item"><span className={`ledger-name quality-${listing.quality}`}>{listing.item_name}</span>
                   <small>{slot.slot_name}, {listing.trait_matches ? listing.trait_name || "no trait" : <b>{listing.trait_name || "no trait"} instead of {slot.wanted_trait}</b>}, {daysAgo(listing.seen_at)}</small></span>
                 <span className="ledger-price"><Gold value={listing.price} /></span>
-              </label></li>;
+              </label>
+              <button type="button" className="ledger-skip" title="Leave out" aria-label={`Leave out ${listing.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}><X size={16} aria-hidden="true" /></button></li>;
           })}</ul>
         </li>)}
       </ol>
@@ -68,7 +73,10 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
       {otherTraits > 0 && <p className="shopping-note">{otherTraits === 1 ? "1 piece has" : `${otherTraits} pieces have`} a different trait because nobody sells the right one.</p>}
       <p className="shopping-note">Listings may have sold since they were last seen.</p>
       <div className="shopping-actions"><button type="button" className="market-secondary" onClick={copy}>Copy list</button><span role="status">{copied}</span></div>
-    </> : <p className="shopping-empty">None of the missing pieces are for sale in {server === "EU" ? "Europe" : "North America"} right now.</p>}
+    </> : wanted.length > 0 && <p className="shopping-empty">None of the missing pieces are for sale in {server === "EU" ? "Europe" : "North America"} right now.</p>}
+    {leftOut.length > 0 && <section className="shopping-rest"><h3>Left out</h3>
+      <ul>{leftOut.map(slot => <li key={slot.slot_id} className="is-left-out"><span>{slot.item_name}</span><small>{slot.slot_name}</small>
+        <button type="button" className="market-link" aria-label={`Put back ${slot.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}>Put back</button></li>)}</ul></section>}
     {plan.notListed.length > 0 && <section className="shopping-rest"><h3>Not listed right now</h3>
       <ul>{plan.notListed.map(slot => <li key={slot.slot_id}><Link to={buildMarketplaceUrl({ ...itemAt.get(slot.slot_id), trait_name: "" }, server)}>{slot.item_name}</Link><small>{slot.slot_name}{slot.wanted_trait && `, ${slot.wanted_trait}`}</small></li>)}</ul></section>}
     {plan.notSold.length > 0 && <section className="shopping-rest"><h3>Can’t be bought</h3>

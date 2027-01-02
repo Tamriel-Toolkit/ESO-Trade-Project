@@ -87,6 +87,26 @@ describe('characters', () => {
     expect(screen.getByRole('link', { name: 'Trait research' })).toHaveAttribute('href', '/traits?character=1');
   });
 
+  it('offers started builds first, then others, and finished ones only when nothing else is left', async () => {
+    const build = (id, title, worn, can_buy) => ({ id, title, role: 'Healer', worn, total: 12, can_buy });
+    mocks.fetchClosestBuilds.mockResolvedValue({ success: true, total: 3, builds: [build(3, 'Finished', 12, 0), build(4, 'Started', 2, 0), build(5, 'Not started', 0, 9)] });
+    const view = open('/characters/1');
+    expect(await screen.findByText('Healer, wears 2 of 12, nothing to buy')).toBeVisible();
+    expect(screen.queryByText('Finished')).toBeNull();
+    expect(screen.queryByText('Not started')).toBeNull();
+    expect(screen.getByRole('link', { name: 'All 3 builds' })).toBeVisible();
+    view.unmount();
+    mocks.fetchClosestBuilds.mockResolvedValue({ success: true, total: 2, builds: [build(3, 'Finished', 12, 0), build(5, 'Not started', 0, 9)] });
+    const other = open('/characters/1');
+    expect(await screen.findByText('Not started')).toBeVisible();
+    expect(screen.queryByText('Finished')).toBeNull();
+    expect(screen.getByText(/Choose a build to see/)).toBeVisible();
+    other.unmount();
+    mocks.fetchClosestBuilds.mockResolvedValue({ success: true, total: 1, builds: [build(3, 'Finished', 12, 0)] });
+    open('/characters/1');
+    expect(await screen.findByText('Healer, wears 12 of 12, complete')).toBeVisible();
+  });
+
   it('keeps the gear when builds can’t be compared, and says when a character has none', async () => {
     mocks.fetchClosestBuilds.mockResolvedValue({ success: false });
     const view = open('/characters/1');
