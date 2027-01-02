@@ -134,6 +134,18 @@
 .trip > footer div { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .trip > footer button { justify-content: center; min-height: 52px; font-size: 18px; }
 .trip > footer button:disabled { opacity: .4; }
+/* A phone on its side: one row for what is left to pay and the buttons, so the pieces keep the height. */
+@media (max-height: 480px) {
+  .trip { grid-template-columns: minmax(0, 860px); padding-block: 4px 8px; }
+  .trip-stop { padding-block: 10px; }
+  .trip h2 { font-size: 26px; }
+  .trip-stop > p { margin-top: 2px; font-size: 16px; }
+  .trip-stop > ul { margin-top: 8px; }
+  .trip > footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 8px; }
+  .trip > footer p { gap: 12px; margin: 0; }
+  .trip > footer div { flex: 0 1 380px; margin-left: auto; }
+  .trip > footer button { min-height: 44px; }
+}
 .ledger { display: grid; gap: 18px; }
 .ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
 .ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
