@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useRegroup } from "@/hooks/useRegroup";
 import { X } from "lucide-react";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
@@ -40,9 +41,11 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   const pieces = plan.stops.flatMap(stop => stop.pieces);
   const left = pieces.filter(({ slot }) => !bought.has(slot.slot_id)).reduce((sum, { listing }) => sum + listing.price, 0);
   const counting = useCounting(left);
+  const [ledger, remember] = useRegroup();
   const otherTraits = pieces.filter(({ listing }) => !listing.trait_matches).length;
 
   function toggle(mark, slotId) {
+    if (mark === "skipped") remember();
     const next = new Set(mark === "bought" ? bought : skipped);
     if (!next.delete(slotId)) next.add(slotId);
     (mark === "bought" ? setBought : setSkipped)(next);
@@ -68,15 +71,15 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     {wrongTrait(null) && <p className="shopping-note">Already worn with another trait: {wrongTrait(null)}. A Transmute Station can change it if the character knows the trait.</p>}
     {plan.stops.length > 0 ? <>
       {choices[0].stops.length !== choices[1].stops.length && <div className="shopping-modes" role="group" aria-label="Plan the trip by">
-        {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}
+        {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => { remember(); setMode(key); }}>{label}
           <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></button>)}</div>}
-      <ol className="ledger">
+      <ol className="ledger" ref={ledger}>
         {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
-          <h3>{stop.location || "Unknown location"}</h3>
-          <p>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : stop.seen && `, ${stop.seen}`}</p>
+          <h3 data-row={`${stop.key}:name`}>{stop.location || "Unknown location"}</h3>
+          <p data-row={`${stop.key}:guild`}>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : stop.seen && `, ${stop.seen}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
             const done = bought.has(slot.slot_id);
-            return <li key={slot.slot_id} className={done ? "is-bought" : undefined} {...marks(slot.slot_id, onPoint)}>
+            return <li key={slot.slot_id} data-row={slot.slot_id} className={done ? "is-bought" : undefined} {...marks(slot.slot_id, onPoint)}>
               <label>
                 <input type="checkbox" checked={done} onChange={event => buy(event, slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
                 <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />
