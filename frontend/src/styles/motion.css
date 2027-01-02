@@ -53,6 +53,12 @@
 .ledger .is-done h3 { opacity: .6; }
 .ledger :is(h3, .ledger-name, small, .ledger-price, .item-slot) { transition: opacity .25s, text-decoration-color .25s; }
 
+/* Each price drops onto the line, the cheapest first. */
+.price-track .price-usual { transform-origin: left; animation: widen .35s ease-out; }
+.price-track i { animation: drop .28s calc(.15s + var(--order) * 45ms) ease-in backwards; }
+@keyframes widen { from { transform: scaleX(0); } }
+@keyframes drop { from { opacity: 0; translate: 0 -18px; } }
+
 /* Price lines draw themselves from the oldest day to the newest. */
 .price-line { animation: draw 1s ease-out; }
 @keyframes draw { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }

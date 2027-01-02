@@ -6,6 +6,7 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
 import { tipFor } from "@/lib/itemTip";
 import { useArtFlight } from "@/lib/artFlight";
+import { PriceScale } from "@/components/items/PriceScale";
 import Gold from "@/components/Gold";
 import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
 
@@ -89,7 +90,7 @@ export function MarketTable({ items, sort, onSort, compact, label, ...rowProps }
 const typical = value => (value >= 100 ? Math.round(value) : value);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-export function TypicalPrice({ item, unit }) {
+export function TypicalPrice({ item, unit, prices = unit > 0 ? [unit] : [] }) {
   const count = item.price_sample_count || 0;
   if (!item.typical_price) return <p className="market-detail-note">Not enough data for a typical price yet. {count === 1 ? "1 listing" : `${count} listings`} seen.</p>;
   const difference = unit > 0 ? Math.round((1 - unit / item.typical_price) * 100) : 0;
@@ -99,6 +100,7 @@ export function TypicalPrice({ item, unit }) {
       <div><dt>Typical asking price</dt><dd><Gold value={typical(item.typical_price)} /> each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
       <div><dt>Usual range</dt><dd><Gold value={typical(item.typical_low_price)} /> – <Gold value={typical(item.typical_high_price)} /></dd></div>
     </dl>
+    <PriceScale low={item.typical_low_price} typical={item.typical_price} high={item.typical_high_price} prices={prices} label={unit > 0 ? "This listing" : "For sale now"} />
     <p className="market-detail-note">From {count.toLocaleString()} listings seen {first === last ? `on ${first}` : `from ${first} to ${last}`}. Same quality, trait and level.</p>
   </section>;
 }

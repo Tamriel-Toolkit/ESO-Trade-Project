@@ -137,6 +137,16 @@ describe('price graph', () => {
   });
 });
 
+it('places each price for sale on the usual range, and counts the ones too high to fit', async () => {
+  const listing = (listing_id, price) => ({ ...answer().listings[0], listing_id, price, total_price: price });
+  api.fetchItemMarket.mockResolvedValue(answer({ listings: [listing(1, 800), listing(2, 1400), listing(3, 90000)], total: 3 }));
+  open();
+  const scale = (await screen.findByText('1 listing costs too much to fit here.')).closest('.price-scale');
+  const places = selector => [...scale.querySelectorAll(`.price-track ${selector}`)].map(mark => Math.round(parseFloat(mark.style.left)));
+  expect(places('i').sort((a, b) => a - b)).toEqual([0, 50]);
+  expect(places('.price-typical')).toEqual([33]);
+});
+
 it('rounds a typical price to whole gold, except for very cheap items', () => {
   const view = typical_price => render(<TypicalPrice item={{ typical_price, typical_low_price: typical_price, typical_high_price: typical_price, price_sample_count: 5, price_first_seen_at: 1, price_last_seen_at: 1 }} />);
   const first = view(22395.5);

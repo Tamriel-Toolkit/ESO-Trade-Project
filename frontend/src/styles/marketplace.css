@@ -190,3 +190,18 @@ a.row-open { display: inline-flex; align-items: center; }
   .market-field select { padding-inline: 4px 0; }
   .market-advanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* The prices for sale on a line, with the usual range as a band. */
+.price-scale { margin-block: 18px 8px; font-size: 16px; color: var(--muted-foreground); }
+.price-track { position: relative; height: 34px; margin-inline: 7px; background: linear-gradient(var(--border-accent), var(--border-accent)) center / 100% 1px no-repeat; }
+.price-track > * { position: absolute; }
+.price-track .price-usual { top: 11px; height: 12px; }
+.price-usual { background: color-mix(in srgb, var(--primary) 26%, var(--recess)); border: 1px solid var(--border-accent); }
+.price-track .price-typical { top: 3px; height: 28px; translate: -50%; }
+.price-typical { width: 2px; background: var(--foreground); }
+.price-scale i { width: 11px; height: 11px; background: var(--coin); border: 1px solid var(--recess); rotate: 45deg; }
+.price-track i { top: 11.5px; margin-left: -5.5px; }
+.price-scale p { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 4px; }
+.price-scale p > span { display: inline-flex; align-items: center; gap: 9px; }
+.price-scale p .price-usual { width: 20px; height: 10px; }
+.price-scale p .price-typical { height: 16px; }
