@@ -3,16 +3,18 @@ import { Link, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
 import Navbar from "@/components/ui/navbar";
+import CategoryTabs from "@/components/CategoryTabs";
+import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { GearStrip } from "@/components/builds/PieceCount";
 import { Pager } from "@/components/Pager";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
+import { CLASSES } from "@/lib/characters";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/build-page.css";
 
 const PAGE_SIZE = 25;
-const CLASSES = ["Arcanist", "Dragonknight", "Necromancer", "Nightblade", "Sorcerer", "Templar", "Warden"];
 const ROLES = ["Magicka DPS", "Stamina DPS", "Tank", "Healer", "Solo / Arena", "PvP"];
 const SOURCES = { players: "Players", examples: "Examples" };
 const SORTS = { newest: "Newest", examples: "Examples first", title: "Name, A to Z" };
@@ -87,6 +89,7 @@ export function BuildExplorer() {
         <h1>Builds</h1>
         <Link to="/builds/new" className="market-secondary">New build</Link>
       </div>
+      <CategoryTabs label="Class" all="Any class" categories={CLASSES} value={filters.class} onChange={value => update({ class: value })} Emblem={ClassEmblem} />
       <section className="market-controls" aria-label="Search builds">
         <form role="search" className="market-search-form" onSubmit={event => {
           event.preventDefault();
@@ -98,7 +101,6 @@ export function BuildExplorer() {
             <input id="build-query" type="search" maxLength={160} value={draft} onChange={event => setDraft(event.target.value)} />
             <button type="submit">Search</button></div>
         </form>
-        <MarketSelect label="Class" empty="Any" value={filters.class} options={CLASSES} onChange={value => update({ class: value })} />
         <MarketSelect label="Role" empty="Any" value={filters.role} options={ROLES} onChange={role => update({ role })} />
         <MarketSelect label="From" empty="Anyone" value={filters.from} options={SOURCES} onChange={from => update({ from })} />
         <MarketSelect label="Sort" value={sort} options={SORTS} onChange={sort => update({ sort })} />

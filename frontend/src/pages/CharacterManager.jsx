@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useAuth } from "@/context/AuthContext";
 import { deleteCharacter, fetchCharacters } from "@/api/api";
+import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
 import { GameAccounts } from "@/components/character/GameAccounts";
@@ -74,7 +75,7 @@ export default function CharacterManager() {
         {error && <div role="alert" className="market-message"><h2>{characters ? "That didn’t work" : "Couldn’t load your characters"}</h2><p>{error}</p>
           <button className="market-secondary" onClick={load}>Try again</button></div>}
         {characters && (shown.length ? <ul className="character-list" aria-label="Characters">{shown.map(character => <li key={character.id}>
-          <div className="character-name"><Link id={`character-${character.id}`} to={`/characters/${character.id}`} onClick={() => remember(`character-${character.id}`)}>{character.name}</Link>
+          <ClassEmblem name={character.class} /><div className="character-name"><Link id={`character-${character.id}`} to={`/characters/${character.id}`} onClick={() => remember(`character-${character.id}`)}>{character.name}</Link>
             <small>{characterFacts(character).join(", ")}</small></div>
           <Worn gear={character.gear} />
           <Link to={`/traits?character=${character.id}`} className="character-research" aria-label={`Trait research for ${character.name}`}>
