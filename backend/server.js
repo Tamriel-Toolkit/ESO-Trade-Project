@@ -56,6 +56,7 @@ const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
 const { addBuildCostRoutes } = require("./build_costs");
 const { glyphsNeeded } = require("./enchantments");
+const { materialsNeeded } = require("./upgrades");
 const { pieceProblem, setSlots } = require("./set_slots");
 const { createModeration, notSuspended } = require("./moderation");
 const { accountName, createGameAccounts, forgetCharacters, uploadedCharacter } = require("./game_accounts");
@@ -2502,7 +2503,8 @@ app.get("/api/builds/:id/diff/:character_id", ownCharacterFromPath, async (req, 
             missing_count: missingCount,
             completion_rate: completionRate,
             slot_diffs: slotDiffs,
-            glyphs: await glyphsNeeded(slotDiffs, { dbAll, server, level: character.level })
+            glyphs: await glyphsNeeded(slotDiffs, { dbAll, server, level: character.level }),
+            materials: await materialsNeeded(slotDiffs, { dbAll, server })
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

@@ -205,16 +205,20 @@ describe('build page', () => {
 
   it('says which worn pieces need another enchantment, and what the glyph costs', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
-    mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', status: 'matched', equipped_item: { item_name: 'Deadly Ring', enchantment_description: 'Adds 169 |cffffffMagicka|r Recovery.' } }],
-      glyphs: [{ name: 'Truly Superb Glyph of Increase Physical Harm', wanted: 'Weapon and Spell Damage', slots: [9], offer: { game_item_id: 44, price: 1500, location: 'Mournhold', guild_name: 'Glyph Guild' } }, { name: 'Reduce Cost', wanted: 'Reduce Cost', slots: [9], offer: null }] });
+    mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', status: 'matched', equipped_item: { item_name: 'Deadly Ring', quality: 4, enchantment_description: 'Adds 169 |cffffffMagicka|r Recovery.' } }],
+      glyphs: [{ name: 'Truly Superb Glyph of Increase Physical Harm', wanted: 'Weapon and Spell Damage', slots: [9], offer: { game_item_id: 44, price: 1500, location: 'Mournhold', guild_name: 'Glyph Guild' } }, { name: 'Reduce Cost', wanted: 'Reduce Cost', slots: [9], offer: null }],
+      materials: [{ name: 'Chromium Plating', slots: [9], offer: { game_item_id: 45, price: 90000, location: 'Alinor', guild_name: 'Mats' } }] });
     deals();
     open();
     const list = (await screen.findByRole('heading', { name: 'Enchantments to change' })).closest('section');
     expect([...list.querySelectorAll('li')].map(row => row.textContent)).toEqual(['Truly Superb Glyph of Increase Physical HarmRing 1Mournhold, Glyph Guildfrom 1,500g', 'Reduce CostRing 1Not listed']);
     expect(within(list).getByRole('link')).toHaveAttribute('href', '/items/44?server=NA');
     const gear = within(screen.getByRole('region', { name: 'Gear' }));
-    expect(gear.getByText('Deadly Ring').closest('summary')).toHaveTextContent(/Worn.*Other enchantment/);
+    const materials = screen.getByRole('heading', { name: 'Materials to raise quality' }).closest('section');
+    expect(materials.querySelector('li')).toHaveTextContent('Chromium PlatingRing 1Alinor, Matsfrom 90,000g each');
+    expect(gear.getByText('Deadly Ring').closest('summary')).toHaveTextContent(/Worn.*Other enchantment.*Lower quality/);
     await userEvent.click(gear.getByText('Deadly Ring'));
+    expect(gear.getByText('Quality now').nextSibling).toHaveTextContent('Epic');
     expect(gear.getByText('Enchantment now').nextSibling).toHaveTextContent('Adds 169 Magicka Recovery.');
   });
 

@@ -89,12 +89,12 @@ export function bySource(slots) {
 }
 
 /** The list as plain text, for a notes app or a message to a friend. */
-export function shoppingText(title, plan, bought = new Set(), glyphs = []) {
+export function shoppingText(title, plan, bought = new Set(), extras = []) {
   const lines = plan.stops.map(stop => {
     const pieces = stop.pieces.filter(({ slot }) => !bought.has(slot.slot_id));
     return pieces.length && [`${[stop.guild, stop.location].filter(Boolean).join(', ') || 'Unknown trader'}`,
       ...pieces.map(({ listing }) => `- ${[listing.item_name, listing.trait_name].filter(Boolean).join(', ')}: ${Math.round(listing.price).toLocaleString()}g`)].join('\n');
   }).filter(Boolean);
-  const listed = glyphs.filter(({ offer }) => offer).map(({ name, offer }) => `- ${name}: ${Math.round(offer.price).toLocaleString()}g, ${[offer.guild_name, offer.location].filter(Boolean).join(', ') || 'Unknown trader'}`);
-  return [title, ...lines, listed.length && ['Enchantments', ...listed].join('\n')].filter(Boolean).join('\n\n');
+  const rest = extras.map(([heading, rows = []]) => [heading, rows.filter(({ offer }) => offer).map(({ name, offer }) => `- ${name}: ${Math.round(offer.price).toLocaleString()}g, ${[offer.guild_name, offer.location].filter(Boolean).join(', ') || 'Unknown trader'}`)]);
+  return [title, ...lines, ...rest.map(([heading, listed]) => listed.length && [heading, ...listed].join('\n'))].filter(Boolean).join('\n\n');
 }

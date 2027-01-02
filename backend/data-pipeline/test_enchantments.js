@@ -63,6 +63,14 @@ test('a build page names the glyphs a character needs, with the cheapest one for
     const { body } = await call('GET', path);
     assert.equal(body.matched_count, 3, 'an enchantment never changes what counts as worn');
     assert.deepEqual(body.glyphs, [{ name: 'Truly Superb Glyph of Magicka', wanted: 'Max Magicka', slots: [2, 3], offer: { game_item_id: 710001, price: 700, location: 'Cheap City', guild_name: 'Cheap Guild' } }]);
+    // This gear came without a quality, so nothing is said about it. Two steps need two materials.
+    assert.deepEqual(body.materials, []);
+    await query(sandbox.dbPath, "INSERT INTO items (game_item_id, name, category, metadata) VALUES (710004, 'Dreugh Wax^p', 'Materials', '{}')");
+    assert.equal((await call('POST', '/api/market/upload-scans', { lifecycle_version: 1, server: 'NA', purchases: [], observations: [{ ...listing(4, 710004, 9000), item_name: 'Dreugh Wax', quantity: 2 }] })).status, 200);
+    await query(sandbox.dbPath, 'UPDATE build_items SET quality = 5 WHERE build_id = ? AND slot_id IN (0, 2)', [build.id]);
+    await query(sandbox.dbPath, 'UPDATE character_gear SET quality = CASE slot_id WHEN 0 THEN 3 ELSE 4 END WHERE character_id = ?', [character_id]);
+    assert.deepEqual((await call('GET', path)).body.materials, [{ name: 'Elegant Lining', slots: [0], offer: null },
+        { name: 'Dreugh Wax', slots: [0, 2], offer: { game_item_id: 710004, price: 4500, location: 'City', guild_name: 'Guild' } }]);
     assert.equal((await call('GET', `${path}?server=EU`)).body.glyphs[0].offer, null);
     assert.equal((await call('GET', `${path}?server=XX`)).status, 400);
     await query(sandbox.dbPath, 'UPDATE characters SET level = 20 WHERE id = ?', [character_id]);
