@@ -14,7 +14,7 @@ const auth = vi.hoisted(() => ({ user: null }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../components/theme-provider', () => ({
   useTheme: () => {
-    const [serverLocation, setServerLocation] = React.useState('NA');
+    const [serverLocation, setServerLocation] = React.useState(() => localStorage.getItem('eso-server-location') || 'NA');
     const [platform, setPlatform] = React.useState('PC');
     return { serverLocation, platform, setServerLocation, setPlatform };
   },
@@ -219,6 +219,16 @@ describe('marketplace preference behavior', () => {
     expect(screen.getByRole('checkbox', { name: 'Deals only (33% below typical or better)' })).toBeChecked();
     // The client must not truncate or re-filter results returned by the API.
     expect(screen.getByRole('button', { name: 'Details for Coup De Grâce Ring' })).toBeVisible();
+  });
+
+  it('opens the market chosen in Settings from the menu, and a link with filters as it was shared', async () => {
+    localStorage.setItem('eso-server-location', 'EU');
+    const { unmount } = openMarket('/marketplace');
+    expect(await screen.findByRole('button', { name: 'Show North America' })).toBeVisible();
+    expect(api.fetchMarketListings).not.toHaveBeenCalled();
+    unmount();
+    openMarket('/marketplace?search=Ring');
+    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', search: 'Ring' })));
   });
 
   it('changes the layout immediately without an unnecessary API request', async () => {
