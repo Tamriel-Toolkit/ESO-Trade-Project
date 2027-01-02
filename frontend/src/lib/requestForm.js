@@ -45,12 +45,15 @@ export function requestUrl({ item_name, trait_name, quality }, server) {
   return `/requests/new?${params}`;
 }
 
+/** A crafter is only needed for a set or a style the item doesn't come with. Otherwise anyone who has one can sell it. */
+const needsCrafter = (item, { style }) => Boolean(item.kind) && !(item.set && (item.kind === "jewelry" || style === STYLES[0]));
+
 /** What the server stores. */
 export function requestPayload({ item, choices, server, offer, handle, note }) {
   const gear = Boolean(item.kind);
   const [level_req, cp_req] = gear ? LEVEL_VALUES[choices.level] : LEVEL_VALUES.CP160;
   return {
-    request_type: gear ? "CRAFTING" : "WTB", server, buyer_display_handle: handle.trim(), game_item_id: itemId(item, choices), item_name: item.name,
+    request_type: needsCrafter(item, choices) ? "CRAFTING" : "WTB", server, buyer_display_handle: handle.trim(), game_item_id: itemId(item, choices), item_name: item.name,
     category: item.category, subcategory: item.subcategory, quantity: gear ? 1 : Number(choices.quantity), quality: Number(choices.quality),
     trait_name: gear ? choices.trait : null, style_name: gear ? choices.style : null, set_name: (gear && choices.set) || null, level_req, cp_req,
     offered_gold_price: Number(offer), delivery_notes: note.trim(),
