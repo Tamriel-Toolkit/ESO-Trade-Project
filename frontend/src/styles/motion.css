@@ -75,6 +75,9 @@
 /* Each price drops onto the line, the cheapest first. */
 .price-track .price-usual { transform-origin: left; animation: widen .35s ease-out; }
 .price-track i { animation: drop .28s calc(.15s + var(--order) * 45ms) ease-in backwards; }
+/* Pointing at a listing picks out its price on the line. */
+.price-track i { transition: scale .2s ease-out, background-color .2s; }
+.price-track i.is-pointed { z-index: 1; scale: 1.7; background-color: var(--foreground); }
 @keyframes widen { from { transform: scaleX(0); } }
 @keyframes drop { from { opacity: 0; translate: 0 -18px; } }
 

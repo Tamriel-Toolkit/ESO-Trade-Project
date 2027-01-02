@@ -40,6 +40,7 @@
 .price-grid { stroke: var(--border); }
 .price-cursor { stroke: var(--muted-foreground); }
 .price-line path { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.price-line .price-gap { stroke-dasharray: 1 6; opacity: .7; }
 .price-line circle { fill: var(--line); }
 .price-line .price-dot { stroke: var(--background); stroke-width: 2; }
 .price-empty { display: grid; place-items: center; min-height: 160px; margin-block: 14px; border-block: 1px solid var(--border); color: var(--muted-foreground); }

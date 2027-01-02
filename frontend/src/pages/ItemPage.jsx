@@ -45,6 +45,7 @@ export default function ItemPage() {
   const [state, setState] = useState({});
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState(null);
+  const [pointed, setPointed] = useState(null);
   const server = SERVERS[params.get("server")] ? params.get("server") : SERVERS[serverLocation] ? serverLocation : "NA";
   const query = new URLSearchParams({ server });
   for (const key of ["quality", "trait", "level"]) if (params.get(key)) query.set(key, params.get(key));
@@ -98,13 +99,13 @@ export default function ItemPage() {
                 {chosen && <VariantPicker variants={variants} chosen={chosen} onChoose={choose} />}
                 <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => change("server", value)} />
               </div>
-              {chosen ? <TypicalPrice key={state.request} item={chosen} prices={listings.map(listing => listing.price)} /> : <p className="market-detail-note">{variants.length ? "This combination hasn’t been seen for sale." : `Nobody has shared a listing for this item in ${SERVERS[server]} yet.`}
+              {chosen ? <TypicalPrice key={state.request} item={chosen} prices={listings.map(listing => listing.price)} pointed={pointed} /> : <p className="market-detail-note">{variants.length ? "This combination hasn’t been seen for sale." : `Nobody has shared a listing for this item in ${SERVERS[server]} yet.`}
                 {variants.length > 0 && <> <button type="button" className="market-link" onClick={() => choose(variants[0])}>Show the most common one</button></>}</p>}
             </section>
           </div>
           <section className="item-offers" aria-labelledby="offers-title">
             <div className="item-heading"><h2 id="offers-title">For sale now</h2><Link to={search} className="market-link">Every trait and quality</Link></div>
-            {listings.length ? <><MarketTable label="For sale now" items={listings} onOpen={setSelected} />
+            {listings.length ? <><MarketTable label="For sale now" items={listings} onOpen={setSelected} onPoint={setPointed} />
               {total > listings.length && <p className="market-detail-note">The {listings.length} cheapest of {total}.</p>}</>
               : <p className="market-detail-note">None for sale right now. <Link className="market-link" to={requestUrl({ ...shown, item_name: item.item_name }, server)}>Request it from other players</Link></p>}
           </section>

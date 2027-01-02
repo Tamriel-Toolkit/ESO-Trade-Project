@@ -97,12 +97,13 @@ describe('price graph', () => {
     expect(api.fetchItemMarket).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves a gap for days without listings instead of joining them', async () => {
+  it('crosses days without listings with a dotted line only, and says so', async () => {
     open();
     await screen.findByRole('slider');
     const average = document.querySelector('[data-line=average]');
-    expect(average.querySelectorAll('path')).toHaveLength(1);
-    expect(average.querySelector('path').getAttribute('d').match(/[ML]/g)).toEqual(['M', 'L']);
+    expect(average.querySelectorAll('path:not(.price-gap)')).toHaveLength(1);
+    expect(average.querySelectorAll('.price-gap')).toHaveLength(1);
+    expect(screen.getByText(/Dotted lines cross days without listings/)).toBeVisible();
     expect(average.querySelectorAll('circle:not(.price-dot)')).toHaveLength(1);
   });
 
@@ -145,6 +146,11 @@ it('places each price for sale on the usual range, and counts the ones too high 
   const places = selector => [...scale.querySelectorAll(`.price-track ${selector}`)].map(mark => Math.round(parseFloat(mark.style.left)));
   expect(places('i').sort((a, b) => a - b)).toEqual([0, 50]);
   expect(places('.price-typical')).toEqual([33]);
+  const [, second] = within(screen.getByRole('table', { name: 'For sale now' })).getAllByRole('button');
+  fireEvent.focus(second);
+  expect(places('.is-pointed')).toEqual([50]);
+  fireEvent.blur(second);
+  expect(places('.is-pointed')).toEqual([]);
 });
 
 it('rounds a typical price to whole gold, except for very cheap items', () => {

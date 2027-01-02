@@ -40,7 +40,7 @@ The reference is ESO's own inventory, guild store and item tooltips.
 - Long forms are pages, not pop-ups. One line per thing, problems beside the field, and a draft kept on the device when there is a lot to fill in.
 - Pop-ups are for a quick choice or a closer look, like picking a set or opening a listing.
 - Steps are numbered with large title numerals. Nothing else is numbered.
-- Price lines use `--price-average`, `--price-lowest` and `--price-highest`. Each line also has a label, and days without data are gaps.
+- Price lines use `--price-average`, `--price-lowest` and `--price-highest`. Each line also has a label, and days without data are crossed by a dotted line, never a solid one.
 - Every page's title starts at the same left edge.
 - Lists are near-black panels on a slightly warmer page. One thin line separates rows. Lines that fade at both ends (`--rule`) belong under the page header and inside item details.
 - Lists of things with prices are tables on wide screens and two-line rows on phones.
@@ -107,7 +107,7 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 
 ## Item tooltips
 
-A build's gear is shown large only at the top of the home page (`components/builds/GearBoard.jsx`): worn pieces lit, needed ones dimmed with a dashed edge. Where a typical price is known, `components/items/PriceScale.jsx` marks the prices for sale against the usual range. Both repeat what the text says, so screen readers skip them.
+A build's gear is shown large only at the top of the home page (`components/builds/GearBoard.jsx`): worn pieces lit, needed ones dimmed with a dashed edge. Where a typical price is known, `components/items/PriceScale.jsx` marks the prices for sale against the usual range. Both repeat what the text says, so screen readers skip them. Where two parts of a page show the same thing, pointing at one picks it out in the other: a listing and its mark on the price line, a set's name and its pieces in the gear sheet. It works with the keyboard too and only adds to what the text says.
 
 Pointing at item art with a mouse shows the item as the game does. Put `ref={tipFor(item)}` from `lib/itemTip.js` on new item art; `ItemSlot` and the listing art already do. The tooltip is hidden from screen readers and never appears on touch, so everything in it must also be on the page that the item links to.
 
