@@ -24,9 +24,9 @@ async function fixture(t) {
     }
     const { headers } = await signIn(base, { user_id: 1 });
     let uid = 0;
-    const listing = (id, total_price, trait_id) => ({
+    const listing = (id, total_price, trait_id, guild_name = 'Shop Guild') => ({
         uid: String(++uid), guild_id: '88', game_item_id: id, item_name: ITEMS.find(item => item[0] === id)[1], seller_name: `@S${uid}`, total_price,
-        quantity: 1, guild_name: 'Shop Guild', location: 'Test City', level: 50, quality: 4, trait_id, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
+        quantity: 1, guild_name, location: 'Test City', level: 50, quality: 4, trait_id, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
     });
     const post = async (path, body) => {
         const response = await fetch(base + path, { method: 'POST', headers: headers(path), body: JSON.stringify(body) });
@@ -96,6 +96,14 @@ test('only correct pieces are skipped; empty, wrong item and wrong trait slots a
     assert.equal(total_estimated_gold, 500 + 900 + 1000 + 800);
     assert.equal(different_trait_count, 0);
     assert.equal((await fetch(`${base}/api/builds/${build.id}/deals?server=X'`)).status, 400);
+});
+
+test('a trader is offered even when another one has a dozen cheaper pieces', async t => {
+    const { sell, shop } = await fixture(t);
+    await sell([...Array.from({ length: 14 }, (_, index) => [700001, 100 + index, 18]), ...[900, 901, 902].map(price => [700001, price, 18, 'Far Guild'])]);
+    const { listings } = (await shop()).slots.Head;
+    assert.deepEqual(listings.map(({ guild_name, price }) => [guild_name, price]),
+        [...Array.from({ length: 12 }, (_, index) => ['Shop Guild', 100 + index]), ['Far Guild', 900], ['Far Guild', 901]]);
 });
 
 test('two rings need two listings, and a different trait is reported', async t => {

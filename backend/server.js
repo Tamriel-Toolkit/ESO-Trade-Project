@@ -2568,7 +2568,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
 
             const wanted = matchingItems(item);
             const wantedTraits = traitIds(item.trait_name);
-            const traitMatches = wantedTraits.length ? `trait_id IN (${wantedTraits.join(", ")})` : "1";
+            const traitMatches = wantedTraits.length ? `offers.trait_id IN (${wantedTraits.join(", ")})` : "1";
             const rawListings = await dbAll(`
                 WITH offers AS (
                     -- Named one by one: with o.* the listing's own trait would hide the catalog's.
@@ -2577,23 +2577,30 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                         COALESCE(NULLIF(o.trait_id, 0), CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER), 0) AS trait_id
                     FROM (${offersSql(server, wanted.sql)}) o
                     LEFT JOIN items i ON i.game_item_id = o.game_item_id AND json_valid(i.metadata)
-                ), best AS (
-                    SELECT *, ${traitMatches} AS trait_matches FROM offers
+                ), placed AS (
+                    SELECT offers.*, ${traitMatches} AS trait_matches, COALESCE(n.item_name, l.item_name) AS listed_name,
+                        COALESCE(n.seller_name, l.seller_name) AS seller_name,
+                        COALESCE(n.guild_name, l.guild_name) AS guild_name,
+                        COALESCE(n.location, l.location) AS location
+                    FROM offers
+                    LEFT JOIN native_listing_observations n ON n.id = -offers.id
+                    LEFT JOIN guild_trader_listings l ON l.id = offers.id
+                ), ranked AS (
+                    SELECT *, ROW_NUMBER() OVER (ORDER BY trait_matches DESC, price, id) AS place,
+                        ROW_NUMBER() OVER (PARTITION BY guild_name, location ORDER BY trait_matches DESC, price, id) AS place_at_trader
+                    FROM placed
                     -- The set piece is already worn, so only the right trait is worth buying.
-                    ${status === "trait_mismatch" ? `WHERE ${traitMatches}` : ""}
-                    ORDER BY trait_matches DESC, price ASC, id ASC LIMIT 12
+                    ${status === "trait_mismatch" ? "WHERE trait_matches" : ""}
+                ), best AS (
+                    -- The cheapest offers, and two from each trader, or a trader with every piece could be missed.
+                    SELECT * FROM ranked WHERE place <= 12 OR place_at_trader <= 2 ORDER BY place LIMIT 40
                 )
-                SELECT best.*, COALESCE(n.item_name, l.item_name, c.name) AS item_name,
-                    COALESCE(n.seller_name, l.seller_name) AS seller_name,
-                    COALESCE(n.guild_name, l.guild_name) AS guild_name,
-                    COALESCE(n.location, l.location) AS location,
+                SELECT best.*, COALESCE(best.listed_name, c.name) AS item_name,
                     tp.typical_price, COALESCE(tp.sample_count, 0) AS price_sample_count
                 FROM best
                 LEFT JOIN items c ON c.game_item_id = best.game_item_id
-                LEFT JOIN native_listing_observations n ON n.id = -best.id
-                LEFT JOIN guild_trader_listings l ON l.id = best.id
                 LEFT JOIN listing_typical_prices tp ON ${sameKindOfOffer("tp", "best", "listed_trait_id")}
-                ORDER BY best.trait_matches DESC, best.price ASC, best.id ASC;
+                ORDER BY best.place;
             `, [...wanted.params, ...wanted.params]);
 
             const mappedListings = rawListings.map((l) => {
