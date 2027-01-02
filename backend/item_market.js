@@ -118,4 +118,61 @@ function addItemMarketRoutes(app, { dbGet, dbAll, matchingItems, notSuspended, t
     });
 }
 
-module.exports = { addItemMarketRoutes, dailyPrices };
+// Finding a set's pieces reads the whole catalog, which only changes when it is imported.
+const SETS_KEPT = 100;
+const PIECES_FRESH_MS = 3600000;
+
+function addSetMarketRoutes(app, { dbAll, notSuspended, traitNames, cleanName, findSet }) {
+    const kept = new Map();
+    async function piecesOf(name) {
+        const known = kept.get(name);
+        if (known && Date.now() - known.at < PIECES_FRESH_MS) return known.pieces;
+        const raw = path => `CAST(json_extract(metadata, '$.raw.${path}') AS INTEGER)`;
+        const rows = await dbAll(`SELECT game_item_id, name, icon_url, category, subcategory, rarity, CAST(json_extract(metadata, '$.trait_id') AS INTEGER) AS trait_id,
+                ${raw('equip_type')} AS equip_type, ${raw('armor_type')} AS armor_type, ${raw('weapon_type')} AS weapon_type
+            FROM items WHERE json_valid(metadata) AND json_extract(metadata, '$.set.name') = ? COLLATE NOCASE ORDER BY game_item_id`, [name]);
+        const pieces = new Map();
+        for (const { game_item_id, name: itemName, icon_url, category, subcategory, rarity, trait_id, ...type } of rows) {
+            const piece = pieces.get(itemName) || { game_item_id, item_name: cleanName(itemName), item_icon: icon_url, item_category: category, item_subcategory: subcategory, item_rarity: rarity, ...type, traits: new Map() };
+            piece.traits.set(game_item_id, trait_id || 0);
+            pieces.set(itemName, piece);
+        }
+        if (kept.size >= SETS_KEPT) kept.delete(kept.keys().next().value);
+        kept.set(name, { at: Date.now(), pieces: [...pieces.values()] });
+        return kept.get(name).pieces;
+    }
+
+    app.get('/api/sets/:name/market', async (req, res) => {
+        const { server = 'NA' } = req.query;
+        if (!['NA', 'EU'].includes(server)) return res.status(400).json({ error: 'Choose a server.' });
+        const set = findSet(req.params.name);
+        if (!set) return res.status(404).json({ error: 'Set not found.' });
+        try {
+            const pieces = await piecesOf(set.name);
+            const ids = pieces.flatMap(piece => [...piece.traits.keys()]);
+            // The cheapest offer of each item in each trait.
+            const offers = !ids.length ? [] : await dbAll(`WITH ranked AS (
+                    SELECT o.*, COUNT(*) OVER one AS offers, ROW_NUMBER() OVER (one ORDER BY o.price, o.id) AS place
+                    FROM (${offersSql(server, 'SELECT value FROM json_each(?)')}) o WINDOW one AS (PARTITION BY o.game_item_id, o.trait_id))
+                SELECT r.game_item_id, r.trait_id, r.price, r.quality, r.level, r.offers, r.seen_at,
+                    COALESCE(n.guild_name, l.guild_name) AS guild_name, COALESCE(n.location, l.location) AS location
+                FROM ranked r LEFT JOIN native_listing_observations n ON n.id = -r.id LEFT JOIN guild_trader_listings l ON l.id = r.id
+                WHERE r.place = 1 ORDER BY r.price`, [JSON.stringify(ids), JSON.stringify(ids)]);
+            const builds = await dbAll(`SELECT b.id, b.title, b.class, b.role, COUNT(*) AS pieces FROM build_items bi JOIN builds b ON b.id = bi.build_id
+                WHERE bi.set_name IN (?, ?) COLLATE NOCASE AND ${notSuspended('b.user_id')}
+                GROUP BY b.id ORDER BY b.is_curated DESC, pieces DESC, b.id DESC LIMIT 6`, [set.name, `Perfected ${set.name}`]);
+            res.json({ success: true, server,
+                set: { name: set.name, category: set.category, source: set.source, is_tradeable: set.is_tradeable, bonuses: set.bonuses || [] },
+                pieces: pieces.map(({ traits, ...piece }) => ({ ...piece, offers: offers.filter(offer => traits.has(offer.game_item_id)).map(offer => {
+                    const trait_id = offer.trait_id || traits.get(offer.game_item_id);
+                    return { ...offer, trait_id, trait_name: traitNames[trait_id] || null };
+                }) })),
+                builds });
+        } catch (err) {
+            console.error('Error loading set prices:', err.message);
+            res.status(500).json({ error: 'Couldn’t load prices for this set.' });
+        }
+    });
+}
+
+module.exports = { addSetMarketRoutes, addItemMarketRoutes, dailyPrices };

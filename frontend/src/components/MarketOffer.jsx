@@ -5,7 +5,7 @@ import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "@/lib/utils
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
 import Gold from "@/components/Gold";
-import { itemUrl } from "@/lib/marketplaceFilters";
+import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
 
 export const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
 const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "long" });
@@ -107,7 +107,7 @@ export function ItemText({ item }) {
   return <div className="tooltip-text">
     {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
     {trait && <><h3>{trait}</h3>{traitText && <p>{renderEsoFormattedText(traitText)}</p>}</>}
-    {meta.set?.name && <h3>Set: {cleanEsoText(meta.set.name)}</h3>}
+    {meta.set?.name && <h3>Set: <Link to={setUrl(cleanEsoText(meta.set.name))}>{cleanEsoText(meta.set.name)}</Link></h3>}
     {bonuses.length > 0 && <ul>{bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
   </div>;
 }

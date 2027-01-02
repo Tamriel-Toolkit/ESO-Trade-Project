@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
 import { MarketSelect } from "@/components/MarketSelect";
+import { setUrl } from "@/lib/marketplaceFilters";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
 import { ShoppingList } from "@/components/builds/ShoppingList";
@@ -130,7 +131,7 @@ export default function BuildPage() {
             </section>
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
-              <p className="build-sets">{build.sets.map(set => `${set.count} ${set.name}`).join(", ")}</p>
+              <p className="build-sets">{build.sets.map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)}>{set.name}</Link></span>)}</p>
               <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: item.slot_name, item }))} comparisons={comparisons} server={server} />
             </section>
           </div>

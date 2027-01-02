@@ -11,6 +11,9 @@
 .build-columns > :last-child { grid-column: 1; grid-row: 1; }
 .build-sets { margin: 2px 0 14px; font-size: 16px; color: var(--muted-foreground); }
 
+.build-sets a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 3px; }
+.build-sets a:hover { color: var(--primary); }
+
 .gear-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 18px 24px; }
 .gear-group.is-armor { grid-row: span 2; }
 .gear-group h3 { padding-bottom: 5px; font: 400 19px/1.3 var(--title); color: var(--primary); border-bottom: 1px solid var(--border-accent); }

@@ -33,7 +33,7 @@ describe('item page', () => {
   it('shows the item, its typical price, what is for sale and the builds using it', async () => {
     open();
     expect(await screen.findByRole('heading', { name: 'Test Robe', level: 1 })).toHaveClass('quality-4');
-    expect(screen.getByText('Set: Test Set')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Test Set' })).toHaveAttribute('href', '/sets/Test%20Set');
     expect(screen.getByRole('region', { name: 'Typical price' })).toHaveTextContent('1,200g each');
     expect(screen.getByRole('link', { name: 'Healer' })).toHaveAttribute('href', '/builds/3');
     await userEvent.click(within(screen.getByRole('table', { name: 'For sale now' })).getByRole('button', { name: 'Details for Test Robe' }));
