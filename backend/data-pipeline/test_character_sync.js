@@ -28,12 +28,18 @@ test('two accounts can have a character with the same name, and neither sees the
     const { account } = await fixture(t);
     const owner = await account('SyncOwner');
     const other = await account('SyncOther');
-    const wear = (person, item_name, details) => person.call('POST', '/api/characters/upload-gear', { character_name: 'Shared Name', gear: [{ slot_id: 0, item_name }], ...details });
+    const wear = (person, item_name, details) => person.call('POST', '/api/characters/upload-gear', { character_name: 'Shared Name', gear: [{ slot_id: 0, item_name, item_icon: `${item_name.split(' ')[0].toLowerCase()}.png` }], ...details });
     const first = (await wear(owner, 'Private Hat', { class: 'Templar', level: 40 })).body.character_id;
     const second = (await wear(other, 'Other Hat', { class: 'Warden' })).body.character_id;
     assert.notEqual(first, second);
     const list = async person => (await person.call('GET', '/api/characters')).body.characters.map(({ id, class: className, level }) => [id, className, level]);
     assert.deepEqual([await list(owner), await list(other)], [[[first, 'Templar', 40]], [[second, 'Warden', 50]]]);
+    // The list shows worn gear and research, each from the character it belongs to.
+    await owner.call('GET', `/api/characters/${first}/traits`);
+    const head = async person => { const [character] = (await person.call('GET', '/api/characters')).body.characters; return { icon: character.gear.find(({ slot }) => slot === 'head').item?.item_icon, empty: character.gear.find(({ slot }) => slot === 'chest').item, research: character.research }; };
+    assert.deepEqual(await head(owner), { icon: 'private.png', empty: null, research: { total: 324, known: 0 } });
+    assert.deepEqual(await head(other), { icon: 'other.png', empty: null, research: null });
+    assert.deepEqual((await (await account('SyncStranger')).call('GET', '/api/characters')).body.characters, []);
     assert.equal((await owner.call('GET', `/api/characters/${first}/profile`)).body.gear[0].item_name, 'Private Hat');
     assert.equal((await other.call('GET', `/api/characters/${first}/profile`)).status, 404);
 });

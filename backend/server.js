@@ -489,6 +489,14 @@ app.get("/api/characters", async (req, res) => {
             WHERE user_id = ? AND hidden_at IS NULL
             ORDER BY level DESC, name ASC;
         `, [userId]);
+        const research = new Map((await dbAll(`SELECT r.character_id, COUNT(*) AS total, SUM(r.research_status = 'COMPLETED') AS known
+            FROM character_trait_research r JOIN characters c ON c.id = r.character_id WHERE c.user_id = ? GROUP BY r.character_id`, [userId]))
+            .map(({ character_id, ...counts }) => [character_id, counts]));
+        for (const character of characters) {
+            character.research = research.get(character.id) || null;
+            character.gear = gearSlots(await dbAll(CHARACTER_GEAR_SQL, [character.id]))
+                .map(({ slot, item }) => ({ slot, item: item && { item_icon: item.item_icon, quality: item.quality, item_link: item.item_link } }));
+        }
         res.json({ success: true, characters });
     } catch (err) {
         res.status(500).json({ error: err.message });

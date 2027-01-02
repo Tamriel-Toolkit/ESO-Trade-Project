@@ -10,11 +10,6 @@
 .game-accounts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-block: 6px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .game-accounts small { display: block; font-size: 14px; color: var(--muted-foreground); }
 .game-account-error { margin-block: 12px; }
-.market-table.is-characters td { padding-block: 8px; }
-.market-table .cell-name { width: 30%; }
-.market-table .cell-level { width: 10%; }
-.market-table.is-characters .cell-class { width: 16%; }
-.market-table.is-characters .cell-seen { width: 13%; }
 .research-total { max-width: 560px; margin-block: 14px 8px; font-size: 17px; color: var(--muted-foreground); }
 .research-total b { font: 400 30px/1 var(--title); color: var(--foreground); }
 .research-total > span { display: block; height: 6px; margin-top: 8px; background: var(--recess); border: 1px solid var(--border-subtle); }
@@ -50,13 +45,6 @@
 .market-table.is-research .cell-trait { width: 22%; }
 .market-table.is-research .cell-unit { width: 14%; }
 @media (max-width: 760px) {
-  .market-table.is-characters tbody tr { padding-left: 0; }
-  .market-table.is-characters tbody td:is(.cell-name, .cell-class, .cell-level, .cell-seen, .cell-action) { display: block; width: auto; padding: 0; }
-  .market-table.is-characters tbody td.cell-name { grid-column: 1; }
-  .market-table.is-characters tbody td.cell-action { grid-area: 1 / 2 / span 2; }
-  .market-table.is-characters tbody td:is(.cell-class, .cell-level, .cell-seen) { grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
-  .market-table.is-characters tbody .cell-level::before { content: 'Level '; }
-  .market-table.is-characters tbody .cell-seen::before { content: 'Last sync '; }
   .market-table.is-research tbody td[class] { width: auto; }
   .market-table.is-research tbody td.cell-trait { display: block; padding: 0; grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-research tbody .cell-unit::after { content: none; }
@@ -68,4 +56,24 @@
   .research-grid tbody td { padding: 1px; font-size: 14px; }
   .research-grid thead img { width: 32px; height: 32px; }
   .research-grid thead span { height: 82px; margin-inline: auto; align-content: center; justify-content: end; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 14px; }
+}
+
+/* One character per row: who they are, what they wear and what they have researched. */
+.character-list { border-top: 1px solid var(--border-accent); }
+.character-list li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.9fr) 170px 150px; align-items: center; gap: 8px 28px; padding: 14px 10px; background: var(--recess); border-bottom: 1px solid var(--border); }
+.character-list small { display: block; font-size: 15px; color: var(--muted-foreground); }
+.character-name { overflow-wrap: anywhere; }
+.character-name a { font: 400 24px/1.25 var(--title); }
+.character-name a:hover { color: var(--primary); }
+.character-worn { color: var(--muted-foreground); }
+.character-worn .gear-strip { margin: 0; }
+.character-research { font-size: 15px; color: var(--primary); }
+.character-research:hover { text-decoration: underline; text-underline-offset: 3px; }
+.character-research span { display: block; height: 6px; margin-bottom: 6px; background: var(--background); border: 1px solid var(--border-subtle); }
+.character-research i { display: block; height: 100%; background: var(--primary); }
+.character-sync { display: grid; justify-items: end; text-align: right; }
+@media (max-width: 900px) {
+  .character-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .character-name, .character-worn { grid-column: 1 / -1; }
+  .character-research { max-width: 190px; }
 }
