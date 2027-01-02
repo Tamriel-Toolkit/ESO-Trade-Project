@@ -171,6 +171,30 @@ test('a set page gives the cheapest offer of each piece in each trait', async t 
     assert.equal((await fetch(`${base}/api/sets/x/market?server=XX`)).status, 400);
 });
 
+test('price changes compare this week with the three weeks before', async t => {
+    const { sandbox, base } = await fixture(t);
+    const add = async (id, name, before, after, extra = {}) => {
+        if (name) await query(sandbox.dbPath, "INSERT INTO items (game_item_id, name, category, rarity, metadata) VALUES (?, ?, 'Materials', 5, '{}')", [id, name]);
+        const rows = [...before.map((price, index) => [price, 10 + index]), ...after.map((price, index) => [price, index])];
+        for (const [index, [price, days]] of rows.entries()) {
+            await query(sandbox.dbPath, 'INSERT INTO listing_price_history VALUES (?, ?, ?, ?, 0, 1, ?, 1, ?)', [extra.server || 'NA', `c${id}-${index}`, id, 5, price, now() - days * DAY - 60]);
+        }
+    };
+    const five = price => Array(5).fill(price);
+    await add(910001, 'Rising Ore^n', five(100), [...five(150), 90000]);
+    await add(910002, 'Falling Wax', five(1000), five(500));
+    await add(910003, 'Steady Oil', five(100), five(105));
+    await add(910004, 'Rare Dust', five(100), [300, 300]);
+    await add(910005, 'Cheap Jute', five(2), five(9));
+    await add(910006, 'Other Server', five(100), five(900), { server: 'EU' });
+    const { up, down } = await (await fetch(`${base}/api/price-changes`)).json();
+    assert.deepEqual(up.map(item => [item.item_name, item.was, item.price, item.change]), [['Rising Ore', 100, 150, 0.5]], 'one absurd price changes nothing');
+    assert.deepEqual(down.map(item => [item.item_name, item.change, item.days.length]), [['Falling Wax', -0.5, 10]]);
+    assert.ok(up[0].days.every((day, index, all) => !index || day.day > all[index - 1].day));
+    assert.deepEqual((await (await fetch(`${base}/api/price-changes?server=EU`)).json()).up.map(item => item.item_name), ['Other Server']);
+    assert.equal((await fetch(`${base}/api/price-changes?server=XX`)).status, 400);
+});
+
 test('closest names forgive a letter or two, and short words have to be right', () => {
     const names = [['mothers', 'sorrow'], ['hat', 'of', 'mothers', 'sorrow'], ['spinners', 'garments'], ['dreugh', 'king', 'slayer']];
     const closest = text => closestWords(text.split(' '), names)?.join(' ');

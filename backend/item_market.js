@@ -119,6 +119,78 @@ function addItemMarketRoutes(app, { dbGet, dbAll, matchingItems, notSuspended, t
     });
 }
 
+// Which prices moved: the last 7 days against the 21 before. Both need enough listings to say anything.
+const CHANGE = { recent: 7, span: 28, listings: 5, atLeast: 0.1, shown: 5, cheapest: 20, freshMs: 1800000 };
+
+/** One item's change, or null when it is too small. `rows` are its listings of the whole span. */
+function priceChange(rows, now) {
+    const split = now - CHANGE.recent * DAY;
+    const sorted = list => list.map(row => row.unit_price).sort((a, b) => a - b);
+    // Absurd prices are judged within their own period, or a real jump would look like one.
+    const [before, after] = [rows.filter(row => row.observed_at < split), rows.filter(row => row.observed_at >= split)].map(part => {
+        const middle = median(sorted(part));
+        return part.filter(row => row.unit_price >= middle / 4 && row.unit_price <= middle * 4);
+    });
+    if (before.length < CHANGE.listings || after.length < CHANGE.listings) return null;
+    const [was, price] = [median(sorted(before)), median(sorted(after))];
+    if (price < CHANGE.cheapest || Math.abs(price / was - 1) < CHANGE.atLeast) return null;
+    const days = new Map();
+    for (const row of [...before, ...after]) {
+        const day = Math.floor(row.observed_at / DAY);
+        days.set(day, [...(days.get(day) || []), row.unit_price]);
+    }
+    // Each day takes the two before it along, so a single listing doesn't bend the line.
+    const around = day => [day - 2, day - 1, day].flatMap(other => days.get(other) || []).sort((a, b) => a - b);
+    return { price, was, change: price / was - 1, days: [...days.keys()].sort((a, b) => a - b).map(day => ({ day, price: median(around(day)) })) };
+}
+
+function addPriceChangeRoutes(app, { dbAll, traitNames, cleanName }) {
+    const kept = {};
+    async function changes(server) {
+        const now = Math.floor(Date.now() / 1000);
+        const [from, split] = [now - CHANGE.span * DAY, now - CHANGE.recent * DAY];
+        const same = 'game_item_id, quality, trait_id, level';
+        const rows = await dbAll(`SELECT ${same}, unit_price, observed_at FROM listing_price_history
+            WHERE server = ? AND observed_at >= ? AND (${same}) IN (
+                SELECT ${same} FROM listing_price_history WHERE server = ? AND observed_at >= ? GROUP BY ${same}
+                HAVING SUM(observed_at >= ?) >= ${CHANGE.listings} AND SUM(observed_at < ?) >= ${CHANGE.listings})`, [server, from, server, from, split, split]);
+        const groups = new Map();
+        for (const row of rows) {
+            const key = [row.game_item_id, row.quality, row.trait_id, row.level].join();
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(row);
+        }
+        const moved = [...groups.values()].map(group => {
+            const { game_item_id, quality, trait_id, level } = group[0];
+            return { game_item_id, quality, trait_id, level, ...priceChange(group, now) };
+        }).filter(item => item.change);
+        const size = ({ price, was }) => Math.abs(Math.log(price / was));
+        const top = list => list.sort((a, b) => size(b) - size(a)).slice(0, CHANGE.shown);
+        const [up, down] = [top(moved.filter(item => item.change > 0)), top(moved.filter(item => item.change < 0))];
+        const named = new Map((await dbAll('SELECT game_item_id, name, icon_url FROM items WHERE game_item_id IN (SELECT value FROM json_each(?))',
+            [JSON.stringify([...up, ...down].map(item => item.game_item_id))])).map(row => [row.game_item_id, row]));
+        const shown = item => ({ ...item, item_name: cleanName(named.get(item.game_item_id)?.name), item_icon: named.get(item.game_item_id)?.icon_url || null, trait_name: traitNames[item.trait_id] || null });
+        return { up: up.map(shown), down: down.map(shown) };
+    }
+
+    app.get('/api/price-changes', async (req, res) => {
+        const { server = 'NA' } = req.query;
+        if (!['NA', 'EU'].includes(server)) return res.status(400).json({ error: 'Choose a server.' });
+        try {
+            if (!kept[server] || Date.now() - kept[server].at > CHANGE.freshMs) {
+                const found = { at: Date.now(), result: changes(server) };
+                kept[server] = found;
+                // A failed look is not kept.
+                found.result.catch(() => { if (kept[server] === found) delete kept[server]; });
+            }
+            res.json({ success: true, server, ...await kept[server].result });
+        } catch (err) {
+            console.error('Error comparing prices:', err.message);
+            res.status(500).json({ error: 'Couldn’t compare prices.' });
+        }
+    });
+}
+
 // Finding a set's pieces reads the whole catalog, which only changes when it is imported.
 const SETS_KEPT = 100;
 const PIECES_FRESH_MS = 3600000;
@@ -226,4 +298,4 @@ function addSuggestionRoutes(app, { dbAll, cleanName, findSets }) {
     });
 }
 
-module.exports = { addSuggestionRoutes, addSetMarketRoutes, addItemMarketRoutes, dailyPrices };
+module.exports = { addPriceChangeRoutes, addSuggestionRoutes, addSetMarketRoutes, addItemMarketRoutes, dailyPrices };

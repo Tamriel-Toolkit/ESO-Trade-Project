@@ -292,6 +292,7 @@ export async function deleteCharacter(id) {
 }
 
 export const fetchItemMarket = (id, query) => characterRequest(`/api/items/${id}/market?${query}`);
+export const fetchPriceChanges = server => characterRequest(`/api/price-changes?server=${server}`);
 export const fetchSetMarket = (name, server) => characterRequest(`/api/sets/${encodeURIComponent(name)}/market?server=${server}`);
 export const fetchSearchSuggestions = (words, server) => characterRequest(`/api/search/suggestions?${new URLSearchParams({ q: words, server })}`);
 /** What builds cost now. `ids` is a comma-separated list of at most 25. */
