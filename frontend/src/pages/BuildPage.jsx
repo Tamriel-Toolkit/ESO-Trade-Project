@@ -11,6 +11,7 @@ import { MarketSelect } from "@/components/MarketSelect";
 import { setUrl } from "@/lib/marketplaceFilters";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
+import { pieceOffers } from "@/lib/shopping";
 import { ShoppingList } from "@/components/builds/ShoppingList";
 import { PieceCount } from "@/components/builds/PieceCount";
 import { lastShopping, saveLastShopping } from "@/lib/shoppingMemory";
@@ -88,6 +89,7 @@ export default function BuildPage() {
 
   const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
   const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, diff])), [shopping.diffs]);
+  const offers = useMemo(() => shopping.slots && pieceOffers(shopping.slots), [shopping.slots]);
   const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
   useTint(classColor(build?.class));
   const back = { pathname: "/builds", search: location.state?.fromBuilds || "" };
@@ -136,7 +138,7 @@ export default function BuildPage() {
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
               <p className="build-sets">{build.sets.map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)}>{set.name}</Link></span>)}</p>
-              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: item.slot_name, item }))} comparisons={comparisons} server={server} />
+              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: item.slot_name, item }))} comparisons={comparisons} offers={offers} server={server} />
             </section>
           </div>
           <footer className="build-footer">

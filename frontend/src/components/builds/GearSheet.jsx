@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
+import Gold from "@/components/Gold";
 import { cleanEsoText, getEsoIconUrl } from "@/lib/utils";
 import { tipFor } from "@/lib/itemTip";
 import { gearFacts, gearQuality, gearTrait } from "@/lib/gear";
@@ -13,7 +14,7 @@ const GROUPS = [
   ["Jewelry", [1, 9, 10, 11, "neck", "ring1", "ring2"]],
   ["Weapons", [4, 5, 12, 20, 13, 21, "main", "off", "back-main", "back-off"]],
 ];
-const STATUS = { matched: "Worn", trait_mismatch: "Wrong trait", missing: "Needed" };
+const STATUS = { trait_mismatch: "Wrong trait", missing: "Needed" };
 
 export function ItemSlot({ item, size }) {
   const [failed, setFailed] = useState(false);
@@ -22,11 +23,12 @@ export function ItemSlot({ item, size }) {
     {icon && !failed && <img src={icon} alt="" loading="lazy" onError={() => setFailed(true)} />}</span>;
 }
 
-function SheetRow({ name, item, comparison, link }) {
+function SheetRow({ name, item, comparison, offer, link }) {
   if (!item) return <li className="gear-piece is-empty"><ItemSlot /><span className="gear-piece-text"><small>{name}</small><span>Empty</span></span></li>;
   const { status, equipped_item: worn } = comparison || {};
   const quality = gearQuality(item);
   const facts = [["Quality", quality.name], ...gearFacts(item),
+    offer && item.is_tradeable === 0 && ["Comes from", item.source_location],
     worn && status !== "matched" && ["Wearing now", [cleanEsoText(worn.item_name), gearTrait(worn)].filter(Boolean).join(", ")]].filter(fact => fact?.[1]);
   return <li className={status ? `gear-piece is-${status}` : "gear-piece"}>
     <details>
@@ -37,7 +39,11 @@ function SheetRow({ name, item, comparison, link }) {
           <span className={`gear-piece-name quality-${quality.value}`}>{cleanEsoText(item.item_name)}</span>
           <small>{[cleanEsoText(item.set_name), gearTrait(item)].filter(Boolean).join(", ")}</small>
         </span>
-        {status && <span className="gear-piece-status">{status === "matched" && <Check size={15} aria-hidden="true" />}{STATUS[status]}</span>}
+        {(status || offer) && <span className="gear-piece-status">
+          {status === "matched" ? <span><Check size={15} aria-hidden="true" />Worn</span> : <>
+            {(status === "trait_mismatch" || !offer) && <span>{STATUS[status]}</span>}
+            {offer && <b>{offer.price != null ? <>from <Gold value={offer.price} /></> : offer.text}</b>}</>}
+        </span>}
       </summary>
       <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {link && <Link className="market-link" to={link}>See all listings</Link>}
@@ -45,15 +51,15 @@ function SheetRow({ name, item, comparison, link }) {
   </li>;
 }
 
-/** Gear laid out like the character window. Each slot is { slot, name, item }; `comparisons` says what is worn in it. */
-export function GearSheet({ slots, comparisons, server }) {
+/** Gear laid out like the character window. Each slot is { slot, name, item }; `comparisons` says what is worn in it, `offers` what it costs. */
+export function GearSheet({ slots, comparisons, offers, server }) {
   const placed = new Set(GROUPS.flatMap(([, keys]) => keys));
   const groups = [...GROUPS.map(([title, keys]) => [title, keys.flatMap(key => slots.filter(({ slot }) => slot === key))]),
     ["Other", slots.filter(({ slot }) => !placed.has(slot))]];
   return <div className="gear-sheet">
     {groups.filter(([, list]) => list.length).map(([title, list]) => <section key={title} className={`gear-group is-${title.toLowerCase()}`}>
       <h3>{title}</h3>
-      <ul>{list.map(({ slot, name, item }, index) => <SheetRow key={`${slot}-${index}`} name={name} item={item} comparison={comparisons?.get(slot)}
+      <ul>{list.map(({ slot, name, item }, index) => <SheetRow key={`${slot}-${index}`} name={name} item={item} comparison={comparisons?.get(slot)} offer={offers?.get(slot)}
         link={item && server && item.is_tradeable ? buildMarketplaceUrl(item, server) : null} />)}</ul>
     </section>)}
   </div>;
