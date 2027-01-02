@@ -142,4 +142,4 @@ function setPieces(items) {
     return Object.entries(sets).map(([name, { front, back }]) => [name, Math.max(front, back)]).sort((a, b) => b[1] - a[1]);
 }
 
-module.exports = { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, setPieces, setToFind, traitIds, traitName };
+module.exports = { BUILD_SLOTS, CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, setPieces, setToFind, traitIds, traitName };

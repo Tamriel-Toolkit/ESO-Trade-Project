@@ -55,6 +55,7 @@ const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
 const { addBuildCostRoutes } = require("./build_costs");
+const { pieceProblem, setSlots } = require("./set_slots");
 const { createModeration, notSuspended } = require("./moderation");
 const { accountName, createGameAccounts, forgetCharacters, uploadedCharacter } = require("./game_accounts");
 const { reapplyDeletions } = require("./account_data");
@@ -2107,11 +2108,14 @@ try {
     console.warn("Could not load eso_sets.json / set_weights.json:", e.message);
 }
 
+const readSetSlots = setSlots({ dbAll, sets: allEsoSets });
+
 /**
  * GET /api/sets
+ * Each set says which slots and weapons it is limited to, if any.
  * Returns all 712 acquirable ESO sets with search, category, and tradeability filtering.
  */
-app.get("/api/sets", (req, res) => {
+app.get("/api/sets", async (req, res) => {
     const { search, category, is_tradeable, limit = 1000, offset = 0 } = req.query;
     let filtered = allEsoSets;
 
@@ -2140,10 +2144,14 @@ app.get("/api/sets", (req, res) => {
     }
 
     const total = filtered.length;
-    const paginated = filtered.slice(Number(offset), Number(offset) + Number(limit)).map(s => ({
-        ...s,
-        allowed_weights: setWeightsMap[s.name] || ["Medium"]
-    }));
+    const limits = await readSetSlots().catch(err => {
+        console.error("Error reading the slots of sets:", err.message);
+        return new Map();
+    });
+    const paginated = filtered.slice(Number(offset), Number(offset) + Number(limit)).map(s => {
+        const { only, weights } = limits.get(s.name.toLowerCase()) || {};
+        return { ...s, allowed_weights: weights || setWeightsMap[s.name] || ["Medium"], ...(only && { only }) };
+    });
 
     res.json({
         success: true,
@@ -2242,7 +2250,8 @@ async function resolveSetSlotItem(setName, slotId, slotName, armorWeight = "Medi
     }
     if (!setName) return { itemName: providedItemName || slotName, itemIcon: defaultIcon, gameItemId: null, effectiveWeight: armorWeight };
 
-    const allowedWeights = setWeightsMap[setName] || ["Light", "Medium", "Heavy"];
+    const known = (await readSetSlots().catch(() => new Map())).get(setName.toLowerCase());
+    const allowedWeights = known?.weights || setWeightsMap[setName] || ["Light", "Medium", "Heavy"];
     const effectiveWeight = allowedWeights.includes(armorWeight) ? armorWeight : (allowedWeights[0] || "Medium");
     const wanted = { slot_id: slotId, armor_weight: effectiveWeight, weapon_type: weaponType };
     try {
@@ -2370,6 +2379,12 @@ function buildProblem({ title, description, class: buildClass, role, source_url,
     return null;
 }
 
+/** Names the first piece its set doesn't have, if any. */
+async function missingPiece(items) {
+    const limits = await readSetSlots();
+    return items.map(item => pieceProblem(item, limits)).find(Boolean);
+}
+
 /** The exact pieces. Looked up before writing, so reading the catalog never holds up other writes. */
 async function resolvePieces(items) {
     const pieces = [];
@@ -2419,6 +2434,8 @@ app.post("/api/builds", async (req, res) => {
     const { title, description, class: buildClass, role, source_url, items = [] } = req.body;
 
     try {
+        const wrongPiece = await missingPiece(items);
+        if (wrongPiece) return res.status(400).json({ error: wrongPiece });
         const pieces = await resolvePieces(items);
         const buildId = await withTransaction(dbPath, async (run, get) => {
             const user = await get(`SELECT username FROM users WHERE id = ?;`, [userId]);
@@ -2454,6 +2471,8 @@ app.put("/api/builds/:id", async (req, res) => {
         if (problem) return res.status(400).json({ error: problem });
         const { title, description, class: buildClass, role, source_url, items = [] } = req.body;
 
+        const wrongPiece = await missingPiece(items);
+        if (wrongPiece) return res.status(400).json({ error: wrongPiece });
         const pieces = await resolvePieces(items);
         const changed = await withTransaction(dbPath, async (run, get) => {
             // It may have been deleted while the pieces were looked up.

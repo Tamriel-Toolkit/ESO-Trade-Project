@@ -9,7 +9,7 @@
   "scripts": {
     "test": "npm run test:auth && npm run test:api && npm run test:failures && npm run test:lifecycle && npm run test:marketplace",
     "bench:search": "node benchmarks/market_search.js",
-    "test:marketplace": "node --test data-pipeline/test_marketplace_filters.js data-pipeline/test_market_search.js data-pipeline/test_build_shopping.js",
+    "test:marketplace": "node --test data-pipeline/test_marketplace_filters.js data-pipeline/test_market_search.js data-pipeline/test_build_shopping.js data-pipeline/test_set_slots.js",
     "test:lifecycle": "node --test data-pipeline/test_listing_lifecycle.js data-pipeline/test_price_history.js data-pipeline/test_scan_authorization.js",
     "test:api": "node data-pipeline/test_api_endpoints.js && node --test data-pipeline/test_rate_limits.js data-pipeline/test_character_privacy.js data-pipeline/test_character_sync.js data-pipeline/test_game_accounts.js data-pipeline/test_public_content.js data-pipeline/test_moderation.js",
     "test:failures": "node --test data-pipeline/test_backend_failures.js data-pipeline/test_sqlite_writer.js data-pipeline/test_migrations.js data-pipeline/test_backup.js data-pipeline/test_health.js data-pipeline/test_load_limits.js",

@@ -13,23 +13,23 @@ import { SetPicker } from "@/components/builds/SetPicker";
 import SignInFirst from "@/components/SignInFirst";
 import { forgetMarks } from "@/lib/shoppingMemory";
 import { buildSets } from "@/lib/gear";
-import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, changedSlots, draftFromBuild, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, piecesFromCharacter, saveDraft, weaponsFor } from "@/lib/buildDraft";
+import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, changedSlots, draftFromBuild, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, piecesFromCharacter, saveDraft, setFits, weaponsFor } from "@/lib/buildDraft";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 import "@/styles/build-editor.css";
 
 const GROUPS = [["Armor", "armor"], ["Jewelry", "jewelry"], ["Weapons", "weapon"]];
 
-function PieceRow({ slot, piece, weights, blocked, onPick, onChange, onClear }) {
+function PieceRow({ slot, piece, set, weights, blocked, onPick, onChange, onClear }) {
   const select = (name, key, options) => <select className="market-input" aria-label={`${slot.label} ${name}`} value={piece[key]} onChange={event => onChange({ [key]: event.target.value })}>
     {[...new Set([...options, piece[key]])].map(option => <option key={option}>{option}</option>)}</select>;
   if (blocked) return <li className="editor-row is-blocked"><ItemSlot size="tile-small" /><p><small>{slot.label}</small>Not used with a two-handed weapon</p></li>;
   return <li className={piece ? "editor-row" : "editor-row is-empty"}>
     <ItemSlot item={piece} size="tile-small" />
     <button type="button" id={`slot-${slot.slot_id}`} className="editor-set" onClick={onPick} aria-label={piece ? `Change set for ${slot.label}, now ${piece.set_name}` : `Choose a set for ${slot.label}`}>
-      <small>{slot.label}</small><span className={piece && `quality-${piece.quality}`}>{piece ? piece.set_name : "Choose a set"}</span>{piece?.is_tradeable === 0 && <small>Can’t be bought</small>}</button>
+      <small>{slot.label}</small><span className={piece && `quality-${piece.quality}`}>{piece ? piece.set_name : "Choose a set"}</span>{piece && set && !setFits(set, slot) ? <small className="editor-error">This set has no piece here</small> : piece?.is_tradeable === 0 && <small>Can’t be bought</small>}</button>
     {piece && <>
-      {slot.kind === "armor" ? select("weight", "armor_weight", weights) : slot.kind === "weapon" ? select("weapon", "weapon_type", weaponsFor(slot)) : <span className="editor-gap" />}
+      {slot.kind === "armor" ? select("weight", "armor_weight", weights) : slot.kind === "weapon" ? select("weapon", "weapon_type", weaponsFor(slot, set)) : <span className="editor-gap" />}
       {select("trait", "trait_name", TRAITS[slot.kind])}
       <input className="market-input" aria-label={`${slot.label} enchantment`} list={`enchantments-${slot.kind}`} placeholder="Enchantment" maxLength={120} value={piece.enchantment} onChange={event => onChange({ enchantment: event.target.value })} />
       <button type="button" className="market-icon-button" aria-label={`Clear ${slot.label}`} onClick={onClear}><X size={18} /></button>
@@ -181,7 +181,7 @@ export default function BuildEditor() {
   const places = SLOTS.filter(slot => !isBlocked(slot, draft.pieces)).length;
   const counts = buildSets(chosen.map(slot => ({ ...draft.pieces[slot.slot_id], slot_id: slot.slot_id })));
   const used = counts.map(set => set.name);
-  const weightsFor = piece => sets?.find(set => set.name === piece?.set_name)?.allowed_weights || WEIGHTS;
+  const setOf = piece => sets?.find(set => set.name === piece?.set_name);
 
   const mine = original && !original.is_curated && original.user_id === user?.id;
   const waiting = <p role="status">Loading build…</p>;
@@ -215,7 +215,7 @@ export default function BuildEditor() {
           <h3>{title}</h3>
           <datalist id={`enchantments-${kind}`}>{ENCHANTMENTS[kind].map(name => <option key={name} value={name} />)}</datalist>
           <ul>{SLOTS.filter(slot => slot.kind === kind).map(slot => <PieceRow key={slot.slot_id} slot={slot} piece={draft.pieces[slot.slot_id]} blocked={isBlocked(slot, draft.pieces)}
-            weights={weightsFor(draft.pieces[slot.slot_id])} onPick={() => setPicking(slot)} onChange={patch => edit(slot, patch)} onClear={() => clear(slot)} />)}</ul>
+            set={setOf(draft.pieces[slot.slot_id])} weights={setOf(draft.pieces[slot.slot_id])?.allowed_weights || WEIGHTS} onPick={() => setPicking(slot)} onChange={patch => edit(slot, patch)} onClear={() => clear(slot)} />)}</ul>
         </section>)}
         <div className="editor-save">
           <div><b>{chosen.length} of {places} pieces</b>
