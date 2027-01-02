@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiFetch, createTradeRequest, fetchCraftableSets } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
+import SignInFirst from "@/components/SignInFirst";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
@@ -50,9 +51,8 @@ function ItemSearch({ inputRef, error, onPick }) {
 
 export default function RequestEditor() {
   useTitle("New request");
-  const { user, loading: signingIn } = useAuth();
+  const { user } = useAuth();
   const { serverLocation } = useTheme();
-  const location = useLocation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [server, setServer] = useState(SERVERS[params.get("server")] ? params.get("server") : serverLocation || "NA");
@@ -108,8 +108,7 @@ export default function RequestEditor() {
     <main className="exchange-container build-editor">
       <Link to="/requests" className="market-link">All requests</Link>
       <h1>New request</h1>
-      {signingIn ? <p role="status">Loading…</p> : !user ? <div className="market-message"><h2>Sign in to post a request</h2><p>Sellers need your ESO account name to mail the item.</p>
-        <Link to="/login" state={{ from: location }} className="market-secondary">Sign in</Link></div>
+      {!user ? <SignInFirst title="Sign in to post a request" waiting={<p role="status">Loading…</p>}>Sellers need your ESO account name to mail the item.</SignInFirst>
         : <form onSubmit={post} noValidate className="request-columns">
           <div>
             {item ? <div className="order-item"><ItemSlot item={{ item_icon: item.icon_url, quality: choices.quality }} size="tile-small" />

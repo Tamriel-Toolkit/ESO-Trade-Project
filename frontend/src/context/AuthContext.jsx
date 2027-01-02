@@ -5,10 +5,14 @@ import { fetchCurrentUser, loginUser, registerUser, devBypassLogin, logoutUser }
 const AuthContext = createContext();
 // Changing this value tells other open tabs to check who is signed in. It holds no secret.
 const CHANGED = 'eso-session-changed';
+// Seconds to wait before asking again after a failed check. The last one repeats.
+const RETRY_AFTER = [5, 15, 30, 60];
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    // True when the server couldn't say who is signed in. That is not the same as nobody.
+    const [unsure, setUnsure] = useState(false);
     const latest = useRef(0);
 
     const refreshUser = useCallback(async () => {
@@ -16,14 +20,17 @@ export function AuthProvider({ children }) {
         const result = await fetchCurrentUser();
         if (request !== latest.current) return;
         if (result?.success && result.user) setUser(current => current?.id === result.user.id ? { ...current, ...result.user } : result.user);
-        // A dropped connection is not a sign-out.
-        else if (result?.status === 401) setUser(null);
+        // A dropped connection or a busy server is not a sign-out. 404 means the account is gone.
+        const answered = result?.success || result?.status === 401 || result?.status === 404;
+        if (answered && !result.success) setUser(null);
+        setUnsure(!answered);
         setLoading(false);
     }, []);
 
     const changeUser = useCallback(next => {
         latest.current++;
         setUser(next);
+        setUnsure(false);
         setLoading(false);
         try { localStorage.setItem(CHANGED, String(Date.now())); } catch { /* Storage can be blocked. */ }
     }, []);
@@ -41,6 +48,15 @@ export function AuthProvider({ children }) {
         };
     }, [refreshUser]);
 
+    useEffect(() => {
+        if (!unsure) return;
+        let timer, tries = 0;
+        const wait = () => { timer = setTimeout(() => { refreshUser(); wait(); }, 1000 * RETRY_AFTER[Math.min(tries++, RETRY_AFTER.length - 1)]); };
+        wait();
+        window.addEventListener('online', refreshUser);
+        return () => { clearTimeout(timer); window.removeEventListener('online', refreshUser); };
+    }, [unsure, refreshUser]);
+
     const signIn = async (result, failure) => {
         if (!result?.success || !result.user) return { success: false, error: result?.error || failure };
         changeUser(result.user);
@@ -57,7 +73,7 @@ export function AuthProvider({ children }) {
 
     return (
         <AuthContext.Provider value={{
-            user, loading, refreshUser, logout,
+            user, loading, unsure: unsure && !user, refreshUser, logout,
             login: async (...args) => signIn(await loginUser(...args), 'Couldn’t sign in.'),
             register: async (...args) => signIn(await registerUser(...args), 'Couldn’t create the account.'),
             devBypass: async userId => signIn(await devBypassLogin(userId), 'Couldn’t sign in.'),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { fetchSystemStatus } from '@/api/api';
 import SettingsMenu from './SettingsMenu';
@@ -18,19 +18,16 @@ export default function Navbar() {
   const [sync, setSync] = useState({ status: 'checking' });
   const { pathname } = useLocation();
 
-  useEffect(() => {
-    let active = true;
-    fetchSystemStatus().then(result => {
-      if (!active) return;
-      const value = result?.latest_scan_at;
-      const scan = value && new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
-      setSync(result?.success ? {
-        status: 'online', latestScan: scan && Number.isFinite(scan.getTime()) ? scan.toLocaleString() : 'No listings yet',
-        listingsCount: result.active_listings,
-      } : { status: 'offline' });
-    }).catch(() => { if (active) setSync({ status: 'offline' }); });
-    return () => { active = false; };
-  }, []);
+  // Only Settings shows this, so only opening it asks the server.
+  async function checkServer() {
+    const result = await fetchSystemStatus().catch(() => null);
+    const value = result?.latest_scan_at;
+    const scan = value && new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
+    setSync(result?.success ? {
+      status: 'online', latestScan: scan && Number.isFinite(scan.getTime()) ? scan.toLocaleString() : 'No listings yet',
+      listingsCount: result.active_listings,
+    } : { status: 'offline' });
+  }
 
   return <>
     <header className="exchange-nav market-nav">
@@ -42,7 +39,7 @@ export default function Navbar() {
             aria-current={paths.some(path => pathname === path || pathname.startsWith(`${path}/`)) ? 'page' : undefined}>{label}</Link>)}
         </nav>
         <div className="market-utilities">
-          <SettingsMenu syncStatus={sync} onOpenDevModal={() => setDevOpen(true)} />
+          <SettingsMenu syncStatus={sync} onOpen={checkServer} onOpenDevModal={() => setDevOpen(true)} />
           <UserMenu />
         </div>
       </div>

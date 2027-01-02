@@ -4,6 +4,7 @@ import Navbar from '../components/ui/navbar';
 import { useTitle } from '../hooks/useTitle';
 import { PasswordField } from '../components/PasswordField';
 import { useAuth } from '../context/AuthContext';
+import { CheckAgain } from '@/components/SignInFirst';
 import { changePassword, confirmEmail, deleteAccount, exportAccount, requestPasswordReset, resetPassword, sendEmailLink } from '../api/api';
 
 function Page({ title, wide, children }) {
@@ -207,9 +208,10 @@ function DeleteForm() {
 }
 
 export function Account() {
-  const { user, loading } = useAuth();
+  const { user, loading, unsure } = useAuth();
   const location = useLocation();
   if (!user) return <Page title="Account">{loading ? <p role="status">Loading…</p>
+    : unsure ? <><p role="alert">Couldn’t check if you’re signed in. The site may be busy, or you may be offline.</p><CheckAgain className="exchange-primary" /></>
     : <><p>Sign in to change your email or password.</p><Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link></>}</Page>;
   return <Page title={user.username} wide><EmailForm user={user} /><PasswordForm /><DownloadForm /><DeleteForm /></Page>;
 }

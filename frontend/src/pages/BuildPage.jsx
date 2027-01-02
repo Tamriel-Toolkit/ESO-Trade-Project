@@ -39,13 +39,15 @@ function useShopping(buildId, characterId, server, ready) {
 
 export default function BuildPage() {
   const { buildId } = useParams();
-  const { user, loading: signingIn } = useAuth();
+  const { user, loading: signingIn, unsure, refreshUser } = useAuth();
   const { serverLocation } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [build, setBuild] = useState(null);
   const [error, setError] = useState("");
+  const [noCharacters, setNoCharacters] = useState(false);
+  const [characterTry, setCharacterTry] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [characters, setCharacters] = useState(null);
   const [deleting, setDeleting] = useState("");
@@ -66,9 +68,10 @@ export default function BuildPage() {
     setCharacters(null);
     if (signingIn) return;
     if (!user) { setCharacters([]); return; }
-    fetchCharacters().then(result => { if (active) setCharacters(result?.characters || []); }).catch(() => { if (active) setCharacters([]); });
+    setNoCharacters(false);
+    fetchCharacters().catch(() => null).then(result => { if (active) { setCharacters(result?.characters || []); setNoCharacters(!result?.success); } });
     return () => { active = false; };
-  }, [user?.id, signingIn]);
+  }, [user?.id, signingIn, characterTry]);
 
   const server = SERVERS[params.get("server")] ? params.get("server") : SERVERS[serverLocation] ? serverLocation : "NA";
   // "none" shops for the whole build. Without a choice, a character of the build's class comes first,
@@ -126,7 +129,8 @@ export default function BuildPage() {
                   options={[...characters.map(({ id, name }) => [String(id), name]), ["none", "The whole build"]]} onChange={value => change({ character: value })} />}
                 <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => change({ server: value })} />
               </div>
-              {characters && !characters.length && <p className="shopping-note">{user ? <><Link to="/characters">Add your characters</Link> to leave out what they already wear.</>
+              {characters && !characters.length && <p className="shopping-note">{unsure || (user && noCharacters) ? <>Couldn’t load your characters. This is the whole build. <button type="button" className="market-link" onClick={() => user ? setCharacterTry(characterTry + 1) : refreshUser()}>Try again</button></>
+                : user ? <><Link to="/characters">Add your characters</Link> to leave out what they already wear.</>
                 : <><Link to="/login" state={{ from: location }}>Sign in</Link> to leave out what your character already wears.</>}</p>}
               {shopping.error ? <div role="alert" className="market-message"><p>Couldn’t load the shopping list.</p>
                 <button type="button" className="market-secondary" onClick={shopping.retry}>Try again</button></div>

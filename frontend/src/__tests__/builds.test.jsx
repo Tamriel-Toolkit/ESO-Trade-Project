@@ -129,6 +129,16 @@ describe('build page', () => {
     expect(await screen.findByText(/Second wears/)).toBeVisible();
   });
 
+  it('says when characters can’t be loaded, instead of asking to add them', async () => {
+    mocks.fetchCharacters.mockResolvedValueOnce({ error: 'Too many requests.' });
+    open();
+    expect(await screen.findByText(/Couldn’t load your characters/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Add your characters' })).not.toBeInTheDocument();
+    mocks.fetchCharacters.mockResolvedValue({ success: true, characters: [{ id: 1, name: 'First', class: 'Necromancer' }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/First wears/)).toBeVisible();
+  });
+
   it('works signed out without asking for characters', async () => {
     mocks.auth.user = null;
     mocks.fetchCharacters.mockClear();

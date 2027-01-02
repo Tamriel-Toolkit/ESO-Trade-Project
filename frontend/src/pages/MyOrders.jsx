@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useOrderFilters } from "../hooks/useOrderFilters";
 import { useRequestFeed } from "../hooks/useRequestFeed";
 import { useAuth } from "../context/AuthContext";
+import SignInFirst from "@/components/SignInFirst";
 import { RequestCard } from "../components/requests/RequestCard";
 import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
@@ -39,11 +40,7 @@ export function MyOrders() {
         <h1>My orders</h1>
         <Link to="/requests" className="market-link">All requests</Link>
       </div>
-      {!user ? <div className="market-message">
-        <h2>Sign in to see your orders</h2>
-        <p>You’ll see what you asked for and what you agreed to deliver.</p>
-        <Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link>
-      </div> : <>
+      {!user ? <SignInFirst title="Sign in to see your orders">You’ll see what you asked for and what you agreed to deliver.</SignInFirst> : <>
         <div className="rb-order-tabs" role="group" aria-label="Order views">
           {Object.entries(VIEWS).map(([key, label]) => <button key={key} aria-pressed={view === key} onClick={() => update({ view: key })}>{label}</button>)}
         </div>

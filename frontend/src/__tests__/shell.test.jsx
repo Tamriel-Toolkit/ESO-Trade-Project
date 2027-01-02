@@ -52,6 +52,16 @@ describe('navigation and product identity', () => {
 });
 
 describe('utility control parity', () => {
+  it('asks for the server status only when Settings opens', async () => {
+    doubles.api.fetchSystemStatus.mockClear();
+    doubles.api.fetchSystemStatus.mockResolvedValue({ success: true, latest_scan_at: null });
+    render(<MemoryRouter><SettingsProvider><Navbar /></SettingsProvider></MemoryRouter>);
+    expect(doubles.api.fetchSystemStatus).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(doubles.api.fetchSystemStatus).toHaveBeenCalledOnce();
+    expect(await screen.findByText('Newest listing: No listings yet')).toBeVisible();
+  });
+
   it('opens developer accounts after closing settings', async () => {
     const user = userEvent.setup();
     const openDeveloper = vi.fn();

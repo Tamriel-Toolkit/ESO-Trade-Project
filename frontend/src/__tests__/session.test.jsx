@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import UploadKeys from '../components/settings/UploadKeys';
 import UserMenu from '../components/ui/UserMenu';
+import SignInFirst from '../components/SignInFirst';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 const api = vi.hoisted(() => Object.fromEntries(['fetchCurrentUser', 'loginUser', 'registerUser', 'devBypassLogin', 'logoutUser',
@@ -53,6 +54,48 @@ describe('session', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(screen.getByText('nobody')).toBeVisible();
     expect(JSON.parse(localStorage.getItem('eso-shopping'))).toEqual({ other: { last: {} } });
+  });
+});
+
+describe('a check that fails', () => {
+  const page = () => render(<MemoryRouter><AuthProvider><Who /><SignInFirst title="Sign in to see this">Because.</SignInFirst><UserMenu /></AuthProvider></MemoryRouter>);
+
+  it('never tells people to sign in, and can be tried again', async () => {
+    api.fetchCurrentUser.mockResolvedValueOnce({ success: false, status: 429 }).mockResolvedValueOnce({ success: false, error: 'offline' }).mockResolvedValue({ success: true, user: USER });
+    page();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t check if you’re signed in');
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    expect(screen.queryByText(/^Sign in/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
+    expect(screen.queryByText(/^Sign in/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
+    expect(screen.getAllByText('Tester')[0]).toBeVisible();
+  });
+
+  it('recovers by itself, asking less often each time', async () => {
+    vi.useFakeTimers();
+    try {
+      api.fetchCurrentUser.mockResolvedValue({ success: false, status: 429 });
+      page();
+      await act(async () => {});
+      for (const [seconds, calls] of [[4, 1], [1, 2], [14, 2], [1, 3]]) {
+        await act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+        expect(api.fetchCurrentUser).toHaveBeenCalledTimes(calls);
+      }
+      api.fetchCurrentUser.mockResolvedValue({ success: true, user: USER });
+      await act(async () => { window.dispatchEvent(new Event('online')); });
+      expect(screen.getByText('Tester')).toBeVisible();
+      const calls = api.fetchCurrentUser.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(300000));
+      expect(api.fetchCurrentUser).toHaveBeenCalledTimes(calls);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([401, 404])('still asks visitors without an account to sign in (%s)', async status => {
+    api.fetchCurrentUser.mockResolvedValue({ success: false, status });
+    page();
+    expect(await screen.findByRole('heading', { name: 'Sign in to see this' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
