@@ -281,6 +281,7 @@ describe('build page', () => {
     unmount();
     open();
     expect(await screen.findByText(/A listing you didn’t find is left out: Ring 1/)).toBeVisible();
+    expect(within(screen.getByRole('region', { name: 'Gear' })).queryByText(/^from/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Put back' }));
     expect(screen.getByRole('heading', { name: 'Vivec City' })).toBeVisible();
     delete navigator.wakeLock;

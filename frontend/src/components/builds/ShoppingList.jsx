@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRegroup } from "@/hooks/useRegroup";
 import { X } from "lucide-react";
@@ -6,7 +6,7 @@ import Tabs from "@/components/Tabs";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
 import { changeSoon, mayHaveMoved } from "@/lib/traders";
-import { bySource, glyphsFor, parseGold, planShopping, shoppingText, withinGold } from "@/lib/shopping";
+import { bySource, glyphsFor, parseGold, planShopping, shoppingText, withinGold, withoutGone } from "@/lib/shopping";
 import { buildMarketplaceUrl, guildUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
 import { sendArt } from "@/lib/artFlight";
@@ -29,7 +29,7 @@ function seenTogether({ pieces }) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, wornIn, extras, server, onServer, onBought, onSkipped, onPicks, onPoint }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, wornIn, extras, server, onServer, onBought, onSkipped, onGone, onPicks, onPoint }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -37,7 +37,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   // Listings that turned out to be sold, by id. The next offer for the piece takes their place.
   const [gone, setGone] = useState(() => markedSlots("gone", userId, buildId, characterId));
   const [trip, setTrip] = useState(false);
-  const wanted = useMemo(() => slots.filter(slot => !skipped.has(slot.slot_id)).map(slot => (gone.size ? { ...slot, listings: slot.listings.filter(({ id }) => !gone.has(id)) } : slot)), [slots, skipped, gone]);
+  const wanted = useMemo(() => withoutGone(slots.filter(slot => !skipped.has(slot.slot_id)), gone), [slots, skipped, gone]);
   const missed = slots.filter(slot => slot.listings.some(({ id }) => gone.has(id)));
   const leftOut = slots.filter(slot => skipped.has(slot.slot_id));
   const retrait = wanted.filter(slot => slot.status === "trait_mismatch");
@@ -80,6 +80,8 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   }
   useEffect(() => { onBought(bought); }, [bought, onBought]);
   useEffect(() => { onSkipped(skipped); }, [skipped, onSkipped]);
+  // Before anything is painted, so the prices in the gear never show a sold listing first.
+  useLayoutEffect(() => { onGone(gone); }, [gone, onGone]);
   useEffect(() => { onPicks(plan.picks); }, [plan, onPicks]);
   async function copy() {
     try {
