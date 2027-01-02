@@ -97,6 +97,8 @@
 .character-sets { width: 100%; margin-top: 24px; font-size: 16px; }
 .character-sets caption { padding-bottom: 6px; text-align: left; font: 400 21px/1.3 var(--title); }
 .character-sets :is(th, td) { padding: 6px 12px 6px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--border); }
+.character-sets a { display: inline-block; padding-block: 6px; margin-block: -6px; text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 3px; }
+.character-sets a:hover { color: var(--primary); }
 .character-sets thead th { font-size: 15px; color: var(--muted-foreground); }
 /* Two lines under the last entry, as at the foot of an account book. */
 .ledger-total { margin-top: 16px; padding-block: 8px 6px; border-block: 1px solid var(--border-accent); border-bottom: 4px double var(--border-accent); }

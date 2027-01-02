@@ -85,6 +85,13 @@ describe('characters', () => {
     await user.click(gear.getByText('Order Hat'));
     expect(gear.getByText('Adds 800 Magicka')).toBeVisible();
     expect(screen.getByRole('row', { name: "Order's Wrath 1 3" })).toBeVisible();
+    const set = screen.getByRole('link', { name: "Order's Wrath" });
+    expect(set).toHaveAttribute('href', "/sets/Order's%20Wrath");
+    act(() => set.focus()); // Its pieces stay as they are, the rest step back.
+    expect(gear.getByText('Order Hat').closest('li')).not.toHaveClass('is-aside');
+    expect(gear.getByText('Chest').closest('li')).toHaveClass('is-aside');
+    act(() => set.blur());
+    expect(gear.getByText('Chest').closest('li')).not.toHaveClass('is-aside');
     const builds = within(screen.getByRole('region', { name: 'Shop for a build' }));
     expect(await builds.findByRole('link', { name: 'Radiant Healer' })).toHaveAttribute('href', '/builds/3?character=1');
     expect(builds.getByText('Healer, wears 2 of 13, 4 to buy')).toBeVisible();

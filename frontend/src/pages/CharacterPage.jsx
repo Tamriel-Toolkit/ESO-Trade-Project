@@ -10,7 +10,8 @@ import ClassEmblem from "@/components/ClassEmblem";
 import { GearSheet } from "@/components/builds/GearSheet";
 import { BuildCost, useBuildCosts } from "@/components/builds/BuildCost";
 import { PieceCount } from "@/components/builds/PieceCount";
-import { countSets } from "@/lib/gear";
+import { countSets, markSet } from "@/lib/gear";
+import { setUrl } from "@/lib/marketplaceFilters";
 import { characterFacts, classColor, utcDate } from "@/lib/characters";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
@@ -53,6 +54,7 @@ export default function CharacterPage() {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [marked, setMarked] = useState(null);
   useEffect(() => {
     let active = true;
     setProfile(null);
@@ -93,12 +95,12 @@ export default function CharacterPage() {
                 {sets.length > 0 && <table className="character-sets">
                   <caption>Set pieces</caption>
                   <thead><tr><th scope="col">Set</th><th scope="col">Front bar</th><th scope="col">Back bar</th></tr></thead>
-                  <tbody>{sets.map(set => <tr key={set.name}><th scope="row">{set.name}</th><td>{set.front}</td><td>{set.back}</td></tr>)}</tbody>
+                  <tbody>{sets.map(set => <tr key={set.name}><th scope="row"><Link to={setUrl(set.name)} {...markSet(set.name, setMarked)}>{set.name}</Link></th><td>{set.front}</td><td>{set.back}</td></tr>)}</tbody>
                 </table>}
               </div>
               <section aria-labelledby="gear-title">
                 <h2 id="gear-title">Gear</h2>
-                {hasGear ? <GearSheet slots={slots} />
+                {hasGear ? <GearSheet slots={slots} marked={marked} />
                   : <p className="shopping-note">No gear yet. Log in to this character in the game with the ESOTrade addon on.</p>}
               </section>
             </div>

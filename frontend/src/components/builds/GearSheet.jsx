@@ -25,8 +25,8 @@ export function ItemSlot({ item, size }) {
     {icon && !failed && <img ref={picture} src={icon} alt="" loading="lazy" onError={() => setFailed(true)} />}</span>;
 }
 
-function SheetRow({ slot, name, item, comparison, offer, bought, link }) {
-  if (!item) return <li className="gear-piece is-empty"><ItemSlot /><span className="gear-piece-text"><small>{name}</small><span>Empty</span></span></li>;
+function SheetRow({ slot, name, item, comparison, offer, bought, link, aside }) {
+  if (!item) return <li className={`gear-piece is-empty${aside ? " is-aside" : ""}`}><ItemSlot /><span className="gear-piece-text"><small>{name}</small><span>Empty</span></span></li>;
   const { status, equipped_item: worn, glyph, lowerQuality } = comparison || {};
   const quality = gearQuality(item);
   const facts = [["Quality", quality.name], ...gearFacts(item),
@@ -34,7 +34,7 @@ function SheetRow({ slot, name, item, comparison, offer, bought, link }) {
     worn && status !== "matched" && ["Wearing now", [cleanEsoText(worn.item_name), gearTrait(worn)].filter(Boolean).join(", ")],
     lowerQuality && ["Quality now", gearQuality(worn).name],
     glyph && ["Enchantment now", worn.enchantment_description ? renderEsoFormattedText(worn.enchantment_description) : "None"]].filter(fact => fact?.[1]);
-  return <li data-slot={slot} className={bought ? "gear-piece is-matched" : status ? `gear-piece is-${status}` : "gear-piece"}>
+  return <li data-slot={slot} className={`gear-piece${bought ? " is-matched" : status ? ` is-${status}` : ""}${aside ? " is-aside" : ""}`}>
     <details>
       <summary>
         <ItemSlot item={item} />
@@ -56,15 +56,16 @@ function SheetRow({ slot, name, item, comparison, offer, bought, link }) {
   </li>;
 }
 
-/** Gear laid out like the character window. Each slot is { slot, name, item }; `comparisons` says what is worn in it, `offers` what it costs, `bought` which slots are ticked off. */
-export function GearSheet({ slots, comparisons, offers, bought, server }) {
+/** Gear laid out like the character window. Each slot is { slot, name, item }; `comparisons` says what is worn in it, `offers` what it costs, `bought` which slots are ticked off.
+    While a set is `marked`, the pieces of other sets step back. */
+export function GearSheet({ slots, comparisons, offers, bought, server, marked }) {
   const placed = new Set(GROUPS.flatMap(([, keys]) => keys));
   const groups = [...GROUPS.map(([title, keys]) => [title, keys.flatMap(key => slots.filter(({ slot }) => slot === key))]),
     ["Other", slots.filter(({ slot }) => !placed.has(slot))]];
   return <div className="gear-sheet">
     {groups.filter(([, list]) => list.length).map(([title, list]) => <section key={title} className={`gear-group is-${title.toLowerCase()}`}>
       <h3>{title}</h3>
-      <ul>{list.map(({ slot, name, item }, index) => <SheetRow key={`${slot}-${index}`} slot={slot} bought={bought?.has(slot)} name={name} item={item} comparison={comparisons?.get(slot)} offer={offers?.get(slot)}
+      <ul>{list.map(({ slot, name, item }, index) => <SheetRow key={`${slot}-${index}`} slot={slot} bought={bought?.has(slot)} aside={Boolean(marked) && cleanEsoText(item?.set_name) !== marked} name={name} item={item} comparison={comparisons?.get(slot)} offer={offers?.get(slot)}
         link={item && server && item.is_tradeable ? buildMarketplaceUrl(item, server) : null} />)}</ul>
     </section>)}
   </div>;
