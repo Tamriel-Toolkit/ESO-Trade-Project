@@ -14,7 +14,7 @@ const auth = vi.hoisted(() => ({ user: null }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../components/theme-provider', () => ({
   useTheme: () => {
-    const [serverLocation, setServerLocation] = React.useState('NA');
+    const [serverLocation, setServerLocation] = React.useState(() => localStorage.getItem('eso-server-location') || 'NA');
     const [platform, setPlatform] = React.useState('PC');
     return { serverLocation, platform, setServerLocation, setPlatform };
   },
