@@ -4,6 +4,7 @@ import { fetchBuildById, fetchBuildDeals, fetchBuildGearDiff, fetchCharacters, d
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import PagePlaceholder from "@/components/PagePlaceholder";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { slotLabel } from "@/lib/buildDraft";
@@ -122,7 +123,7 @@ export default function BuildPage() {
       <Link to={back} className="market-link">All builds</Link>
       {error ? <div role="alert" className="market-message"><h1>{error === "Build not found." ? "No such build" : "Couldn’t open this build"}</h1><p>{error === "Build not found." ? "It may have been deleted." : error}</p>
         {error === "Build not found." ? <Link to="/builds" className="market-secondary character-sign-in">See all builds</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
-        : !build ? <p role="status">Loading build…</p> : <>
+        : !build ? <PagePlaceholder shape="gear">Loading build…</PagePlaceholder> : <>
           <header className="build-heading">
             <h1><ClassEmblem name={build.class} />{build.title}</h1>
             <p>{[build.class === "All" ? "Any class" : build.class, build.role, build.is_curated ? "Example build" : build.author && `By ${build.author}`].filter(Boolean).join(", ")}

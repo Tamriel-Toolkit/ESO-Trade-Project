@@ -4,6 +4,7 @@ import { fetchCharacterProfile, fetchClosestBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import SignInFirst from "@/components/SignInFirst";
 import Navbar from "@/components/ui/navbar";
+import PagePlaceholder from "@/components/PagePlaceholder";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import ClassEmblem from "@/components/ClassEmblem";
@@ -83,7 +84,7 @@ export default function CharacterPage() {
       {!user ? <SignInFirst heading="h1" title="Sign in to see this character" />
         : error ? <div role="alert" className="market-message"><h1>{error === "Character not found." ? "No such character" : "Couldn’t open this character"}</h1><p>{error === "Character not found." ? "It may have been removed, or belong to another account." : error}</p>
           {error === "Character not found." ? <Link to="/characters" className="market-secondary character-sign-in">See your characters</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
-          : !profile ? <p role="status">Loading gear…</p> : <>
+          : !profile ? <PagePlaceholder shape="gear">Loading gear…</PagePlaceholder> : <>
             <header className="build-heading">
               <h1><ClassEmblem name={character.class} />{character.name}</h1>
               <p>{characterFacts(character).join(", ")}</p>

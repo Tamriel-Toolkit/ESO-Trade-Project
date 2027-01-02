@@ -24,7 +24,10 @@ beforeEach(() => { api.fetchSetMarket.mockReset().mockResolvedValue(answer()); }
 
 it('groups the pieces as worn and links each to its cheapest offer', async () => {
   open();
+  expect(screen.getByRole('status')).toHaveTextContent('Loading set…');
+  expect(document.querySelector('.placeholder-page')).toHaveAttribute('aria-hidden', 'true');
   expect(await screen.findByRole('heading', { name: 'Test Set', level: 1 })).toBeVisible();
+  expect(document.querySelector('.placeholder-page')).toBeNull();
   const armor = section('Light armor').getAllByRole('listitem');
   expect(armor.map(row => row.textContent)).toEqual([expect.stringMatching(/^Head.*Not listed$/), expect.stringMatching(/^Feet.*Epic100gReinforcedVivec City$/)]);
   expect(within(armor[1]).getByRole('link')).toHaveAttribute('href', '/items/50?server=NA&quality=4&trait=13&level=50');
