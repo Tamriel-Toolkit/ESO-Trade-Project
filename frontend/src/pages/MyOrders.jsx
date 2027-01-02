@@ -58,7 +58,9 @@ export function MyOrders() {
           {requests.map(request => <RequestCard key={request.id} request={request} currentUser={user} {...actions} detailsFrom={location}
             isClaiming={busyId === request.id} isCanceling={busyId === request.id} />)}
         </div></Results> : !loading && <div className="market-message"><h2>{search ? "No matching orders" : "No orders here"}</h2>
-          <p>{search ? "Try another name." : "Requests you post or claim show up here."}</p></div>)}
+          <p>{search ? "Try another name." : "Requests you post or claim show up here."}</p>
+          {!search && (["ALL", "POSTED"].includes(view) ? <Link to={`/requests/new?server=${server}`} className="market-secondary">New request</Link>
+            : view === "CLAIMED" && <Link to="/requests" className="market-secondary">See what players want</Link>)}</div>)}
         <Pager label="Order pages" page={page} pages={pages} onPage={page => update({ page })} />
       </>}
     </main>

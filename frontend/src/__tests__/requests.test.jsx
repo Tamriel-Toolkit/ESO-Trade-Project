@@ -217,6 +217,14 @@ describe('request workflow parity', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 
+  it('says what to do when there are no orders', async () => {
+    mocks.fetchTradeRequests.mockResolvedValue({ requests: [], total: 0 });
+    render(<MemoryRouter><MyOrders /></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: 'New request' })).toHaveAttribute('href', '/requests/new?server=NA');
+    fireEvent.click(screen.getByRole('button', { name: 'Claimed' }));
+    expect(await screen.findByRole('link', { name: 'See what players want' })).toHaveAttribute('href', '/requests');
+  });
+
   it.each([['orders', MyOrders], ['requests', RequestBoard]])('keeps %s on screen, unusable, while the next answer loads, and never another person’s', async (_, Page) => {
     let answer;
     mocks.fetchTradeRequests.mockResolvedValueOnce({ requests: [request], total: 1 }).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
