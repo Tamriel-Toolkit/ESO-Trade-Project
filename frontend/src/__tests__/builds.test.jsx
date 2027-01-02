@@ -191,7 +191,9 @@ describe('build page', () => {
     third.unmount();
     mocks.fetchBuildById.mockResolvedValueOnce({ success: false, error: 'Build not found.' });
     open();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Build not found.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No such build');
+    expect(screen.getByRole('link', { name: 'See all builds' })).toHaveAttribute('href', '/builds');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('lets only the owner delete a build, after asking', async () => {

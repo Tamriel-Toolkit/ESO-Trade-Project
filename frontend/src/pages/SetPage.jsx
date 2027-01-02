@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { fetchSetMarket } from "@/api/api";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import Missing from "@/components/Missing";
 import Gold from "@/components/Gold";
 import { QUALITY } from "@/components/MarketOffer";
 import { ItemSlot } from "@/components/builds/GearSheet";
@@ -64,16 +65,14 @@ export default function SetPage() {
   const trait = traits.includes(params.get("trait")) ? params.get("trait") : "";
   const offerFor = piece => piece.offers.find(offer => !trait || offer.trait_name === trait);
   const listed = pieces.filter(offerFor).length;
-  const unknown = error === "Set not found.";
 
   return <div className="exchange-page">
     <Navbar />
     <main className="exchange-container item-page">
       <Link to="/marketplace" className="market-link">All prices</Link>
-      {error ? <div role="alert" className="market-message"><h1>{unknown ? "No set with that name" : "Couldn’t open this set"}</h1>
-        <p>{unknown ? "Check the spelling, or search the listings instead." : error}</p>
-        {unknown ? <Link className="market-secondary character-sign-in" to={`/marketplace?${new URLSearchParams({ search: setName })}`}>Search for “{setName}”</Link>
-          : <button type="button" className="market-secondary" onClick={() => { setState({}); setAttempt(value => value + 1); }}>Try again</button>}</div>
+      {error === "Set not found." ? <Missing key={setName} title="No set with that name" text="Check the spelling, or search for a piece of it." words={setName} />
+        : error ? <div role="alert" className="market-message"><h1>Couldn’t open this set</h1><p>{error}</p>
+          <button type="button" className="market-secondary" onClick={() => { setState({}); setAttempt(value => value + 1); }}>Try again</button></div>
         : !set ? <p role="status">Loading set…</p> : <>
           <header className="set-heading">
             <div><h1>{set.name}</h1>

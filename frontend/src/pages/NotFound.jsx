@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
+import Missing from '../components/Missing';
 
 export default function NotFound() {
   return <div className="exchange-page">
     <Navbar />
-    <main className="exchange-container text-page">
-      <h1>Page not found</h1>
-      <p><Link to="/marketplace">Search listings</Link> or <Link to="/">go to the home page</Link>.</p>
+    <main className="exchange-container">
+      <Missing title="Page not found" text={<>Search for an item, or see <Link to="/builds">builds</Link> and <Link to="/marketplace">prices</Link>.</>} />
     </main>
   </div>;
 }

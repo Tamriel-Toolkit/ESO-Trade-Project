@@ -71,8 +71,8 @@ export default function CharacterPage() {
       <Link to="/characters" className="market-link">All characters</Link>
       {!user ? !signingIn && <div className="market-message"><h1>Sign in to see this character</h1>
         <Link to="/login" state={{ from: location }} className="market-secondary character-sign-in">Sign in</Link></div>
-        : error ? <div role="alert" className="market-message"><h1>Couldn’t open this character</h1><p>{error}</p>
-          <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
+        : error ? <div role="alert" className="market-message"><h1>{error === "Character not found." ? "No such character" : "Couldn’t open this character"}</h1><p>{error === "Character not found." ? "It may have been removed, or belong to another account." : error}</p>
+          {error === "Character not found." ? <Link to="/characters" className="market-secondary character-sign-in">See your characters</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
           : !profile ? <p role="status">Loading gear…</p> : <>
             <header className="build-heading">
               <h1><ClassEmblem name={character.class} />{character.name}</h1>

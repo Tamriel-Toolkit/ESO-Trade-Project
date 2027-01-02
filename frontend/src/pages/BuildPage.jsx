@@ -107,8 +107,8 @@ export default function BuildPage() {
     <Navbar />
     <main className="exchange-container build-page">
       <Link to={back} className="market-link">All builds</Link>
-      {error ? <div role="alert" className="market-message"><h1>Couldn’t open this build</h1><p>{error}</p>
-        <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
+      {error ? <div role="alert" className="market-message"><h1>{error === "Build not found." ? "No such build" : "Couldn’t open this build"}</h1><p>{error === "Build not found." ? "It may have been deleted." : error}</p>
+        {error === "Build not found." ? <Link to="/builds" className="market-secondary character-sign-in">See all builds</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
         : !build ? <p role="status">Loading build…</p> : <>
           <header className="build-heading">
             <h1><ClassEmblem name={build.class} />{build.title}</h1>

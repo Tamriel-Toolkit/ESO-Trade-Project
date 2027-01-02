@@ -60,8 +60,14 @@ describe('item page', () => {
     expect(screen.getByLabelText('Address')).toHaveTextContent('quality=4');
     second.unmount();
     api.fetchItemMarket.mockResolvedValueOnce({ success: false, error: 'Item not found.' });
+    const third = open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No such item');
+    expect(screen.getByRole('combobox', { name: 'Item or set name' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    third.unmount();
+    api.fetchItemMarket.mockResolvedValueOnce({ success: false, error: 'The server is busy.' });
     open();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Item not found.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server is busy.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Test Robe' })).toBeVisible();
   });

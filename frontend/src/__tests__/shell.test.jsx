@@ -13,7 +13,7 @@ import { SettingsProvider } from '../context/SettingsContext';
 const doubles = vi.hoisted(() => ({
   auth: { user: null, logout: vi.fn(), devBypass: vi.fn(), refreshUser: vi.fn() },
   theme: { platform: 'PC', serverLocation: 'NA', theme: 'dark', togglePlatform: vi.fn(), toggleServerLocation: vi.fn(), setTheme: vi.fn() },
-  api: { fetchSystemStatus: vi.fn(), fetchDevUsers: vi.fn(), devUpdateUser: vi.fn(), devDeleteUser: vi.fn(), registerUser: vi.fn(), clearAllListings: vi.fn() },
+  api: { fetchSystemStatus: vi.fn(), fetchDevUsers: vi.fn(), devUpdateUser: vi.fn(), devDeleteUser: vi.fn(), registerUser: vi.fn(), clearAllListings: vi.fn(), fetchSearchSuggestions: vi.fn(() => Promise.resolve({ success: true, sets: [], items: [] })) },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => doubles.auth }));
 vi.mock('../components/theme-provider', () => ({ useTheme: () => doubles.theme }));
@@ -115,11 +115,11 @@ describe('developer and fallback presentation', () => {
     expect(doubles.api.devDeleteUser).not.toHaveBeenCalled();
   });
 
-  it('offers direct fallback links, not nested interactive controls', () => {
-    renderShell(<NotFound />);
-    const market = screen.getByRole('link', { name: 'Search listings' });
-    expect(market).toHaveAttribute('href', '/marketplace');
-    expect(market.querySelector('button')).toBeNull();
-    expect(screen.getByRole('link', { name: 'go to the home page' })).toHaveAttribute('href', '/');
+  it('offers a search and links when a page doesn’t exist', async () => {
+    renderShell(<NotFound />, '/nowhere');
+    expect(screen.getByRole('link', { name: 'prices' })).toHaveAttribute('href', '/marketplace');
+    expect(screen.getByRole('link', { name: 'builds' })).toHaveAttribute('href', '/builds');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Item or set name' }), 'Deadly{Enter}');
+    expect(screen.getByLabelText('Current destination')).toHaveTextContent('/marketplace');
   });
 });
