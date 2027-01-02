@@ -15,3 +15,8 @@ const SHAPES = {
 export default function ClassEmblem({ name }) {
   return SHAPES[name] ? <svg className="class-emblem" style={{ "--class": `var(--${classColor(name)})` }} viewBox="0 0 48 48" aria-hidden="true"><path fillRule="evenodd" d={SHAPES[name]} /></svg> : null;
 }
+
+/** The same mark, large and behind a class's page. It is decoration, so it says nothing to screen readers. */
+export function ClassCrest({ name }) {
+  return SHAPES[name] ? <svg key={name} className="class-crest" style={{ "--class": `var(--${classColor(name)})` }} viewBox="-1 -1 50 50" aria-hidden="true"><path fillRule="evenodd" d={SHAPES[name]} pathLength="1" /></svg> : null;
+}

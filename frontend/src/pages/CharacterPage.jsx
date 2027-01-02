@@ -8,7 +8,7 @@ import Navbar from "@/components/ui/navbar";
 import PagePlaceholder from "@/components/PagePlaceholder";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
-import ClassEmblem from "@/components/ClassEmblem";
+import ClassEmblem, { ClassCrest } from "@/components/ClassEmblem";
 import { GearSheet } from "@/components/builds/GearSheet";
 import { BuildCost, useBuildCosts } from "@/components/builds/BuildCost";
 import { PieceCount } from "@/components/builds/PieceCount";
@@ -87,6 +87,7 @@ export default function CharacterPage() {
           {error === "Character not found." ? <Link to="/characters" className="market-secondary character-sign-in">See your characters</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
           : !profile ? <PagePlaceholder shape="gear">Loading gear…</PagePlaceholder> : <>
             <header className="build-heading">
+              <ClassCrest name={character.class} />
               <h1><ClassEmblem name={character.class} />{character.name}</h1>
               <p>{characterFacts(character).join(", ")}</p>
               <p>{synced && hasGear && <span title={synced.toLocaleString()}>Gear updated {seenLabel(synced).toLowerCase()}. </span>}<Link to={`/traits?character=${character.id}`}>Trait research</Link>{hasGear && <> <Link to={`/builds/new?character=${character.id}`}>Make a build from this gear</Link></>}</p>

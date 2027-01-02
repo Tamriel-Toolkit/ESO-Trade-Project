@@ -9,7 +9,7 @@ import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { slotLabel } from "@/lib/buildDraft";
 import { classColor } from "@/lib/characters";
-import ClassEmblem from "@/components/ClassEmblem";
+import ClassEmblem, { ClassCrest } from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
@@ -137,6 +137,7 @@ export default function BuildPage() {
         {error === "Build not found." ? <Link to="/builds" className="market-secondary character-sign-in">See all builds</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
         : !build ? <PagePlaceholder shape="gear">Loading build…</PagePlaceholder> : <>
           <header className="build-heading">
+              <ClassCrest name={build.class} />
             <h1><ClassEmblem name={build.class} />{build.title}</h1>
             <p>{[build.class === "All" ? "Any class" : build.class, build.role, build.is_curated ? "Example build" : build.author && `By ${build.author}`].filter(Boolean).join(", ")}
               {build.source_url && <> <a href={build.source_url} target="_blank" rel="noopener noreferrer">Read the guide</a></>}</p>

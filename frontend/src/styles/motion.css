@@ -95,3 +95,8 @@
 /* Item art on its way from a row to where it opens (lib/artFlight.js). */
 .is-flying:is(.item-slot, .market-art) { position: fixed; z-index: 130; margin: 0; translate: none; transform-origin: 0 0; pointer-events: none; }
 .is-flying::after { content: none !important; }
+
+/* The large class mark is drawn in one line, then takes on its color. */
+.class-crest path { stroke-dasharray: 1; animation: outline .9s ease-in-out, tint .5s .4s ease-out backwards; }
+@keyframes outline { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tint { from { fill-opacity: 0; } }
