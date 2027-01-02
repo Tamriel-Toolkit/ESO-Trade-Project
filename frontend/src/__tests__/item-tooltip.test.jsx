@@ -41,6 +41,15 @@ it('shows the item under the mouse, even below a link, and asks for each set onc
   expect('pointed' in slots[1].dataset).toBe(false);
 });
 
+it('puts what the character wears now beside the item', async () => {
+  const { container } = render(<MemoryRouter><ItemSlot item={HAT} worn={{ item_name: 'Old Cap', quality: 2, trait_name: 'Training', outgrown: 20 }} /><ItemTooltip /></MemoryRouter>);
+  await point([container.querySelector('.item-slot')]);
+  const [item, worn] = document.querySelectorAll('.item-tooltip');
+  expect(item).toHaveTextContent(/^Wrath HatEpic/);
+  expect(worn).toHaveTextContent(/^Wearing nowOld CapFine, level 20Training/);
+  await waitFor(() => expect(item).toHaveTextContent('8% damage'));
+});
+
 it('uses the bonuses a listing already has', async () => {
   const { slots } = open(LISTED);
   await point(slots);

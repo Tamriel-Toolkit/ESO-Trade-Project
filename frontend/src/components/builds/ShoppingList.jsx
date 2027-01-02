@@ -28,7 +28,7 @@ function seenTogether({ pieces }) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought, onSkipped, onPicks, onPoint }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, wornIn, extras, server, onServer, onBought, onSkipped, onPicks, onPoint }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -99,7 +99,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
             return <li key={slot.slot_id} data-row={slot.slot_id} className={done ? "is-bought" : undefined} {...marks(slot.slot_id, onPoint)}>
               <label>
                 <input type="checkbox" checked={done} onChange={event => buy(event, slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
-                <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />
+                <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} worn={wornIn?.get(slot.slot_id)?.equipped_item} size="small" />
                 <span className="ledger-item"><span className={`ledger-name quality-${listing.quality}`}>{listing.item_name}</span>
                   <small>{slot.slot_name}, {listing.trait_matches ? listing.trait_name || "no trait" : <b>{listing.trait_name || "no trait"} instead of {slot.wanted_trait}</b>}{!stop.seen && `, ${daysAgo(listing.seen_at)}`}</small></span>
                 <span className="ledger-price"><Gold value={listing.price} /></span>

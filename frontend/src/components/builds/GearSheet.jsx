@@ -17,11 +17,11 @@ const GROUPS = [
 ];
 const STATUS = { trait_mismatch: "Wrong trait", missing: "Needed" };
 
-export function ItemSlot({ item, size }) {
+export function ItemSlot({ item, worn, size }) {
   const [failed, setFailed] = useState(false);
   const picture = useArtFlight(size === "large");
   const icon = getEsoIconUrl(item?.item_icon);
-  return <span className={`item-slot quality-edge-${item ? gearQuality(item).value : 0}${size ? ` is-${size}` : ""}`} ref={tipFor(size === "large" ? null : item)} aria-hidden="true">
+  return <span className={`item-slot quality-edge-${item ? gearQuality(item).value : 0}${size ? ` is-${size}` : ""}`} ref={tipFor(size === "large" ? null : item, worn)} aria-hidden="true">
     {icon && !failed && <img ref={picture} src={icon} alt="" loading="lazy" onError={() => setFailed(true)} />}</span>;
 }
 
@@ -37,7 +37,7 @@ function SheetRow({ slot, name, item, comparison, offer, bought, link, aside, pi
   return <li data-slot={slot} className={`gear-piece${bought ? " is-matched" : status ? ` is-${status}` : ""}${aside ? " is-aside" : ""}${picked ? " is-picked" : ""}`}>
     <details>
       <summary>
-        <ItemSlot item={item} />
+        <ItemSlot item={item} worn={status !== "matched" || lowerQuality ? worn : null} />
         <span className="gear-piece-text">
           <small>{name}</small>
           <span className={`gear-piece-name quality-${quality.value}`}>{cleanEsoText(item.item_name)}</span>
