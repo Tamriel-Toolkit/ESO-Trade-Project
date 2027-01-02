@@ -1,4 +1,6 @@
 export const CLASSES = ["Arcanist", "Dragonknight", "Necromancer", "Nightblade", "Sorcerer", "Templar", "Warden"];
+/** The color token of a class, such as "class-warden", or nothing for an unknown class. */
+export const classColor = name => (CLASSES.includes(name) ? `class-${name.toLowerCase()}` : "");
 export const ALLIANCES = { 1: "Aldmeri Dominion", 2: "Ebonheart Pact", 3: "Daggerfall Covenant" };
 
 /** The database stores UTC times without saying so. */

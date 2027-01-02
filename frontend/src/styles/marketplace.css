@@ -35,9 +35,9 @@
 .category-tabs :is(a, button) { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px 8px; font-size: 16px; color: var(--muted-foreground); transition: color .15s, background-color .15s; }
 .category-tabs button:first-child { justify-content: center; }
 .category-tabs img { width: 40px; height: 40px; object-fit: contain; filter: saturate(.5) brightness(.95); transition: filter .15s; }
-.class-emblem { flex-shrink: 0; width: 40px; height: 40px; fill: var(--muted-foreground); transition: fill .15s; }
-:is(button, a):hover .class-emblem, [aria-pressed=true] .class-emblem { fill: var(--primary); }
-.category-tabs .class-emblem { width: 36px; height: 36px; margin-block: 2px; }
+.class-emblem { flex-shrink: 0; width: 40px; height: 40px; fill: var(--class); transition: fill .2s, transform .2s ease-out; }
+.category-tabs .class-emblem { width: 36px; height: 36px; margin-block: 2px; fill: color-mix(in srgb, var(--class) 30%, var(--muted-foreground)); }
+.category-tabs :is(:hover, [aria-pressed=true]) > .class-emblem { fill: var(--class); }
 .category-tabs :is(a, button):hover, .category-tabs [aria-pressed=true] { color: var(--foreground); background: var(--secondary); }
 .category-tabs :is(a, button):hover img, .category-tabs [aria-pressed=true] img { filter: none; }
 .category-tabs [aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--primary); }

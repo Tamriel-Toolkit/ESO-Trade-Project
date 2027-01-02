@@ -1,5 +1,5 @@
 /* Shared composition, not a second set of page-level utility overrides. */
-.exchange-page { min-height: 100vh; display: flex; flex-direction: column; color: var(--foreground); background: linear-gradient(to bottom, var(--surface-elevated), var(--background) 420px) no-repeat var(--background); }
+.exchange-page { min-height: 100vh; display: flex; flex-direction: column; color: var(--foreground); }
 .exchange-container { width: min(100%, 1360px); margin-inline: auto; padding-inline: clamp(16px, 3.1vw, 44px); }
 .exchange-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 input::placeholder, textarea::placeholder { color: var(--muted-foreground); }

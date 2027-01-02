@@ -46,6 +46,22 @@ describe('color tokens (#104)', () => {
     }
   });
 
+  it('keeps text readable where the light and both layers of haze meet, in every color', () => {
+    const rgb = name => token(name).slice(1).match(/../g).map(part => parseInt(part, 16));
+    const mix = (over, under, amount) => under.map((value, index) => value + (over[index] - value) * amount);
+    const light = values => values.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, index) => sum + v * [.2126, .7152, .0722][index], 0);
+    const amount = name => parseFloat(css.match(new RegExp(`--${name}: ([.\\d]+)`))[1]);
+    const tints = [...css.matchAll(/--((?:class|quality)-[a-z]+): #/g)].map(match => match[1]).filter(name => name !== 'quality-normal').concat('primary');
+    expect(tints).toHaveLength(12);
+    for (const tint of tints) {
+      let surface = mix(rgb('surface-elevated'), rgb('background'), .45);
+      for (const strength of [amount('light') / 100, amount('haze-near'), amount('haze-far')]) surface = mix(rgb(tint), surface, strength);
+      for (const text of ['foreground', 'muted-foreground', 'primary', 'destructive', 'status-success']) {
+        expect((light(rgb(text)) + .05) / (light(surface) + .05), `${text} on ${tint} haze`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it('exposes control-height, spacing, ESO quality, status, and alliance tokens in tokens.css and @theme inline', () => {
     for (const scaleToken of ['control-xs', 'control-sm', 'control-md', 'control-lg', 'space-1', 'space-2', 'space-3', 'space-4', 'space-6', 'space-8']) {
       expect(css).toContain(`--${scaleToken}:`);

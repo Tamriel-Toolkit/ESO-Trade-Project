@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { fetchItemMarket } from "@/api/api";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import { useTint } from "@/components/Backdrop";
 import RecoveryBoundary from "@/components/RecoveryBoundary";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { ItemText, MarketOfferDetails, MarketTable, QUALITY, TypicalPrice } from "@/components/MarketOffer";
@@ -63,6 +64,8 @@ export default function ItemPage() {
     return next;
   }, { replace: true });
   const shown = item && { ...item, quality: chosen?.quality || item.item_rarity, level: chosen?.level, trait_name: chosen?.trait_name, trait_id: chosen?.trait_id ?? item.trait_id };
+  // Normal quality is white, which would only make the page grey.
+  useTint(shown?.quality > 1 && QUALITY[shown.quality] && `quality-${QUALITY[shown.quality].toLowerCase()}`);
   // The stored text describes the trait of this item ID only.
   if (shown && shown.trait_id !== item.trait_id) shown.item_metadata = { ...item.item_metadata, trait_description: null };
   const search = item && `/marketplace?${new URLSearchParams({ server, platform: "PC", search: item.item_name })}`;
