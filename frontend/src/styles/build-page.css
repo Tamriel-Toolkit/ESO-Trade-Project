@@ -18,10 +18,29 @@
 .build-upgrades { grid-column: 1; grid-row: 2; }
 .build-upgrades > div:has(section + section) { columns: 320px; column-gap: 24px; }
 .build-upgrades .shopping-rest { margin: 0; padding-top: 12px; break-inside: avoid; }
-.build-sets { margin: 2px 0 14px; font-size: 16px; color: var(--muted-foreground); }
-
-.build-sets a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 3px; }
-.build-sets a:hover { color: var(--primary); }
+/* A mark per piece of a set. They fill as the pieces are worn or bought. */
+.set-bonuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 4px 0 22px; border-top: 1px solid var(--border-accent); }
+.set-bonuses > li { padding-block: 10px 11px; border-bottom: 1px solid var(--border); font-size: 16px; line-height: 1.4; }
+.set-bonuses summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 12px; cursor: pointer; list-style: none; }
+.set-bonuses summary::-webkit-details-marker { display: none; }
+.set-bonus-name { font: 400 20px/1.25 var(--title); }
+.set-bonuses summary:hover .set-bonus-name { color: var(--primary); }
+.set-bonus-count { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.set-pips { grid-column: 1 / -1; display: flex; gap: 5px; }
+.set-pips i { position: relative; flex: 1; max-width: 64px; height: 9px; background: var(--recess); border: 1px solid var(--border-accent); }
+.set-pips i::after { content: ""; position: absolute; inset: 1px; background: linear-gradient(var(--primary-hover), var(--primary) 45%, var(--primary-inset)); transform: scaleX(0); transform-origin: left; transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
+.set-pips i.is-on::after { transform: none; }
+.set-bonuses > li > p { overflow: hidden; margin-top: 6px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+.set-bonuses > li > p b { font-weight: 550; color: var(--foreground); }
+.set-bonuses > li:has(details[open]) > p { display: none; }
+.set-bonuses .is-complete .set-bonus-count { color: var(--status-success); }
+.set-bonuses ol { margin-top: 10px; }
+.set-bonuses ol li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: baseline; gap: 10px; padding-block: 5px; color: var(--muted-foreground); transition: color .4s; }
+.set-bonuses ol li + li { border-top: 1px solid var(--border); }
+.set-bonuses ol b { font: 400 21px/1 var(--title); text-align: center; }
+.set-bonuses ol .is-on { color: var(--foreground); }
+.set-bonuses ol .is-on > b { color: var(--primary); }
+.set-bonuses .market-link { display: inline-block; margin-top: 6px; }
 
 .gear-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 18px 24px; }
 .gear-group.is-armor { grid-row: span 2; }
@@ -122,6 +141,7 @@
   .build-columns > :is(:first-child, :last-child, .build-upgrades), .build-columns:has(> .build-upgrades) > :first-child { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 640px) {
+  .set-bonuses { grid-template-columns: minmax(0, 1fr); }
   .gear-sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .gear-group.is-armor { grid-row: auto; }
   .shopping { margin-inline: -16px; padding-inline: 16px; border-inline: 0; }

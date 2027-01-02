@@ -2281,7 +2281,7 @@ app.get("/api/builds/:id", async (req, res) => {
             build: {
                 ...build,
                 items,
-                sets: Object.keys(setCounts).map((name) => ({ name, count: setCounts[name] }))
+                sets: Object.keys(setCounts).map((name) => ({ name, count: setCounts[name], bonuses: findSet(name)?.bonuses || [] }))
             }
         });
     } catch (err) {

@@ -8,13 +8,12 @@ import PagePlaceholder from "@/components/PagePlaceholder";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { slotLabel } from "@/lib/buildDraft";
-import { buildSets, marks } from "@/lib/gear";
 import { classColor } from "@/lib/characters";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
-import { setUrl } from "@/lib/marketplaceFilters";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
+import { SetBonuses } from "@/components/builds/SetBonuses";
 import { glyphsFor, materialsFor, pieceOffers } from "@/lib/shopping";
 import { UpgradeList } from "@/components/builds/UpgradeList";
 import { ShoppingList } from "@/components/builds/ShoppingList";
@@ -104,6 +103,8 @@ export default function BuildPage() {
   const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
   const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, { ...diff, glyph: shopping.glyphs.find(({ slots }) => slots.includes(diff.slot_id)), lowerQuality: shopping.materials.some(({ slots }) => slots.includes(diff.slot_id)) }])), [shopping.diffs]);
   const offers = useMemo(() => shopping.slots && pieceOffers(shopping.slots), [shopping.slots]);
+  // Pieces on the character, in any trait, and those ticked off. Without a character nothing counts until something is bought.
+  const has = useMemo(() => (shopping.diffs || bought.size ? new Set([...(shopping.diffs || []).filter(diff => diff.status !== "missing").map(diff => diff.slot_id), ...bought]) : null), [shopping.diffs, bought]);
   const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
   useTint(classColor(build?.class));
   useTitle(build?.title);
@@ -168,7 +169,7 @@ export default function BuildPage() {
             </section>}
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
-              <p className="build-sets">{buildSets(build.items).map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)} {...marks(set.name, setMarked)}>{set.name}</Link>{set.note && ` (${set.note})`}</span>)}</p>
+              <SetBonuses items={build.items} sets={build.sets} has={has} onMark={setMarked} />
               <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: slotLabel(item.slot_name), item }))} comparisons={comparisons} offers={offers} bought={shopping.slots && bought} server={server} marked={marked} picked={picked} />
             </section>
           </div>

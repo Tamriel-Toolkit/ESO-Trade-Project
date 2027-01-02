@@ -11,6 +11,7 @@ import { QUALITY } from "@/components/MarketOffer";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { MarketSelect } from "@/components/MarketSelect";
 import { itemUrl, traitAndLevel } from "@/lib/marketplaceFilters";
+import { parseBonus } from "@/lib/gear";
 import { renderEsoFormattedText } from "@/lib/utils";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
@@ -35,9 +36,9 @@ function group(pieces) {
 
 /** "(2 items) Adds Health" as a large 2 beside what it gives. */
 function Bonus({ text }) {
-  const [, pieces, perfected, gives] = text.match(/^\((\d+) (perfected )?items?\)\s*([^]*)$/) || [];
+  const { pieces, perfected, gives } = parseBonus(text) || {};
   if (!pieces) return <li>{renderEsoFormattedText(text)}</li>;
-  return <li><b>{pieces}<span className="sr-only">{` ${perfected || ""}${pieces === "1" ? "item" : "items"}: `}</span></b>
+  return <li><b>{pieces}<span className="sr-only">{` ${perfected ? "perfected " : ""}${pieces === 1 ? "item" : "items"}: `}</span></b>
     <p>{perfected && <small aria-hidden="true">Perfected</small>}{renderEsoFormattedText(gives)}</p></li>;
 }
 
