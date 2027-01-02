@@ -22,8 +22,7 @@ function loadBonuses(name) {
   return bonusesOf.get(name);
 }
 
-function Tooltip({ art, item }) {
-  const ref = useRef(null);
+function ItemDetails({ item, label }) {
   const meta = item.item_metadata || {};
   const setName = cleanEsoText(item.set_name || meta.set?.name);
   const known = meta.set?.bonuses;
@@ -35,31 +34,53 @@ function Tooltip({ art, item }) {
     return () => { current = false; };
   }, [setName, known]);
   const bonuses = known || loaded;
+  const quality = gearQuality({ ...item, quality: item.quality || item.item_rarity });
+  const trait = gearTrait(item);
+  const effect = item.trait_description || traitEffect(trait, item.trait_id);
+  return <div className="item-tooltip tooltip-text">
+    {label && <small>{label}</small>}
+    <b className={`quality-${quality.value}`}>{cleanEsoText(item.item_name)}</b>
+    {quality.name && <p>{[quality.name, item.outgrown && `level ${item.outgrown}`].filter(Boolean).join(", ")}</p>}
+    {(trait || setName) && <div className="tooltip-rule" />}
+    {trait && <><h3>{trait}</h3>{effect && <p>{renderEsoFormattedText(effect)}</p>}</>}
+    {setName && <h3>Set: {setName}</h3>}
+    {bonuses.length > 0 && <ul>{bonuses.slice(0, 6).map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
+  </div>;
+}
 
-  // Beside the art, on whichever side has room, and always fully on screen.
+function Tooltip({ art, item, worn }) {
+  const ref = useRef(null);
+  // Beside the art, on whichever side has room, and always fully on screen. The sizes change when a set's bonuses arrive.
   useLayoutEffect(() => {
-    const tip = ref.current, at = art.getBoundingClientRect(), { offsetWidth: width, offsetHeight: height } = tip;
-    const left = at.right + GAP + width <= window.innerWidth ? at.right + GAP : Math.max(GAP, at.left - GAP - width);
-    tip.style.left = `${left}px`;
-    tip.style.top = `${Math.max(GAP, Math.min(at.top, window.innerHeight - height - GAP))}px`;
-  }, [art, item, bonuses]);
+    const tip = ref.current;
+    const place = () => {
+      const at = art.getBoundingClientRect();
+      const fits = () => at.right + GAP + tip.offsetWidth <= window.innerWidth || at.left - GAP - tip.offsetWidth >= GAP;
+      // Without room for both on one side, only the item itself is shown.
+      tip.classList.remove("is-single");
+      if (!fits()) tip.classList.add("is-single");
+      const { offsetWidth: width, offsetHeight: height } = tip;
+      const right = at.right + GAP + width <= window.innerWidth;
+      tip.classList.toggle("is-left", !right);
+      tip.style.left = `${right ? at.right + GAP : Math.max(GAP, at.left - GAP - width)}px`;
+      tip.style.top = `${Math.max(GAP, Math.min(at.top, window.innerHeight - height - GAP))}px`;
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(place);
+    sizes.observe(tip);
+    return () => sizes.disconnect();
+  }, [art, item, worn]);
 
   useEffect(() => {
     art.dataset.pointed = "";
     return () => { delete art.dataset.pointed; };
   }, [art]);
 
-  const quality = gearQuality({ ...item, quality: item.quality || item.item_rarity });
-  const trait = gearTrait(item);
-  const effect = item.trait_description || traitEffect(trait, item.trait_id);
   // The same details are on the item's own page, so screen readers skip this copy.
-  return <div ref={ref} className="item-tooltip tooltip-text" aria-hidden="true">
-    <b className={`quality-${quality.value}`}>{cleanEsoText(item.item_name)}</b>
-    {quality.name && <p>{quality.name}</p>}
-    {(trait || setName) && <div className="tooltip-rule" />}
-    {trait && <><h3>{trait}</h3>{effect && <p>{renderEsoFormattedText(effect)}</p>}</>}
-    {setName && <h3>Set: {setName}</h3>}
-    {bonuses.length > 0 && <ul>{bonuses.slice(0, 6).map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
+  return <div ref={ref} className="item-tooltips" aria-hidden="true">
+    <ItemDetails item={item} />
+    {worn && <ItemDetails item={worn} label="Wearing now" />}
   </div>;
 }
 
@@ -90,5 +111,5 @@ export default function ItemTooltip() {
       document.documentElement.removeEventListener("pointerleave", hide);
     };
   }, []);
-  return shown && <Tooltip art={shown.element} item={shown.item} />;
+  return shown && <Tooltip art={shown.element} item={shown.item} worn={shown.worn} />;
 }
