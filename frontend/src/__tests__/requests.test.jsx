@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { RequestCard } from '../components/requests/RequestCard';
 import RequestEditor from '../pages/RequestEditor';
@@ -263,6 +264,19 @@ describe('request workflow parity', () => {
     set('textbox', 'Gold offer per item', '5000');
     fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
     await waitFor(() => expect(mocks.createTradeRequest.mock.lastCall[0]).toMatchObject({ request_type: 'CRAFTING', game_item_id: 12, trait_name: 'Sharpened', set_name: 'Deadly Strike', quantity: 1, quality: 4, level_req: 50, cp_req: 150 }));
+  });
+
+  it('goes to the first match with Enter, so an item can be chosen from the keyboard', async () => {
+    const user = userEvent.setup();
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [{ game_item_id: 10, name: 'Dreugh Wax', category: 'Materials', rarity: 5, metadata: {} }] }) });
+    openEditor();
+    await user.type(screen.getByRole('searchbox', { name: 'Item' }), 'dreugh');
+    const match = await screen.findByRole('button', { name: /Dreugh Wax/ });
+    await user.keyboard('{Enter}');
+    expect(match).toHaveFocus();
+    expect(screen.queryByText('Choose an item.')).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('textbox', { name: 'Quantity' })).toBeVisible();
   });
 
   it('says what is missing beside each field, and asks signed-out visitors to sign in', async () => {

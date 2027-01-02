@@ -6,6 +6,7 @@ import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
+import { slotLabel } from "@/lib/buildDraft";
 import { classColor } from "@/lib/characters";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
@@ -21,6 +22,8 @@ import "@/styles/build-page.css";
 
 const SERVERS = { NA: "North America", EU: "Europe" };
 
+const named = slots => slots.map(slot => ({ ...slot, slot_name: slotLabel(slot.slot_name) }));
+
 function useShopping(buildId, characterId, server, ready) {
   const [state, setState] = useState({});
   const [attempt, setAttempt] = useState(0);
@@ -30,7 +33,7 @@ function useShopping(buildId, characterId, server, ready) {
     let active = true;
     Promise.all([characterId ? fetchBuildGearDiff(buildId, characterId) : { success: true, slot_diffs: null },
       fetchBuildDeals(buildId, { server, characterId: characterId || undefined })]).then(([diff, deals]) => {
-      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs, slots: deals.deals_by_slot } : { key, error: true });
+      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs && named(diff.slot_diffs), slots: named(deals.deals_by_slot) } : { key, error: true });
     }).catch(() => { if (active) setState({ key, error: true }); });
     return () => { active = false; };
   }, [buildId, characterId, server, ready, key, attempt]);
@@ -138,13 +141,13 @@ export default function BuildPage() {
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
                     <PieceCount pieces={shopping.diffs} /></div>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id}
-                    slots={shopping.slots} items={build.items} server={server} />
+                    slots={shopping.slots} items={build.items} server={server} onServer={value => change({ server: value })} />
                 </>}
             </section>
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
               <p className="build-sets">{build.sets.map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)}>{set.name}</Link></span>)}</p>
-              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: item.slot_name, item }))} comparisons={comparisons} offers={offers} server={server} />
+              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: slotLabel(item.slot_name), item }))} comparisons={comparisons} offers={offers} server={server} />
             </section>
           </div>
           <footer className="build-footer">

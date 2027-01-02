@@ -58,6 +58,7 @@
 .shopping-for { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block: 8px 14px; }
 .shopping-note { margin-block: 8px; font-size: 16px; color: var(--muted-foreground); }
 .shopping-done, .shopping-empty { padding-block: 10px; font-size: 18px; }
+.shopping-empty button { margin-top: 12px; }
 .worn-count { margin-bottom: 14px; font-size: 16px; }
 .piece-count { display: flex; gap: 4px; margin-top: 6px; }
 .piece-count i { flex: 1; height: 7px; background: var(--recess); border: 1px solid var(--border-accent); }

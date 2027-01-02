@@ -223,6 +223,18 @@ describe('build page', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
+  it('sends people from an empty Europe list to where the listings are', async () => {
+    const user = userEvent.setup();
+    const slot = { slot_id: 4, slot_name: 'Main Hand 1', item_name: 'Deadly Dagger', is_tradeable: 1, wanted_trait: 'Precise', listings: [] };
+    mocks.fetchBuildDeals.mockResolvedValue({ success: true, deals_by_slot: [slot] });
+    render(<MemoryRouter initialEntries={['/builds/1?server=EU']}><Routes><Route path="/builds/:buildId" element={<BuildPage />} /></Routes></MemoryRouter>);
+    expect(await screen.findByText(/Only PC\/Mac North America has listings so far/)).toBeVisible();
+    expect(screen.getByText('Front bar, Precise')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show North America' }));
+    await waitFor(() => expect(mocks.fetchBuildDeals.mock.lastCall[1].server).toBe('NA'));
+    expect(await screen.findByText('None of the missing pieces are for sale in North America right now.')).toBeVisible();
+  });
+
   it('lets only the owner delete a build, after asking', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, is_curated: 0 } });
     mocks.deleteBuild.mockResolvedValue({ success: true });

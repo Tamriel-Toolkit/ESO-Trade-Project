@@ -15,7 +15,7 @@ function daysAgo(seconds) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, items, server }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, items, server, onServer }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -73,7 +73,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
       {otherTraits > 0 && <p className="shopping-note">{otherTraits === 1 ? "1 piece has" : `${otherTraits} pieces have`} a different trait because nobody sells the right one.</p>}
       <p className="shopping-note">Listings may have sold since they were last seen.</p>
       <div className="shopping-actions"><button type="button" className="market-secondary" onClick={copy}>Copy list</button><span role="status">{copied}</span></div>
-    </> : wanted.length > 0 && <p className="shopping-empty">None of the missing pieces are for sale in {server === "EU" ? "Europe" : "North America"} right now.</p>}
+    </> : wanted.length > 0 && (server === "EU" ? <div className="shopping-empty"><p>None of the missing pieces are for sale in Europe. Only PC/Mac North America has listings so far.</p>
+      <button type="button" className="market-secondary" onClick={() => onServer("NA")}>Show North America</button></div>
+      : <p className="shopping-empty">None of the missing pieces are for sale in North America right now.</p>)}
     {leftOut.length > 0 && <section className="shopping-rest"><h3>Left out</h3>
       <ul>{leftOut.map(slot => <li key={slot.slot_id} className="is-left-out"><span>{slot.item_name}</span><small>{slot.slot_name}</small>
         <button type="button" className="market-link" aria-label={`Put back ${slot.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}>Put back</button></li>)}</ul></section>}
