@@ -25,6 +25,20 @@
 		}
 	}
 
+	# Apps that show a preview of a link don't run scripts, so they get a small page with the same facts.
+	@preview {
+		method GET HEAD
+		path_regexp ^/(builds|items|sets)/[^/]+$
+		not path /builds/new
+		header_regexp User-Agent (?i)(discordbot|slackbot|twitterbot|facebookexternalhit|telegrambot|whatsapp|linkedinbot|redditbot|bluesky|mastodon|embedly|iframely)
+	}
+	handle @preview {
+		rewrite * /api/share{uri}
+		reverse_proxy api:5001 {
+			header_up X-Request-ID {http.request.uuid}
+		}
+	}
+
 	# Built files have a new name whenever they change. A missing one is an error, not the home page.
 	handle /assets/* {
 		root * /srv

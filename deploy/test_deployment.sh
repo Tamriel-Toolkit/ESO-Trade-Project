@@ -51,6 +51,12 @@ base=https://localhost
 expect 'http goes to https' "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/builds)" '308 https://localhost/builds'
 expect 'the API works' "$(status $base/api/status)" 200
 expect 'a deep link loads the site' "$(status $base/builds/12)" 200
+discord='Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)'
+preview=$(site -A "$discord" "$base/sets/Order%27s%20Wrath")
+contains 'a link preview names the page' "$preview" "og:title\" content=\"Order&#39;s Wrath"
+contains 'a link preview points to this site' "$preview" 'og:url" content="https://localhost/sets/'
+expect 'a preview of a missing build' "$(status -A "$discord" $base/builds/999999)" 404
+contains 'people get the website at the same address' "$(site "$base/sets/Order%27s%20Wrath")" '<div id="root">'
 headers=$(site -D - -o /dev/null $base/)
 contains 'pages are always checked for a new version' "$headers" '^cache-control: no-cache'
 contains 'HTTPS is remembered' "$headers" '^strict-transport-security: max-age='
