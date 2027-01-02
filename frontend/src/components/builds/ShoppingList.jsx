@@ -13,6 +13,7 @@ import { sendArt } from "@/lib/artFlight";
 import { useCounting } from "@/hooks/useCounting";
 import { markedSlots, saveMarkedSlots } from "@/lib/shoppingMemory";
 import { ItemSlot } from "./GearSheet";
+import { ShoppingTrip } from "./ShoppingTrip";
 
 const MODES = { cheapest: "Cheapest", fewest: "Fewest stops" };
 
@@ -33,7 +34,11 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
   const [copied, setCopied] = useState("");
-  const wanted = useMemo(() => slots.filter(slot => !skipped.has(slot.slot_id)), [slots, skipped]);
+  // Listings that turned out to be sold, by id. The next offer for the piece takes their place.
+  const [gone, setGone] = useState(() => markedSlots("gone", userId, buildId, characterId));
+  const [trip, setTrip] = useState(false);
+  const wanted = useMemo(() => slots.filter(slot => !skipped.has(slot.slot_id)).map(slot => (gone.size ? { ...slot, listings: slot.listings.filter(({ id }) => !gone.has(id)) } : slot)), [slots, skipped, gone]);
+  const missed = slots.filter(slot => slot.listings.some(({ id }) => gone.has(id)));
   const leftOut = slots.filter(slot => skipped.has(slot.slot_id));
   const retrait = wanted.filter(slot => slot.status === "trait_mismatch");
   const wrongTrait = known => retrait.filter(slot => (slot.knows_trait ?? null) === known).map(slot => slot.slot_name).join(", ");
@@ -64,6 +69,11 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     (mark === "bought" ? setBought : setSkipped)(next);
     saveMarkedSlots(mark, userId, buildId, characterId, next);
   }
+  function changeGone(next) {
+    remember();
+    setGone(next);
+    saveMarkedSlots("gone", userId, buildId, characterId, next);
+  }
   function buy(event, slotId) {
     if (event.target.checked) sendArt(event.target.closest("li").querySelector(".item-slot"), document.querySelector(`.gear-piece[data-slot="${slotId}"] .item-slot`));
     toggle("bought", slotId);
@@ -78,6 +88,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     } catch { setCopied("Couldn’t copy the list."); }
   }
 
+  const stops = plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), moved: moved(stop) }));
   if (!slots.length) return <p className="shopping-done">Nothing left to buy. This character has every piece.</p>;
   return <>
     {wrongTrait(true) && <p className="shopping-note">Already worn with another trait: {wrongTrait(true)}. This character knows the right one, so a Transmute Station can change it.</p>}
@@ -89,9 +100,10 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
           <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></>])} />}
       <label className="gold-limit"><span>Gold to spend</span>
         <input className="market-input" inputMode="text" autoComplete="off" placeholder="No limit" value={typed} onChange={event => setTyped(event.target.value)} /></label>
+      {plan.stops.length > 0 && <button type="button" className="market-secondary trip-open" onClick={() => setTrip(true)}>Go trader by trader</button>}
       {!plan.stops.length && <p className="shopping-note">Nothing on this list costs that little.</p>}
       <ol className="ledger" ref={ledger}>
-        {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), moved: moved(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
+        {stops.map(stop => ({ ...stop, done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
           <h3 data-row={`${stop.key}:name`}>{stop.location || "Unknown location"}</h3>
           <p data-row={`${stop.key}:guild`}>{stop.guild ? <Link to={guildUrl(stop.guild, server)} title="Everything this guild sells">{stop.guild}</Link> : "Unknown guild"}{stop.done ? ", all bought" : `${stop.seen && `, ${stop.seen}`}${stop.moved ? ", may have moved since" : ""}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
@@ -123,6 +135,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
       <p className="shopping-note">With <Gold value={plan.total + plan.later.reduce((sum, { listing }) => sum + listing.price, 0) - gold} /> more you can buy these too.</p>
       <ul>{plan.later.map(({ slot, listing }) => <li key={slot.slot_id} className="has-action"><span>{listing.item_name}</span><small>{slot.slot_name}, {listing.location || "unknown location"}</small>
         <span className="glyph-price"><Gold value={listing.price} /></span></li>)}</ul></section>}
+    {missed.length > 0 && <p className="shopping-note">{missed.length === 1 ? "A listing" : "Listings"} you didn’t find {missed.length === 1 ? "is" : "are"} left out: {missed.map(slot => slot.slot_name).join(", ")}. <button type="button" className="market-link is-inline" onClick={() => changeGone(new Set())}>Put back</button></p>}
+    {trip && <ShoppingTrip stops={stops} bought={bought} itemAt={itemAt} picks={plan.picks} onBuy={slotId => toggle("bought", slotId)} onClose={() => setTrip(false)}
+      onGone={id => changeGone(new Set(gone).add(id))} onBack={id => changeGone(new Set([...gone].filter(other => other !== id)))} />}
     {leftOut.length > 0 && <section className="shopping-rest"><h3>Left out</h3>
       <ul>{leftOut.map(slot => <li key={slot.slot_id} className="has-action"><span>{slot.item_name}</span><small>{slot.slot_name}</small>
         <button type="button" className="market-link" aria-label={`Put back ${slot.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}>Put back</button></li>)}</ul></section>}

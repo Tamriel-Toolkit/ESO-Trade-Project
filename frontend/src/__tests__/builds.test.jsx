@@ -254,6 +254,50 @@ describe('build page', () => {
     expect(await screen.findByText('Small Ring, Infused, level 42')).toBeInTheDocument();
   });
 
+  it('follows the list one trader at a time, and finds another offer for what isn’t there', async () => {
+    const release = vi.fn(async () => {}), request = vi.fn(async () => ({ release }));
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+    deals(needed({}, offer(), offer({ id: 2, price: 1200, guild_name: 'Other Guild', location: 'Alinor' })), needed({ slot_id: 11, slot_name: 'Necklace' }, offer({ id: 3, item_name: 'Necklace of Deadly Strike', price: 5000, guild_name: 'Third Guild', location: 'Mournhold' })));
+    const { unmount } = open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Go trader by trader' }));
+    const trip = within(screen.getByRole('dialog', { name: 'Shopping, one trader at a time' }));
+    expect(request).toHaveBeenCalledWith('screen');
+    expect(trip.getByText('Trader 1 of 2')).toBeVisible();
+    expect(trip.getByRole('heading', { name: 'Mournhold' })).toBeVisible();
+    await userEvent.click(trip.getByRole('checkbox', { name: 'Bought Necklace of Deadly Strike, Necklace' }));
+    expect(trip.getByText('All bought here')).toBeVisible();
+    await userEvent.click(trip.getByRole('button', { name: 'Next trader' }));
+    const missing = { name: 'Ring of Deadly Strike, Ring 1, is not there' };
+    await userEvent.click(trip.getByRole('button', missing));
+    expect(trip.getByRole('status')).toHaveTextContent('Ring of Deadly Strike: next one in Alinor for 1,200g.');
+    expect(trip.getByRole('heading', { name: 'Alinor' })).toBeVisible();
+    await userEvent.click(trip.getByRole('button', { name: 'Put back' }));
+    expect(trip.getByRole('heading', { name: 'Vivec City' })).toBeVisible();
+    await userEvent.click(trip.getByRole('button', missing));
+    await userEvent.click(trip.getByRole('button', missing));
+    expect(trip.getByRole('status')).toHaveTextContent('Ring of Deadly Strike: nobody else sells it.');
+    await userEvent.click(trip.getByRole('button', { name: 'Close' }));
+    expect(release).toHaveBeenCalledOnce();
+    unmount();
+    open();
+    expect(await screen.findByText(/A listing you didn’t find is left out: Ring 1/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(screen.getByRole('heading', { name: 'Vivec City' })).toBeVisible();
+    delete navigator.wakeLock;
+  });
+
+  it('keeps the order of the traders during a trip', async () => {
+    const at = (id, guild_name) => offer({ id, item_name: `Ring ${id}`, guild_name, location: `City ${guild_name}` });
+    const ring = (slot_id, listing) => needed({ slot_id, slot_name: `Slot ${slot_id}` }, listing);
+    deals(ring(1, at(1, 'A')), ring(2, at(2, 'A')), ring(3, at(3, 'A')), ring(4, at(4, 'B')), ring(5, at(5, 'B')));
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Go trader by trader' }));
+    const trip = within(screen.getByRole('dialog'));
+    for (const id of [1, 2]) await userEvent.click(trip.getByRole('button', { name: `Ring ${id}, Slot ${id}, is not there` }));
+    expect(trip.getByRole('heading', { name: 'City A' })).toBeVisible();
+    expect(trip.getByText('Trader 1 of 2')).toBeVisible();
+  });
+
   it('says when a guild may have another trader since its listing was seen', async () => {
     const listing = (id, location, days) => ({ id, game_item_id: id, item_name: `Ring ${id}`, price: 100, quality: 4, guild_name: `Guild ${id}`, location, trait_matches: true, active_stacks: 1, seen_at: Date.now() / 1000 - days * 86400 });
     deals({ slot_id: 9, slot_name: 'Ring 1', item_name: 'Old', is_tradeable: 1, status: 'missing', listings: [listing(1, 'Mournhold', 8)] },
