@@ -15,7 +15,7 @@ import { MarketSelect } from "@/components/MarketSelect";
 import { setUrl } from "@/lib/marketplaceFilters";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
-import { glyphsFor, pieceOffers } from "@/lib/shopping";
+import { glyphsFor, materialsFor, pieceOffers } from "@/lib/shopping";
 import { UpgradeList } from "@/components/builds/UpgradeList";
 import { ShoppingList } from "@/components/builds/ShoppingList";
 import { PieceCount } from "@/components/builds/PieceCount";
@@ -36,7 +36,7 @@ function useShopping(buildId, characterId, server, ready) {
     let active = true;
     Promise.all([characterId ? fetchBuildGearDiff(buildId, characterId, server) : { success: true, slot_diffs: null },
       fetchBuildDeals(buildId, { server, characterId: characterId || undefined })]).then(([diff, deals]) => {
-      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs && named(diff.slot_diffs), glyphs: diff.glyphs || [], materials: diff.materials || [], slots: named(deals.deals_by_slot), glyphsToAdd: deals.glyphs || [] } : { key, error: true });
+      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs && named(diff.slot_diffs), glyphs: diff.glyphs || [], materials: diff.materials || [], materialsToAdd: deals.materials || [], slots: named(deals.deals_by_slot), glyphsToAdd: deals.glyphs || [] } : { key, error: true });
     }).catch(() => { if (active) setState({ key, error: true }); });
     return () => { active = false; };
   }, [buildId, characterId, server, ready, key, attempt]);
@@ -59,7 +59,7 @@ export default function BuildPage() {
   const [deleting, setDeleting] = useState("");
   const [bought, setBought] = useState(new Set());
   const [skipped, setSkipped] = useState(new Set());
-
+  const [picks, setPicks] = useState(new Map()); // The listing planned for each slot.
   const [marked, setMarked] = useState(null);
   const [picked, setPicked] = useState(null);
   useEffect(() => {
@@ -121,9 +121,10 @@ export default function BuildPage() {
   // What goes on the pieces, next to the gear it is for.
   const slotNames = new Map([...(shopping.slots || []), ...(shopping.diffs || [])].map(slot => [slot.slot_id, slot.slot_name]));
   const slotName = id => slotNames.get(id);
+  const materials = shopping.slots ? materialsFor(shopping.materials, shopping.materialsToAdd, picks) : [];
   const upgrades = !shopping.slots ? [] : [
     { title: "Glyphs to add", rows: glyphsFor(shopping.glyphsToAdd, skipped), note: "A listing doesn’t say how a piece is enchanted, so check it before you buy a glyph." },
-    { title: "Materials to raise quality", rows: shopping.materials, each: true },
+    { title: "Materials to raise quality", rows: materials, each: true },
     { title: "Enchantments to change", rows: shopping.glyphs },
   ].filter(({ rows }) => rows.length);
 
@@ -157,8 +158,8 @@ export default function BuildPage() {
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
                     <PieceCount pieces={shopping.diffs} /></div>}
                   {character?.level > 0 && character.level < 50 && <p className="shopping-note">Only gear {character.name} can wear at level {character.level} is listed.</p>}
-                  <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id} extras={[["Enchantments", shopping.glyphs], ["Materials", shopping.materials]]}
-                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} onBought={setBought} onSkipped={setSkipped} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
+                  <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id} extras={[["Enchantments", shopping.glyphs], ["Materials", materials]]}
+                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} onBought={setBought} onSkipped={setSkipped} onPicks={setPicks} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
                 </>}
             </section>
             {upgrades.length > 0 && <section className="build-upgrades" aria-labelledby="upgrades-title">

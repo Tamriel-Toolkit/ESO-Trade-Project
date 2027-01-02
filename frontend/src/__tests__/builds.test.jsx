@@ -251,6 +251,15 @@ describe('build page', () => {
     expect(await screen.findByText('Small Ring, Infused, level 42')).toBeInTheDocument();
   });
 
+  it('names the materials that raise a listing to the quality the build wants', async () => {
+    const listing = { id: 1, game_item_id: 5, item_name: 'Deadly Ring', price: 100, quality: 4, guild_name: 'G', location: 'Mournhold', trait_matches: true, active_stacks: 1 };
+    mocks.fetchBuildDeals.mockResolvedValue({ success: true, deals_by_slot: [{ slot_id: 9, slot_name: 'Ring 1', item_name: 'Deadly Ring', is_tradeable: 1, status: 'missing', listings: [listing] }],
+      materials: [{ name: 'Zircon Plating', quality: 4, slots: [9], offer: null }, { name: 'Chromium Plating', quality: 5, slots: [9], offer: null }] });
+    open();
+    const list = (await screen.findByRole('heading', { name: 'Materials to raise quality' })).closest('section');
+    expect([...list.querySelectorAll('li')].map(row => row.textContent)).toEqual(['Chromium PlatingRing 1Not listed']);
+  });
+
   it('says when a weapon is on the other bar', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
     mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Front bar', status: 'matched', other_bar: true, equipped_item: { item_name: 'Deadly Ring' } }], glyphs: [], materials: [] });

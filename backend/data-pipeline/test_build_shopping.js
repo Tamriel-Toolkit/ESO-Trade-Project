@@ -154,6 +154,15 @@ test('only gear the character can use is on the shopping list', async t => {
     assert.deepEqual(await sold(id), [700, 900]);
 });
 
+test('pieces to buy come with the materials that raise them to the quality the build wants', async t => {
+    const { sandbox, shop, build, wear } = await fixture(t);
+    await query(sandbox.dbPath, 'UPDATE build_items SET quality = CASE slot_id WHEN 4 THEN 5 WHEN 9 THEN 4 ELSE 2 END WHERE build_id = ?', [build.id]);
+    const wanted = async id => (await shop(id)).materials.map(({ name, quality, slots }) => [name, quality, slots]);
+    const dagger = [['Dwarven Oil', 3, [4]], ['Grain Solvent', 4, [4]], ['Tempering Alloy', 5, [4]]];
+    assert.deepEqual(await wanted(), [...dagger, ['Iridium Plating', 3, [9]], ['Zircon Plating', 4, [9]]]);
+    assert.deepEqual(await wanted(await wear('Shopper', [[11, 700005, 'Bloodthirsty']])), dagger, 'a worn ring is not bought');
+});
+
 test('weapons count as worn in either hand and on either bar', () => {
     const piece = (slot_id, item_type, trait_name) => ({ slot_id, slot_name: String(slot_id), set_name: 'Test Set', item_type, trait_name, item_name: 'x' });
     const worn = (slot_id, weapon_type, trait_name) => ({ slot_id, set_name: 'Test Set', weapon_type, trait_name, item_name: 'y' });

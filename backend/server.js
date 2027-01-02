@@ -56,7 +56,7 @@ const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
 const { addBuildCostRoutes } = require("./build_costs");
 const { glyphsNeeded, glyphsToAdd } = require("./enchantments");
-const { materialsNeeded } = require("./upgrades");
+const { materialsNeeded, materialsToAdd } = require("./upgrades");
 const { pieceProblem, setSlots } = require("./set_slots");
 const { createModeration, notSuspended } = require("./moderation");
 const { accountName, createGameAccounts, forgetCharacters, uploadedCharacter } = require("./game_accounts");
@@ -2663,7 +2663,8 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             total_estimated_gold: totalEstCost,
             deals_by_slot: dealsBySlot,
             // A piece worn with another trait keeps its enchantment when the trait is changed.
-            glyphs: await glyphsToAdd(piecesToBuy.filter(piece => piece.status === "missing"), { dbAll, server, level })
+            glyphs: await glyphsToAdd(piecesToBuy.filter(piece => piece.status === "missing"), { dbAll, server, level }),
+            materials: await materialsToAdd(piecesToBuy, { dbAll, server })
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

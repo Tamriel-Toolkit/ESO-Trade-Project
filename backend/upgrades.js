@@ -33,4 +33,18 @@ async function materialsNeeded(diffs, { dbAll, server }) {
     return addOffers([...materials.values()], { dbAll, server });
 }
 
-module.exports = { materialsNeeded };
+/** The same for pieces still to buy. `quality` is what a material raises a piece to, because each listing starts from its own. */
+function materialsToAdd(pieces, { dbAll, server }) {
+    const materials = new Map();
+    for (const { target_item: target } of pieces) {
+        if (!target.is_tradeable) continue;
+        for (const [index, name] of (MATERIALS[craftOf(target, {})] || []).entries()) {
+            if (!(target.quality >= index + 3)) continue;
+            if (!materials.has(name)) materials.set(name, { name, quality: index + 3, slots: [], offer: null });
+            materials.get(name).slots.push(target.slot_id);
+        }
+    }
+    return addOffers([...materials.values()], { dbAll, server });
+}
+
+module.exports = { materialsNeeded, materialsToAdd };
