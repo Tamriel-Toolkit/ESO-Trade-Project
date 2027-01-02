@@ -134,9 +134,10 @@ describe('characters', () => {
     mocks.fetchCharacterProfile.mockResolvedValueOnce({ success: false, error: 'The server is busy.' });
     open('/characters/1');
     expect(await screen.findByRole('alert')).toHaveTextContent('The server is busy.');
-    mocks.fetchCharacterProfile.mockResolvedValue({ success: true, character: CHARACTERS[1], slots: [] });
+    mocks.fetchCharacterProfile.mockResolvedValue({ success: true, character: { ...CHARACTERS[1], last_sync_at: '2027-01-01 10:00:00' }, slots: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/No gear yet/)).toBeVisible();
+    expect(screen.queryByText(/Gear from/)).toBeNull();
   });
 
   it('asks signed-out visitors to sign in and comes back afterwards', () => {

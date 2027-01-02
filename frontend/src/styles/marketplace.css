@@ -182,6 +182,7 @@ a.row-open { display: inline-flex; align-items: center; }
 @media (max-width: 760px) { .category-tabs { grid-template-columns: repeat(var(--tabs, 9), 96px); overflow-x: auto; scrollbar-width: none; } }
 @media (max-width: 600px) {
   .market-desk { padding-top: 10px; }
-  .market-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .market-controls { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
+  .market-field select { padding-inline: 4px 0; }
   .market-advanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -85,7 +85,7 @@ export default function CharacterPage() {
             <header className="build-heading">
               <h1><ClassEmblem name={character.class} />{character.name}</h1>
               <p>{characterFacts(character).join(", ")}</p>
-              <p>{synced && `Gear from ${synced.toLocaleDateString()}. `}<Link to={`/traits?character=${character.id}`}>Trait research</Link>{hasGear && <> <Link to={`/builds/new?character=${character.id}`}>Make a build from this gear</Link></>}</p>
+              <p>{synced && hasGear && `Gear from ${synced.toLocaleDateString()}. `}<Link to={`/traits?character=${character.id}`}>Trait research</Link>{hasGear && <> <Link to={`/builds/new?character=${character.id}`}>Make a build from this gear</Link></>}</p>
             </header>
             <div className="build-columns">
               <div className="build-side">

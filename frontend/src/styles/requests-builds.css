@@ -69,6 +69,8 @@
   .market-table.is-requests tbody td.cell-unit { grid-area: 2 / 2; }
   .market-table.is-requests tbody td.cell-total { grid-area: 1 / 2; font-size: 16px; font-weight: 600; color: var(--foreground); }
   .market-table.is-requests tbody td.cell-unit { font-size: 15px; font-weight: 400; color: var(--muted-foreground); }
+  .market-table.is-requests tbody .is-single td.cell-unit { display: none; }
+  .market-table.is-requests tbody .is-single td.cell-total::after { content: none; }
   .market-table.is-requests tbody td.cell-status { grid-area: 2 / 1; }
   .market-table.is-requests tbody td.cell-seen { grid-area: 3 / 1; text-align: left; }
 }
