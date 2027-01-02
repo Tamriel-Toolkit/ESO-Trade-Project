@@ -7,7 +7,7 @@ import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
 import { changeSoon, mayHaveMoved } from "@/lib/traders";
 import { bySource, glyphsFor, parseGold, planShopping, shoppingText, withinGold } from "@/lib/shopping";
-import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
+import { buildMarketplaceUrl, guildUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
 import { sendArt } from "@/lib/artFlight";
 import { useCounting } from "@/hooks/useCounting";
@@ -93,7 +93,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
       <ol className="ledger" ref={ledger}>
         {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), moved: moved(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
           <h3 data-row={`${stop.key}:name`}>{stop.location || "Unknown location"}</h3>
-          <p data-row={`${stop.key}:guild`}>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : `${stop.seen && `, ${stop.seen}`}${stop.moved ? ", may have moved since" : ""}`}</p>
+          <p data-row={`${stop.key}:guild`}>{stop.guild ? <Link to={guildUrl(stop.guild, server)} title="Everything this guild sells">{stop.guild}</Link> : "Unknown guild"}{stop.done ? ", all bought" : `${stop.seen && `, ${stop.seen}`}${stop.moved ? ", may have moved since" : ""}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
             const done = bought.has(slot.slot_id);
             return <li key={slot.slot_id} data-row={slot.slot_id} className={done ? "is-bought" : undefined} {...marks(slot.slot_id, onPoint)}>

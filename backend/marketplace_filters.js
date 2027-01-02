@@ -90,7 +90,7 @@ function offersSql(server, itemFilter = '') {
     if (!['NA', 'EU'].includes(server)) throw new Error('Unknown server.');
     const only = alias => itemFilter && `AND ${alias}.game_item_id IN (${itemFilter})`;
     return `
-        SELECT -MIN(n.id) AS id, n.server, n.game_item_id, MAX(n.location) AS location,
+        SELECT -MIN(n.id) AS id, n.server, n.game_item_id, MAX(n.location) AS location, n.guild_name,
             n.total_price * 1.0 / n.quantity AS price, n.total_price, n.quantity, COUNT(*) AS active_stacks,
             n.level, n.quality, n.trait_id, MIN(n.expires_at) AS expires_at, MAX(n.observed_at) AS seen_at
         FROM native_listing_observations n
@@ -101,7 +101,7 @@ function offersSql(server, itemFilter = '') {
         GROUP BY n.server, n.game_item_id, n.guild_id, n.guild_name, n.seller_name,
             n.total_price, n.quantity, n.level, n.quality, n.trait_id
         UNION ALL
-        SELECT l.id, l.server, l.game_item_id, l.location,
+        SELECT l.id, l.server, l.game_item_id, l.location, l.guild_name,
             CASE WHEN l.total_price IS NOT NULL AND l.quantity > 0 THEN l.total_price * 1.0 / l.quantity ELSE l.price END,
             COALESCE(l.total_price, ROUND(l.price * l.quantity)), l.quantity, l.active_stacks,
             l.level, l.quality, l.trait_id, CAST(strftime('%s', l.expires_at) AS INTEGER), CAST(strftime('%s', l.discovered_at) AS INTEGER)

@@ -39,10 +39,10 @@ const currentParams = () => new URL(screen.getByLabelText('Current location').te
 describe('bookmark and history synchronization', () => {
   it('restores every filter, removes absent parameters, and resets page offsets before fetching', async () => {
     const user = userEvent.setup();
-    const url = '/marketplace?server=NA&search=ring&set=Deadly+Strike&category=Jewelry&subcategory=Ring&slot=ring&trait=Infused&rarity=4&location=Summerset&max_age=7&sort=price_asc&deals=1&min_value_index=1.75';
+    const url = '/marketplace?server=NA&search=ring&set=Deadly+Strike&category=Jewelry&subcategory=Ring&slot=ring&trait=Infused&rarity=4&location=Summerset&guild=Lost+Ark&max_age=7&sort=price_asc&deals=1&min_value_index=1.75';
     openMarket(url, <HistoryControls />);
     await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
-    const original = { limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', set: 'Deadly Strike', category: 'Jewelry', subcategory: 'Ring', slot: 'ring', trait: 'Infused', rarity: '4', location: 'Summerset', max_age: '7', sort: 'price_asc', min_value_index: 1.75 };
+    const original = { limit: 20, offset: 0, platform: 'PC', server: 'NA', search: 'ring', set: 'Deadly Strike', category: 'Jewelry', subcategory: 'Ring', slot: 'ring', trait: 'Infused', rarity: '4', location: 'Summerset', guild: 'Lost Ark', max_age: '7', sort: 'price_asc', min_value_index: 1.75 };
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(original);
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('7');
@@ -355,7 +355,7 @@ describe('marketplace presentation parity', () => {
   it('applies legacy catalog presets to listings and saves new presets with the listings view', async () => {
     const user = userEvent.setup();
     auth.user = { id: 1 };
-    const filters = { view: 'catalog', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', max_age: '7', sort: 'price_asc', deals_only: true, server: 'EU', platform: 'PlayStation' };
+    const filters = { view: 'catalog', search: 'ring', category: 'Jewelry', subcategory: 'Ring', rarity: '4', trait: 'Infused', location: 'Summerset', guild: 'Lost Ark', max_age: '7', sort: 'price_asc', deals_only: true, server: 'EU', platform: 'PlayStation' };
     api.fetchSavedSearches.mockResolvedValue({ success: true, saved_searches: [{ id: 1, name: 'Legacy search', filter_params: filters }] });
     api.createSavedSearch.mockImplementation(async (name, filter_params) => ({ success: true, saved_search: { id: 2, name, filter_params } }));
     openMarket();

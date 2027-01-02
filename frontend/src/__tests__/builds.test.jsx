@@ -35,6 +35,8 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+// A paragraph by its whole text, also when part of it is a link.
+const line = text => (_, node) => node.tagName === 'P' && node.textContent === text;
 describe('build presentation and workflow parity', () => {
   it('keeps build search explicit and the signed-out creation destination', async () => {
     mocks.auth.user = null;
@@ -130,7 +132,8 @@ describe('build page', () => {
       needed({ slot_id: 11, slot_name: 'Necklace' }, offer({ id: 3, guild_name: 'Mixed Guild', location: 'Alinor' })),
       needed({ slot_id: 12, slot_name: 'Head' }, offer({ id: 4, guild_name: 'Mixed Guild', location: 'Alinor', seen_at: day(1) })));
     open();
-    expect(await screen.findByText('Shop Guild, seen today')).toBeVisible();
+    expect(await screen.findByText(line('Shop Guild, seen today'))).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Shop Guild' })).toHaveAttribute('href', '/marketplace?server=NA&guild=Shop+Guild');
     expect(screen.getByText('Ring 2, Bloodthirsty')).toBeVisible();
     expect(screen.getByText('Mixed Guild')).toBeVisible();
     expect(screen.getByText('Necklace, Bloodthirsty, seen today')).toBeVisible();
@@ -186,9 +189,9 @@ describe('build page', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Bought Ring of Deadly Strike, Ring 1' }));
     await waitFor(() => expect(screen.getByText('Left to pay').nextSibling).toHaveTextContent(/^100g$/));
     expect(screen.getByText('Arcane instead of Bloodthirsty')).toBeVisible();
-    expect(screen.getByText('Shop Guild, seen today')).toBeVisible();
+    expect(screen.getByText(line('Shop Guild, seen today'))).toBeVisible();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Bought Deadly Hat, Head' }));
-    expect(screen.getByText('Shop Guild, all bought')).toBeVisible();
+    expect(screen.getByText(line('Shop Guild, all bought'))).toBeVisible();
     expect(within(screen.getByRole('region', { name: 'Gear' })).getByText('Deadly Ring').closest('summary')).toHaveTextContent('Bought');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Bought Deadly Hat, Head' }));
     expect(screen.getByText('1 piece has a different trait because nobody sells the right one.')).toBeVisible();
@@ -256,8 +259,8 @@ describe('build page', () => {
     deals({ slot_id: 9, slot_name: 'Ring 1', item_name: 'Old', is_tradeable: 1, status: 'missing', listings: [listing(1, 'Mournhold', 8)] },
       { slot_id: 11, slot_name: 'Ring 2', item_name: 'New', is_tradeable: 1, status: 'missing', listings: [listing(2, 'Alinor', 0)] });
     open();
-    expect(await screen.findByText('Guild 1, seen 8 days ago, may have moved since')).toBeVisible();
-    expect(screen.getByText(/^Guild 2, seen today/)).not.toHaveTextContent('moved');
+    expect(await screen.findByText(line('Guild 1, seen 8 days ago, may have moved since'))).toBeVisible();
+    expect(screen.getByText('Guild 2').parentElement).not.toHaveTextContent('moved');
     expect(screen.getByText(/Guilds can have another trader every Tuesday/)).toBeVisible();
   });
 

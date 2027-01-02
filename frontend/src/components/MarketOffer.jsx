@@ -10,7 +10,7 @@ import { PriceScale } from "@/components/items/PriceScale";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
 import { mayHaveMoved } from "@/lib/traders";
-import { itemUrl, setUrl, traitAndLevel } from "@/lib/marketplaceFilters";
+import { guildUrl, itemUrl, setUrl, traitAndLevel } from "@/lib/marketplaceFilters";
 
 export const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
 const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -150,7 +150,7 @@ export function MarketOfferDetails({ item, changed, onItemPage, onClose }) {
         {item.quantity !== 1 && <div><dt>Total</dt><dd><Gold value={total} /> for {item.quantity?.toLocaleString() ?? "unknown quantity"}</dd></div>}
         {item.active_stacks > 1 && <div><dt>Identical stacks</dt><dd>{item.active_stacks}</dd></div>}
         <div><dt>Location</dt><dd>{item.location || "Unknown location"}{mayHaveMoved(time, item.server) && <small>Traders have changed hands since, so the guild may have moved.</small>}</dd></div>
-        <div><dt>Guild</dt><dd>{item.guild_name || "Unknown guild"}</dd></div>
+        <div><dt>Guild</dt><dd>{item.guild_name ? <Link to={guildUrl(item.guild_name, item.server)} aria-label={`Everything ${item.guild_name} sells`}>{item.guild_name}</Link> : "Unknown guild"}</dd></div>
         <div><dt>Last seen</dt><dd>{seenLabel(time)}{time && <small>{absoluteTime.format(time)}</small>}</dd></div>
       </dl>
       <TypicalPrice item={item} unit={unit} />
