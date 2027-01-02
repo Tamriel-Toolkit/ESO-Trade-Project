@@ -12,7 +12,7 @@ export const tipFor = (item, worn) => element => {
 export function artAt(x, y) {
   for (const element of document.elementsFromPoint?.(x, y) || []) {
     if (items.has(element)) return { element, ...items.get(element) };
-    if (element.matches(".market-overlay, [role=listbox], header")) return null;
+    if (element.matches(".market-overlay, .trip, [role=listbox], header")) return null;
   }
   return null;
 }

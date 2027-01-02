@@ -52,7 +52,7 @@ describe('pieces a character needs', () => {
     expect(api.fetchBuildDeals).toHaveBeenCalledWith(3, { server: 'NA', characterId: 7 });
   });
 
-  it('marks nothing that is bought, has the wrong trait, or belongs to someone signed out', async () => {
+  it('marks nothing that is bought, was sold, has the wrong trait, or belongs to someone signed out', async () => {
     shop();
     api.fetchBuildDeals.mockResolvedValue(needed({ trait_matches: false }));
     const wrongTrait = openMarket();
@@ -65,6 +65,12 @@ describe('pieces a character needs', () => {
     await loaded();
     expect(screen.queryByText(/needs this/)).toBeNull();
     bought.unmount();
+    saveMarkedSlots('bought', 5, 3, 7, new Set());
+    saveMarkedSlots('gone', 5, 3, 7, new Set([ring.listing_id]));
+    const sold = openMarket();
+    await loaded();
+    expect(screen.queryByText(/needs this/)).toBeNull();
+    sold.unmount();
     api.fetchBuildDeals.mockClear();
     auth.user = null;
     openMarket();

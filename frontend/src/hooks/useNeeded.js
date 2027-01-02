@@ -13,7 +13,8 @@ export function useNeeded(userId, server) {
     fetchBuildDeals(build.id, { server, characterId: character.id }).then(result => {
       if (!active || !result?.success) return;
       const done = new Set(["bought", "skipped"].flatMap(mark => [...markedSlots(mark, userId, build.id, character.id)]));
-      const ids = new Set(result.deals_by_slot.filter(slot => !done.has(slot.slot_id)).flatMap(slot => slot.listings.filter(listing => listing.trait_matches).map(({ id }) => id)));
+      const sold = markedSlots("gone", userId, build.id, character.id);
+      const ids = new Set(result.deals_by_slot.filter(slot => !done.has(slot.slot_id)).flatMap(slot => slot.listings.filter(({ id, trait_matches }) => trait_matches && !sold.has(id)).map(({ id }) => id)));
       if (ids.size) setNeeded({ name: character.name, build: build.title, url: `/builds/${build.id}?character=${character.id}`, ids });
     }).catch(() => {});
     return () => { active = false; };
