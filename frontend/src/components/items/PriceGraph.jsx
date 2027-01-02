@@ -60,9 +60,10 @@ function Plot({ days, lines, active, onActive }) {
         textAnchor={part === 0 ? "start" : part === 1 ? "end" : "middle"}>{short.format(new Date(first + part * span))}</text>)}
       <line className="price-cursor" x1={x(active)} x2={x(active)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
       {lines.map(line => <g key={line} className={`price-line is-${line}`} data-line={line}>
+        {runs.slice(1).map((run, index) => <path key={`gap-${run[0]}`} className="price-gap" d={[runs[index].at(-1), run[0]].map((place, end) => `${end ? "L" : "M"}${x(place).toFixed(1)} ${y(days[place][line]).toFixed(1)}`).join("")} />)}
         {runs.map(run => (run.length > 1
           ? <path key={run[0]} d={run.map((index, place) => `${place ? "L" : "M"}${x(index).toFixed(1)} ${y(days[index][line]).toFixed(1)}`).join("")} />
-          : <circle key={run[0]} cx={x(run[0])} cy={y(days[run[0]][line])} r="2.5" />))}
+          : <circle key={run[0]} cx={x(run[0])} cy={y(days[run[0]][line])} r="3" />))}
         <circle className="price-dot" cx={x(active)} cy={y(day[line])} r="5" />
       </g>)}
     </svg>
@@ -84,7 +85,7 @@ export function PriceGraph({ days, ignored, lines, onLines }) {
         <span>{listings(day.listings)}</span></p>
       <Plot days={days} lines={lines} active={Math.min(active, days.length - 1)} onActive={setActive} />
     </> : <p className="price-empty">Switch on a line to see prices.</p>}
-    <p className="market-detail-note">Asking prices for one item, not sales. Gaps are days without listings.
+    <p className="market-detail-note">Asking prices for one item, not sales.{dayRuns(days).length > 1 && " Dotted lines cross days without listings."}
       {ignored > 0 && ` ${listings(ignored)} left out for being more than 4 times above or below the usual price.`}</p>
     <details className="price-numbers"><summary>Show the numbers</summary>
       <div tabIndex={0} role="region" aria-label="Prices by day"><table><thead><tr><th scope="col">Day</th>{Object.values(LINES).map(title => <th key={title} scope="col">{title}</th>)}<th scope="col">Listings</th></tr></thead>

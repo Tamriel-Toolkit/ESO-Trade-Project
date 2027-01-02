@@ -55,11 +55,12 @@ const COLUMNS = [
 ];
 const isDescending = sort => sort === "newest" || sort.endsWith("_desc");
 
-function MarketRow({ item, onOpen, linkFor }) {
+function MarketRow({ item, onOpen, linkFor, onPoint }) {
   const { name, trait, quality, total, unit, time } = offerFacts(item);
   // The name's click area covers the whole row. Explicit roles keep the table
   // readable by screen readers when the phone layout changes how rows display.
-  return <tr role="row" className={[item.quantity === 1 && "is-one", trait && "has-trait"].filter(Boolean).join(" ") || undefined}>
+  const point = onPoint && { onMouseEnter: () => onPoint(item.price), onMouseLeave: () => onPoint(null), onFocus: () => onPoint(item.price), onBlur: () => onPoint(null) };
+  return <tr role="row" {...point} className={[item.quantity === 1 && "is-one", trait && "has-trait"].filter(Boolean).join(" ") || undefined}>
     <td role="cell" className="cell-item"><ItemArt item={item} />
       {linkFor ? <Link className={`row-open quality-${item.quality || item.item_rarity}`} to={linkFor(item, name)}>{name}</Link>
         : <button type="button" className={`row-open quality-${item.quality || item.item_rarity}`} aria-label={`Details for ${name}`} onClick={() => onOpen(item)}>{name}</button>}</td>
@@ -90,7 +91,7 @@ export function MarketTable({ items, sort, onSort, compact, label, ...rowProps }
 const typical = value => (value >= 100 ? Math.round(value) : value);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-export function TypicalPrice({ item, unit, prices = unit > 0 ? [unit] : [] }) {
+export function TypicalPrice({ item, unit, prices = unit > 0 ? [unit] : [], pointed }) {
   const count = item.price_sample_count || 0;
   if (!item.typical_price) return <p className="market-detail-note">Not enough data for a typical price yet. {count === 1 ? "1 listing" : `${count} listings`} seen.</p>;
   const difference = unit > 0 ? Math.round((1 - unit / item.typical_price) * 100) : 0;
@@ -100,7 +101,7 @@ export function TypicalPrice({ item, unit, prices = unit > 0 ? [unit] : [] }) {
       <div><dt>Typical asking price</dt><dd><Gold value={typical(item.typical_price)} /> each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
       <div><dt>Usual range</dt><dd><Gold value={typical(item.typical_low_price)} /> – <Gold value={typical(item.typical_high_price)} /></dd></div>
     </dl>
-    <PriceScale low={item.typical_low_price} typical={item.typical_price} high={item.typical_high_price} prices={prices} label={unit > 0 ? "This listing" : "For sale now"} />
+    <PriceScale low={item.typical_low_price} typical={item.typical_price} high={item.typical_high_price} prices={prices} pointed={pointed} label={unit > 0 ? "This listing" : "For sale now"} />
     <p className="market-detail-note">From {count.toLocaleString()} listings seen {first === last ? `on ${first}` : `from ${first} to ${last}`}. Same quality, trait and level.</p>
   </section>;
 }
