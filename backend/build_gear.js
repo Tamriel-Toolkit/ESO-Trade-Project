@@ -107,16 +107,37 @@ function gearSlots(gear) {
     return SLOT_NAMES.map(([slot, name]) => ({ slot, name, item: worn[slot] || null }));
 }
 
-/** Compares each build piece with what the character wears. Ring order does not matter. */
+// Rings and weapons can be worn in another slot than the build says: rings either way, weapons in either hand and on either bar.
+const swap = (a, b) => worn => ({ ...worn, [a]: worn[b], [b]: worn[a] });
+const swapBars = worn => swap('main', 'back-main')(swap('off', 'back-off')(worn));
+const RING_ORDERS = [worn => worn, swap('ring1', 'ring2')];
+const WEAPON_ORDERS = [worn => worn, swapBars].flatMap(bars => [worn => worn, swap('main', 'off')].flatMap(front =>
+    [worn => worn, swap('back-main', 'back-off')].map(back => worn => back(front(bars(worn))))));
+const WEAPON_BARS = { main: 'front', off: 'front', 'back-main': 'back', 'back-off': 'back' };
+
+/** Compares each build piece with what the character wears, in the order that matches best. */
 function compareGear(buildItems, gear) {
-    const compare = worn => buildItems.map(target => {
-        const equipped = worn[BUILD_SLOTS[target.slot_id]] || null;
-        return { slot_id: target.slot_id, slot_name: target.slot_name, target_item: target, equipped_item: equipped, status: pieceStatus(target, equipped) };
-    });
-    const score = rows => rows.reduce((sum, row) => sum + { matched: 100, trait_mismatch: 1, missing: 0 }[row.status], 0);
     const worn = wornBySlot(gear);
-    const [asWorn, swapped] = [compare(worn), compare({ ...worn, ring1: worn.ring2, ring2: worn.ring1 })];
-    return score(swapped) > score(asWorn) ? swapped : asWorn;
+    const slotOf = target => BUILD_SLOTS[target.slot_id];
+    const bestOrder = (orders, targets) => {
+        let best = null, most = -1;
+        for (const order of targets.length ? orders : []) {
+            const arranged = order(worn);
+            const score = targets.reduce((sum, target) => sum + { matched: 100, trait_mismatch: 1, missing: 0 }[pieceStatus(target, arranged[slotOf(target)])], 0);
+            if (score > most) [best, most] = [arranged, score]; // As worn comes first, so it wins a tie.
+        }
+        return best || worn;
+    };
+    const weapons = bestOrder(WEAPON_ORDERS, buildItems.filter(target => WEAPON_BARS[slotOf(target)]));
+    const others = bestOrder(RING_ORDERS, buildItems.filter(target => /^ring/.test(slotOf(target))));
+    const barOf = new Map(Object.entries(WEAPON_BARS).filter(([slot]) => worn[slot]).map(([slot, bar]) => [worn[slot], bar]));
+    return buildItems.map(target => {
+        const slot = slotOf(target);
+        const equipped = (WEAPON_BARS[slot] ? weapons : others)[slot] || null;
+        const status = pieceStatus(target, equipped);
+        return { slot_id: target.slot_id, slot_name: target.slot_name, target_item: target, equipped_item: equipped, status,
+            ...(status !== 'missing' && WEAPON_BARS[slot] && barOf.get(equipped) !== WEAPON_BARS[slot] && { other_bar: true }) };
+    });
 }
 
 const CHARACTER_GEAR_SQL = `

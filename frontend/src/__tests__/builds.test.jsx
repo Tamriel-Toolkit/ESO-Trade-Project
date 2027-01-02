@@ -236,6 +236,14 @@ describe('build page', () => {
     expect(screen.queryByText(/if the character knows/)).toBeNull();
   });
 
+  it('says when a weapon is on the other bar', async () => {
+    mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
+    mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Front bar', status: 'matched', other_bar: true, equipped_item: { item_name: 'Deadly Ring' } }], glyphs: [], materials: [] });
+    deals();
+    open();
+    expect(await screen.findByText('Worn, other bar')).toBeVisible();
+  });
+
   it('says which worn pieces need another enchantment, and what the glyph costs', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
     mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', status: 'matched', equipped_item: { item_name: 'Deadly Ring', quality: 4, enchantment_description: 'Adds 169 |cffffffMagicka|r Recovery.' } }],
