@@ -159,12 +159,12 @@ test('a set page gives the cheapest offer of each piece in each trait', async t 
     await piece(900002, 'Wrath Hat', 13, 1);
     await piece(900003, 'Wrath Shoes', 18, 10);
     const sell = (id, price, extra) => listing(price, { game_item_id: id, item_name: 'Wrath', trait_id: 0, ...extra });
-    await send([sell(900001, 500), sell(900001, 300, { quality: 5 }), sell(900002, 200), sell(123456, 1)]);
+    await send([sell(900001, 500), sell(900001, 300, { quality: 5 }), sell(900002, 200), sell(900002, 20, { level: 12 }), sell(900003, 5, { level: 12 }), sell(123456, 1)]);
     const get = name => fetch(`${base}/api/sets/${encodeURIComponent(name)}/market`).then(async response => ({ status: response.status, body: await response.json() }));
     const { body } = await get("order's wrath");
     assert.equal(body.set.name, "Order's Wrath");
-    const prices = Object.fromEntries(body.pieces.map(row => [row.item_name, row.offers.map(offer => [offer.trait_name, offer.price, offer.quality])]));
-    assert.deepEqual(prices, { 'Wrath Hat': [['Reinforced', 200, 4], ['Divines', 300, 5]], 'Wrath Shoes': [] });
+    const prices = Object.fromEntries(body.pieces.map(row => [row.item_name, row.offers.map(offer => [offer.trait_name, offer.price, offer.quality, offer.level])]));
+    assert.deepEqual(prices, { 'Wrath Hat': [['Reinforced', 200, 4, 50], ['Divines', 300, 5, 50]], 'Wrath Shoes': [['Divines', 5, 4, 12]] }, 'level 50 gear comes before gear that is soon outgrown');
     assert.ok(body.builds.length > 0 && body.builds.every(build => build.pieces > 0));
     assert.ok(!JSON.stringify(body).includes('@Seller'));
     assert.equal((await get('No such set')).status, 404);

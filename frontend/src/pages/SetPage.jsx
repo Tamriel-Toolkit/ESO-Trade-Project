@@ -10,7 +10,7 @@ import Gold from "@/components/Gold";
 import { QUALITY } from "@/components/MarketOffer";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { MarketSelect } from "@/components/MarketSelect";
-import { itemUrl } from "@/lib/marketplaceFilters";
+import { itemUrl, traitAndLevel } from "@/lib/marketplaceFilters";
 import { renderEsoFormattedText } from "@/lib/utils";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
@@ -46,7 +46,7 @@ function Piece({ piece, offer, server, sold, order }) {
   return <li className={offer ? undefined : "is-unlisted"} style={{ "--order": order }}>
     <ItemSlot item={{ ...piece, quality: offer?.quality || piece.item_rarity }} size="tile" />
     <Link to={offer ? itemUrl(offer, server) : `/items/${piece.game_item_id}?server=${server}`}>{label}<span className="sr-only">, {piece.item_name}{offer && `, ${QUALITY[offer.quality]}`}</span></Link>
-    {offer ? <><span className="piece-price"><Gold value={offer.price} /></span><small>{offer.trait_name || "No trait"}</small><small>{offer.location || "Unknown location"}</small></>
+    {offer ? <><span className="piece-price"><Gold value={offer.price} /></span><small>{traitAndLevel(offer.trait_name || "No trait", offer.level)}</small><small>{offer.location || "Unknown location"}</small></>
       : sold && <small>Not listed</small>}
   </li>;
 }

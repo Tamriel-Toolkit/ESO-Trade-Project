@@ -9,7 +9,7 @@ import { useArtFlight } from "@/lib/artFlight";
 import { PriceScale } from "@/components/items/PriceScale";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
-import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
+import { itemUrl, setUrl, traitAndLevel } from "@/lib/marketplaceFilters";
 
 export const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
 const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -61,11 +61,12 @@ function MarketRow({ item, onOpen, linkFor, onPoint }) {
   // The name's click area covers the whole row. Explicit roles keep the table
   // readable by screen readers when the phone layout changes how rows display.
   const point = onPoint && marks(item.price, onPoint);
-  return <tr role="row" {...point} className={[item.quantity === 1 && "is-one", trait && "has-trait"].filter(Boolean).join(" ") || undefined}>
+  const detail = traitAndLevel(trait, item.level);
+  return <tr role="row" {...point} className={[item.quantity === 1 && "is-one", detail && "has-trait"].filter(Boolean).join(" ") || undefined}>
     <td role="cell" className="cell-item"><ItemArt item={item} />
       {linkFor ? <Link className={`row-open quality-${item.quality || item.item_rarity}`} to={linkFor(item, name)}>{name}</Link>
         : <button type="button" className={`row-open quality-${item.quality || item.item_rarity}`} aria-label={`Details for ${name}`} onClick={() => onOpen(item)}>{name}</button>}</td>
-    <td role="cell" className="cell-trait">{trait || "–"}</td>
+    <td role="cell" className="cell-trait">{detail || "–"}</td>
     <td role="cell" className="cell-quality">{quality || "–"}</td>
     <td role="cell" className="cell-unit"><Gold value={unit} /></td>
     <td role="cell" className="cell-quantity">{item.quantity?.toLocaleString() ?? "–"}{item.active_stacks > 1 && <small> × {item.active_stacks} stacks</small>}</td>

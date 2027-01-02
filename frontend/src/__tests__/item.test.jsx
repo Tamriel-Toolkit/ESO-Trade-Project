@@ -168,10 +168,12 @@ it('rounds a typical price to whole gold, except for very cheap items', () => {
 
 it('marks single items, traits and stack sizes, so phones show each price once', () => {
   const offer = changes => ({ game_item_id: 5, item_name: 'Test Wax', quality: 4, price: 10, total_price: 10, quantity: 1, guild_name: 'Shop Guild', location: 'Vivec City', ...changes });
-  render(<MarketTable label="Offers" linkFor={() => '/'} items={[offer({ listing_id: 1, trait_name: 'Divines' }), offer({ listing_id: 2, quantity: 20, total_price: 200 })]} />, { wrapper: MemoryRouter });
-  const [, one, stack] = screen.getAllByRole('row');
+  render(<MarketTable label="Offers" linkFor={() => '/'} items={[offer({ listing_id: 1, trait_name: 'Divines' }), offer({ listing_id: 2, quantity: 20, total_price: 200 }), offer({ listing_id: 3, level: 20 }), offer({ listing_id: 4, level: 20, trait_name: 'Divines' })]} />, { wrapper: MemoryRouter });
+  const [, one, stack, low, both] = screen.getAllByRole('row');
   expect(one).toHaveClass('is-one', 'has-trait');
   expect(one).toHaveTextContent(/Vivec City.*Shop Guild/);
   expect(stack.className).toBe('');
+  expect(low.querySelector('.cell-trait')).toHaveTextContent('Level 20');
+  expect(both.querySelector('.cell-trait')).toHaveTextContent('Divines, level 20');
   expect(stack.querySelector('.cell-total')).toHaveAttribute('data-quantity', '20');
 });

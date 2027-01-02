@@ -119,6 +119,9 @@ export function dealLabel(threshold, orBetter = ' or better') {
   return percent > 0 ? `${percent}% below typical${orBetter}` : `Typical price${orBetter}`;
 }
 
+/** An item's trait, and its level when it is for a character below 50. Listings without a known level say 1. */
+export const traitAndLevel = (trait, level) => [trait, level > 1 && level < 50 && `level\u00a0${level}`].filter(Boolean).join(', ').replace(/^l/, 'L');
+
 /** The page for an item in one trait, quality and level. Takes a listing or a variant. */
 export function itemUrl(item, server = 'NA', lines = null) {
   const params = new URLSearchParams({ server });

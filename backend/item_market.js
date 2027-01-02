@@ -151,14 +151,14 @@ function addSetMarketRoutes(app, { dbAll, notSuspended, traitNames, cleanName, f
         try {
             const pieces = await piecesOf(set.name);
             const ids = pieces.flatMap(piece => [...piece.traits.keys()]);
-            // The cheapest offer of each item in each trait.
+            // The cheapest offer of each item in each trait. Gear for level 50 comes before gear that is soon outgrown.
             const offers = !ids.length ? [] : await dbAll(`WITH ranked AS (
-                    SELECT o.*, COUNT(*) OVER one AS offers, ROW_NUMBER() OVER (one ORDER BY o.price, o.id) AS place
+                    SELECT o.*, COUNT(*) OVER one AS offers, ROW_NUMBER() OVER (one ORDER BY o.level BETWEEN 2 AND 49, o.price, o.id) AS place
                     FROM (${offersSql(server, 'SELECT value FROM json_each(?)')}) o WINDOW one AS (PARTITION BY o.game_item_id, o.trait_id))
                 SELECT r.game_item_id, r.trait_id, r.price, r.quality, r.level, r.offers, r.seen_at,
                     COALESCE(n.guild_name, l.guild_name) AS guild_name, COALESCE(n.location, l.location) AS location
                 FROM ranked r LEFT JOIN native_listing_observations n ON n.id = -r.id LEFT JOIN guild_trader_listings l ON l.id = r.id
-                WHERE r.place = 1 ORDER BY r.price`, [JSON.stringify(ids), JSON.stringify(ids)]);
+                WHERE r.place = 1 ORDER BY r.level BETWEEN 2 AND 49, r.price`, [JSON.stringify(ids), JSON.stringify(ids)]);
             const builds = await dbAll(`SELECT b.id, b.title, b.class, b.role, COUNT(*) AS pieces FROM build_items bi JOIN builds b ON b.id = bi.build_id
                 WHERE bi.set_name IN (?, ?) COLLATE NOCASE AND ${notSuspended('b.user_id')}
                 GROUP BY b.id ORDER BY b.is_curated DESC, pieces DESC, b.id DESC LIMIT 6`, [set.name, `Perfected ${set.name}`]);
