@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import Gold from "@/components/Gold";
 import { cleanEsoText, getEsoIconUrl, renderEsoFormattedText } from "@/lib/utils";
 import { tipFor } from "@/lib/itemTip";
+import { useArtFlight } from "@/lib/artFlight";
 import { gearFacts, gearQuality, gearTrait } from "@/lib/gear";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 
@@ -18,9 +19,10 @@ const STATUS = { trait_mismatch: "Wrong trait", missing: "Needed" };
 
 export function ItemSlot({ item, size }) {
   const [failed, setFailed] = useState(false);
+  const picture = useArtFlight(size === "large");
   const icon = getEsoIconUrl(item?.item_icon);
   return <span className={`item-slot quality-edge-${item ? gearQuality(item).value : 0}${size ? ` is-${size}` : ""}`} ref={tipFor(size === "large" ? null : item)} aria-hidden="true">
-    {icon && !failed && <img src={icon} alt="" loading="lazy" onError={() => setFailed(true)} />}</span>;
+    {icon && !failed && <img ref={picture} src={icon} alt="" loading="lazy" onError={() => setFailed(true)} />}</span>;
 }
 
 function SheetRow({ name, item, comparison, offer, link }) {

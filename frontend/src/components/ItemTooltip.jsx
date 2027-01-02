@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { fetchSets } from "@/api/api";
 import { gearQuality, gearTrait } from "@/lib/gear";
 import { artAt } from "@/lib/itemTip";
+import { watchPressedArt } from "@/lib/artFlight";
 import { traitEffect } from "@/lib/traits";
 import { cleanEsoText, renderEsoFormattedText } from "@/lib/utils";
 import "@/styles/item-tooltip.css";
@@ -67,6 +68,7 @@ export default function ItemTooltip() {
   const { key } = useLocation();
   const [shown, setShown] = useState(null);
   useEffect(() => { setShown(null); }, [key]);
+  useEffect(watchPressedArt, []);
   useEffect(() => {
     let frame = 0;
     const hide = () => { cancelAnimationFrame(frame); setShown(null); };

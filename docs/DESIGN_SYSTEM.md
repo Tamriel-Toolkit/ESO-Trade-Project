@@ -121,4 +121,4 @@ Lists keep their old results, dimmed, while new ones load, so the page doesn't j
 
 ## Motion
 
-Motion answers something a person did, or shows a change: rows light up when pointed at, item art lifts in its slot, the price line draws itself, bought pieces are crossed off. It lives in `styles/motion.css`. Keep it under a second, never loop it, and never let it move the layout or delay a click. Only the background moves by itself. `index.css` turns all motion off for people whose device asks for less.
+Motion answers something a person did, or shows a change: rows light up when pointed at, item art lifts in its slot, the price line draws itself, bought pieces are crossed off. Item art that is pressed moves to where it opens, and back when a window closes (`lib/artFlight.js`). It lives in `styles/motion.css`. Keep it under a second, never loop it, and never let it move the layout or delay a click. Only the background moves by itself. `index.css` turns all motion off for people whose device asks for less.
