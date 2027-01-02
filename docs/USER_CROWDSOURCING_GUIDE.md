@@ -2,11 +2,31 @@
 
 Live listing observations come only from the ESOTrade addon.
 
-1. Sign in on the website, open Settings and make an upload key.
-2. Install ESOTrade from `addon/ESOTrade`, visit guild traders in the game and let the addon record listings.
-3. Set the key as `ESOTRADE_AUTH_TOKEN` and the site's address as `ESOTRADE_SERVER_URL`, then run `python3 backend/data-pipeline/watcher.py`.
-4. Log out or type `/reloadui` in the game, which makes it save the scans. The uploader sends them within a few seconds.
-5. Open Characters on the website and confirm your ESO account. All its characters are added, and their gear and research follow as you play each one. This needs addon 1.8.0 and the PC servers (NA or EU).
+You need the game on PC or Mac, and [Python 3.11](https://www.python.org/downloads/) or newer for the uploader.
+
+1. [Download this project](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/archive/refs/heads/main.zip) and unpack it.
+2. Copy the `addon/ESOTrade` folder into `Documents/Elder Scrolls Online/live/AddOns`, so that `AddOns/ESOTrade/ESOTrade.txt` exists. Then turn on ESO Trade Addon under Add-Ons in the game.
+3. Sign in on the website and make an upload key, on the Characters page or in Settings.
+4. Open a terminal in the unpacked folder and start the uploader with your key and the site's address. Leave it running.
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:ESOTRADE_AUTH_TOKEN = "your upload key"
+   $env:ESOTRADE_SERVER_URL = "the site's address"
+   python backend\data-pipeline\watcher.py
+   ```
+
+   Mac:
+
+   ```bash
+   export ESOTRADE_AUTH_TOKEN="your upload key"
+   export ESOTRADE_SERVER_URL="the site's address"
+   python3 backend/data-pipeline/watcher.py
+   ```
+
+5. Play a character, and visit guild traders to share their listings. Then log out or type `/reloadui`, which makes the game save the file. The uploader sends it within a few seconds.
+6. Open Characters on the website and confirm your ESO account. All its characters are added, and their gear and research follow as you play each one. This needs addon 1.8.0 and the PC servers (NA or EU).
 
 To see what is still waiting and why, run it with `--status`. If your file is somewhere unusual, add `--file "/path/to/ESOTrade.lua"`.
 

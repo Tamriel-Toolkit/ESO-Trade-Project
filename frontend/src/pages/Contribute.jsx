@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useTitle } from '../hooks/useTitle';
+import { SetupGuide } from '../components/character/AddCharacters';
 
 const STEPS = [
-  ['Install the addon', <>Copy the ESOTrade addon into your AddOns folder and turn it on. <a href="https://github.com/Tamriel-Toolkit/ESO-Trade-Project/blob/main/docs/USER_CROWDSOURCING_GUIDE.md">Setup guide</a></>],
+  ['Install the addon', <>Copy the ESOTrade addon into your AddOns folder and turn it on. <SetupGuide /></>],
   ['Visit guild traders', 'Search or browse any guild trader. The addon saves the listings you see.'],
   ['Save the file', 'Type /reloadui or log out. The game only writes the file then.'],
-  ['Send it', 'Make an upload key in Settings and keep the uploader running on your PC.'],
+  ['Send it', 'Sign in, make an upload key in Settings and keep the uploader running on your PC.'],
 ];
 
 export default function Contribute() {
@@ -16,7 +17,7 @@ export default function Contribute() {
       <h1>Share listings</h1>
       <p>Every price here comes from a player who visited a guild trader. It works on PC/Mac North America.</p>
       <div className="share-columns">
-        <ol>{STEPS.map(([title, text]) => <li key={title}><h2>{title}</h2><p>{text}</p></li>)}</ol>
+        <ol className="steps">{STEPS.map(([title, text]) => <li key={title}><h2>{title}</h2><p>{text}</p></li>)}</ol>
         <aside aria-labelledby="share-sent"><h2 id="share-sent">What gets sent</h2>
           <dl>
             <dt>Trader listings</dt><dd>Item, price, guild and place. Everyone can see them.</dd>

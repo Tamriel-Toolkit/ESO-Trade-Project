@@ -21,6 +21,7 @@ function GearShopping() {
   const { user } = useAuth();
   const [builds, setBuilds] = useState([]);
   const [characters, setCharacters] = useState([]);
+  const [none, setNone] = useState(false);
   useEffect(() => {
     let active = true;
     // The examples people can buy the most pieces of.
@@ -32,14 +33,15 @@ function GearShopping() {
   useEffect(() => {
     let active = true;
     setCharacters([]);
-    if (user) fetchCharacters().then(result => { if (active) setCharacters(result?.characters || []); }).catch(() => {});
+    setNone(false);
+    if (user) fetchCharacters().then(result => { if (active) { setCharacters(result?.characters || []); setNone(Boolean(result?.success && !result.characters.length)); } }).catch(() => {});
     return () => { active = false; };
   }, [user?.id]);
   const last = user && lastShopping(user.id);
   if (!builds.length && !characters.length) return null;
   return <section aria-labelledby="gear-shopping-title">
     <div className="home-heading"><h2 id="gear-shopping-title">Shop for a build</h2><Link to="/builds">All builds</Link></div>
-    <p>{user ? 'See what a character is missing, what it costs and who sells it.' : 'See what a build costs and which traders sell it. No account needed.'}</p>
+    <p>{none ? <>See what a build costs and who sells it. <Link to="/characters">Add your characters</Link> to leave out what they already wear.</> : user ? 'See what a character is missing, what it costs and who sells it.' : 'See what a build costs and which traders sell it. No account needed.'}</p>
     {last && <Link className="home-continue" to={`/builds/${last.build.id}?character=${last.character.id}`}>
       <small>Continue</small><span>{last.build.title}</span><small>for {last.character.name}</small></Link>}
     {characters.length > 0 && <p className="home-characters">Start with {characters.slice(0, 6).map(({ id, name }) => <Link key={id} to={`/characters/${id}`}>{name}</Link>)}</p>}
