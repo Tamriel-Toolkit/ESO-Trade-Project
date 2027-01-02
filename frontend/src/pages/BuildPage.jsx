@@ -156,6 +156,7 @@ export default function BuildPage() {
                 : !shopping.slots ? <p role="status" className="shopping-note">Looking for the best offers…</p> : <>
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
                     <PieceCount pieces={shopping.diffs} /></div>}
+                  {character?.level > 0 && character.level < 50 && <p className="shopping-note">Only gear {character.name} can wear at level {character.level} is listed.</p>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id} extras={[["Enchantments", shopping.glyphs], ["Materials", shopping.materials]]}
                     slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} onBought={setBought} onSkipped={setSkipped} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
                 </>}

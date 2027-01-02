@@ -236,6 +236,13 @@ describe('build page', () => {
     expect(screen.queryByText(/if the character knows/)).toBeNull();
   });
 
+  it('says that a character below level 50 only sees gear it can wear', async () => {
+    mocks.fetchCharacters.mockResolvedValue({ characters: [{ id: 1, name: 'Newcomer', class: 'Arcanist', level: 30 }] });
+    deals();
+    open();
+    expect(await screen.findByText('Only gear Newcomer can wear at level 30 is listed.')).toBeVisible();
+  });
+
   it('says when a weapon is on the other bar', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
     mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Front bar', status: 'matched', other_bar: true, equipped_item: { item_name: 'Deadly Ring' } }], glyphs: [], materials: [] });
