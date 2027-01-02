@@ -56,6 +56,11 @@ describe('item page', () => {
     expect(screen.getByText(/^None for sale right now/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Request it from other players' })).toHaveAttribute('href', expect.stringMatching(/^\/requests\/new\?server=NA&item=/));
     first.unmount();
+    api.fetchItemMarket.mockResolvedValueOnce(answer({ variants: [], chosen: null, history: [], listings: [], total: 0, builds: [] }));
+    const europe = open('/items/5?server=EU');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show North America' }));
+    expect(screen.getByLabelText('Address')).toHaveTextContent('server=NA');
+    europe.unmount();
     api.fetchItemMarket.mockResolvedValueOnce(answer({ chosen: null, history: [], listings: [], total: 0 }));
     const second = open('/items/5?quality=1');
     await userEvent.click(await screen.findByRole('button', { name: 'Show the most common one' }));

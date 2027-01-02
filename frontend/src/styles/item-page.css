@@ -87,3 +87,4 @@
   .set-choices p { grid-column: 1 / -1; padding: 0; }
   .set-pieces ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; }
 }
+.item-unseen { margin-top: 12px; }
