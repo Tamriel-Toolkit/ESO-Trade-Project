@@ -294,6 +294,7 @@ describe('request workflow parity', () => {
     expect(screen.getByRole('searchbox', { name: 'Item' })).toHaveValue('Deadly Shield');
     fireEvent.click(await screen.findByRole('button', { name: /Oak/ }));
     expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveDisplayValue('Epic');
+    expect([...screen.getByRole('combobox', { name: 'Trait' }).options].map(option => option.value)).toEqual(expect.arrayContaining(['Sturdy', 'Divines']));
   });
 
   it('goes to the first match with Enter, so an item can be chosen from the keyboard', async () => {

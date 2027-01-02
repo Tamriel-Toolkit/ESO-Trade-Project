@@ -6,9 +6,10 @@ export const STYLES = ["Any Style", "Breton", "Redguard", "Orc", "High Elf", "Wo
 export const LEVELS = { CP160: "CP 160", CP150: "CP 150", LVL50: "Level 50", LVL1: "Below level 50" };
 const LEVEL_VALUES = { CP160: [50, 160], CP150: [50, 150], LVL50: [50, 0], LVL1: [1, 0] };
 
-/** armor, weapon or jewelry; empty for anything that isn't gear. */
+/** armor, weapon or jewelry; empty for anything that isn't gear. A shield takes the traits of armor. */
 export function gearKind({ category = "", subcategory = "", item_type = "" }) {
   const text = `${category} ${item_type}`.toLowerCase();
+  if (/\bshield\b/i.test(subcategory) && /weapon|armor|apparel/.test(text)) return "armor";
   if (text.includes("weapon")) return "weapon";
   if (/jewelry/.test(text) || /\b(ring|necklace)\b/i.test(subcategory)) return "jewelry";
   return /armor|apparel/.test(text) ? "armor" : "";

@@ -247,3 +247,24 @@ it('points out a piece an older build has that doesn’t exist', async () => {
   expect(await screen.findByText('This set has no piece here')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Change set for Chest, now Zaan' })).toHaveTextContent('This set has no piece here');
 });
+
+it('gives a shield the traits and enchantments of armor', async () => {
+  open();
+  await choose('Chest', "Order's Wrath");
+  fireEvent.change(field('Chest trait'), { target: { value: 'Sturdy' } });
+  await choose('Front bar, off hand', "Order's Wrath");
+  expect([field('Front bar, off hand trait').value, screen.getByLabelText('Front bar, off hand enchantment').value]).toEqual(['Precise', 'Flame Damage']);
+  fireEvent.change(field('Front bar, off hand weapon'), { target: { value: 'Shield' } });
+  expect([field('Front bar, off hand trait').value, screen.getByLabelText('Front bar, off hand enchantment').value]).toEqual(['Sturdy', 'Max Magicka']);
+  expect([...field('Front bar, off hand trait').options].map(option => option.value)).not.toContain('Precise');
+  // More armor still follows the armor, weight included.
+  fireEvent.change(field('Chest weight'), { target: { value: 'Heavy' } });
+  await choose('Legs', "Order's Wrath");
+  expect([field('Legs weight').value, field('Legs trait').value]).toEqual(['Heavy', 'Sturdy']);
+  // A weapon after it takes nothing over from the shield.
+  await choose('Front bar', "Order's Wrath");
+  expect(field('Front bar trait')).toHaveValue('Precise');
+  fireEvent.change(field('Front bar trait'), { target: { value: 'Charged' } });
+  fireEvent.change(field('Front bar, off hand weapon'), { target: { value: 'Dagger' } });
+  expect(field('Front bar, off hand trait')).toHaveValue('Charged');
+});
