@@ -186,6 +186,14 @@ describe('build page', () => {
     expect(screen.getByText('Total').nextSibling).toHaveTextContent('900g');
   });
 
+  it('says which pieces are worn with another trait, until they are left out', async () => {
+    deals(needed({ status: 'trait_mismatch' }, offer()), needed({ slot_id: 2, slot_name: 'Chest', item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest', status: 'trait_mismatch' }), needed({ slot_id: 0, slot_name: 'Head', item_name: 'Deadly Hat' }));
+    open();
+    expect(await screen.findByText(/^Already worn with another trait: Ring 1, Chest\. A Transmute Station/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /^Leave out/ }));
+    expect(screen.getByText(/^Already worn with another trait: Chest\./)).toBeVisible();
+  });
+
   it('says on each missing piece what it costs, or where it comes from', async () => {
     const robe = { ...item, slot_id: 2, slot_name: 'Chest', item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest' };
     const hat = { ...item, slot_id: 0, slot_name: 'Head', item_name: 'Deadly Hat' };
