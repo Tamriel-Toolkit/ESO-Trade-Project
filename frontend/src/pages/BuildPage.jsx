@@ -152,6 +152,8 @@ export default function BuildPage() {
             </section>
           </div>
           <footer className="build-footer">
+            {build.user_id && build.user_id === user?.id && !build.is_curated && <Link to={`/builds/${build.id}/edit`} className="market-link">Edit build</Link>}
+            <Link to={`/builds/new?from=${build.id}`} className="market-link">Make your own version</Link>
             {!build.is_curated && build.user_id !== user?.id && <ReportButton kind="build" id={build.id} signedIn={Boolean(user)} />}
             {canDelete && <button type="button" className="market-link" disabled={deleting === "busy"} onClick={remove}>{deleting === "busy" ? "Deleting…" : "Delete build"}</button>}
             {deleting && deleting !== "busy" && <p role="alert">{deleting}</p>}

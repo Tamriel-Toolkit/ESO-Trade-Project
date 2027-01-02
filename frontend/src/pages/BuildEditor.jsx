@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
-import { createCustomBuild, fetchCharacterProfile, fetchCharacters, fetchSets, resolveSetItem } from "@/api/api";
+import { createCustomBuild, fetchBuildById, fetchCharacterProfile, fetchCharacters, fetchSets, resolveSetItem, updateBuild } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
@@ -10,8 +10,10 @@ import { classColor } from "@/lib/characters";
 import { MarketSelect } from "@/components/MarketSelect";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { SetPicker } from "@/components/builds/SetPicker";
+import SignInFirst from "@/components/SignInFirst";
+import { forgetMarks } from "@/lib/shoppingMemory";
 import { buildSets } from "@/lib/gear";
-import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, piecesFromCharacter, saveDraft, weaponsFor } from "@/lib/buildDraft";
+import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, changedSlots, draftFromBuild, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, piecesFromCharacter, saveDraft, weaponsFor } from "@/lib/buildDraft";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 import "@/styles/build-editor.css";
@@ -35,13 +37,17 @@ function PieceRow({ slot, piece, weights, blocked, onPick, onChange, onClear }) 
   </li>;
 }
 
+/** A new build, or with a build in the address, a change to one the person made. */
 export default function BuildEditor() {
-  useTitle("New build");
+  const { buildId } = useParams();
+  useTitle(buildId ? "Edit build" : "New build");
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [draft, setDraft] = useState(loadDraft);
+  const [draft, setDraft] = useState(buildId ? EMPTY_DRAFT : loadDraft);
+  const [original, setOriginal] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [sets, setSets] = useState(null);
   const [setsFailed, setSetsFailed] = useState(false);
   const [characters, setCharacters] = useState([]);
@@ -53,7 +59,7 @@ export default function BuildEditor() {
   const saved = useRef(false);
 
   useTint(classColor(draft.class));
-  useEffect(() => { if (!saved.current) saveDraft(draft); }, [draft]);
+  useEffect(() => { if (!buildId && !saved.current) saveDraft(draft); }, [draft]);
   const loadSets = useCallback(() => {
     setSetsFailed(false);
     fetchSets({ limit: 1000 }).then(result => { if (result?.success) setSets(result.sets); else setSetsFailed(true); });
@@ -65,6 +71,30 @@ export default function BuildEditor() {
     if (user) fetchCharacters().then(result => { if (active) setCharacters(result?.characters || []); }).catch(() => {});
     return () => { active = false; };
   }, [user?.id]);
+
+  // The build to change, or the one a new build starts from.
+  const source = buildId || params.get("from");
+  useEffect(() => {
+    if (!source) return undefined;
+    let active = true;
+    setOriginal(null);
+    fetchBuildById(source).catch(() => null).then(result => {
+      if (!active) return;
+      const build = result?.success && result.build;
+      if (buildId) {
+        setOriginal(build || { error: result?.error === "Build not found." ? "missing" : "failed" });
+        if (build) setDraft(draftFromBuild(build));
+        return;
+      }
+      setParams({}, { replace: true });
+      if (!build) setNote("Couldn’t load that build.");
+      else if (isEmpty(loadDraft()) || window.confirm(`Replace your unfinished build with ${build.title}?`)) {
+        setDraft({ ...draftFromBuild(build), description: "" });
+        setNote(`Started from ${build.title}. Change what you like and save it as your own.`);
+      }
+    });
+    return () => { active = false; };
+  }, [source, attempt]);
 
   const change = patch => { setDraft(current => ({ ...current, ...patch })); setErrors({}); };
   const changePiece = (id, patch) => setDraft(current => (current.pieces[id] ? { ...current, pieces: { ...current.pieces, [id]: { ...current.pieces[id], ...patch } } } : current));
@@ -134,9 +164,14 @@ export default function BuildEditor() {
       return;
     }
     setSaving(true);
-    const result = await createCustomBuild(payload);
+    const result = await (buildId ? updateBuild(buildId, payload) : createCustomBuild(payload));
     setSaving(false);
-    if (!result?.success) { setErrors({ save: result?.error || "Couldn’t save the build. Your draft is kept." }); return; }
+    if (!result?.success) { setErrors({ save: result?.error || (buildId ? "Couldn’t save the build." : "Couldn’t save the build. Your draft is kept.") }); return; }
+    if (buildId) {
+      forgetMarks(user.id, buildId, changedSlots(draftFromBuild(original).pieces, draft.pieces));
+      navigate(`/builds/${buildId}`, { replace: true });
+      return;
+    }
     saved.current = true;
     saveDraft(EMPTY_DRAFT);
     navigate(`/builds/${result.build_id}`, { replace: true });
@@ -148,12 +183,20 @@ export default function BuildEditor() {
   const used = counts.map(set => set.name);
   const weightsFor = piece => sets?.find(set => set.name === piece?.set_name)?.allowed_weights || WEIGHTS;
 
+  const mine = original && !original.is_curated && original.user_id === user?.id;
+  const waiting = <p role="status">Loading build…</p>;
+  const problem = !buildId ? null : !user ? <SignInFirst title="Sign in to edit this build" waiting={waiting} /> : !original ? waiting
+    : original.error ? <div role="alert" className="market-message"><h2>{original.error === "missing" ? "No such build" : "Couldn’t open this build"}</h2>
+      {original.error === "missing" ? <p>It may have been deleted.</p> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
+    : !mine ? <div className="market-message"><h2>This isn’t your build</h2><p>You can make your own version of it instead.</p>
+      <Link to={`/builds/new?from=${buildId}`} className="market-secondary character-sign-in">Make your own version</Link></div> : null;
+
   return <div className="exchange-page">
     <Navbar />
     <main className="exchange-container build-editor">
-      <Link to="/builds" className="market-link">All builds</Link>
-      <h1>New build</h1>
-      <form onSubmit={save} noValidate>
+      <Link to={mine ? `/builds/${buildId}` : "/builds"} className="market-link">{mine ? "Back to the build" : "All builds"}</Link>
+      <h1>{buildId ? "Edit build" : "New build"}</h1>
+      {problem || <form onSubmit={save} noValidate>
         <div className="editor-about">
           <label className="market-field editor-title"><span>Title</span>
             <input ref={titleRef} className="market-input" value={draft.title} maxLength={100} aria-invalid={Boolean(errors.title)} aria-describedby={errors.title ? "title-error" : undefined} onChange={event => change({ title: event.target.value })} />
@@ -176,13 +219,13 @@ export default function BuildEditor() {
         </section>)}
         <div className="editor-save">
           <div><b>{chosen.length} of {places} pieces</b>
-            <small>{used.length ? counts.map(({ name, count, note }) => `${count} ${name}${note && ` (${note})`}`).join(", ") : "Your draft is kept on this device."}</small>
+            <small>{used.length ? counts.map(({ name, count, note }) => `${count} ${name}${note && ` (${note})`}`).join(", ") : !buildId && "Your draft is kept on this device."}</small>
             {errors.save && <span role="alert" className="editor-error">{errors.save}</span>}</div>
-          {!isEmpty(draft) && <button type="button" className="market-link" onClick={discard}>Discard</button>}
-          {user ? <button type="submit" className="editor-submit" disabled={saving}>{saving ? "Saving…" : "Save build"}</button>
+          {buildId ? <Link to={`/builds/${buildId}`} className="market-link">Cancel</Link> : !isEmpty(draft) && <button type="button" className="market-link" onClick={discard}>Discard</button>}
+          {user ? <button type="submit" className="editor-submit" disabled={saving}>{saving ? "Saving…" : buildId ? "Save changes" : "Save build"}</button>
             : <Link to="/login" state={{ from: location }} className="editor-submit">Sign in to save</Link>}
         </div>
-      </form>
+      </form>}
     </main>
     {picking && <SetPicker slot={picking} sets={sets} failed={setsFailed} onRetry={loadSets} used={used} more={moreSlots(picking, draft.pieces)} onPick={(set, slots) => pick(slots, set)} onClose={() => setPicking(null)} />}
   </div>;

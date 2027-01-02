@@ -29,6 +29,17 @@ export function saveMarkedSlots(mark, userId, buildId, characterId, slots) {
   save({ ...all, [owner(userId)]: { ...mine, [mark]: lists } });
 }
 
+/** After a build is changed, drops the marks on the slots that got another piece, for every character. */
+export function forgetMarks(userId, buildId, slotIds) {
+  const all = readAll();
+  const mine = { ...all[owner(userId)] };
+  for (const mark of ['bought', 'skipped']) {
+    if (!Array.isArray(mine[mark])) continue;
+    mine[mark] = mine[mark].map(([name, slots]) => [name, name.startsWith(`${buildId}:`) ? slots.filter(id => !slotIds.includes(id)) : slots]).filter(([, slots]) => slots.length);
+  }
+  save({ ...all, [owner(userId)]: mine });
+}
+
 /** The build and character shopped for last, or undefined. */
 export const lastShopping = userId => readAll()[owner(userId)]?.last;
 

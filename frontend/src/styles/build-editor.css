@@ -83,3 +83,4 @@
   .request-order { position: static; }
 }
 @media (max-width: 420px) { .order-offer { grid-template-columns: minmax(0, 1fr); } }
+.editor-save > div > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

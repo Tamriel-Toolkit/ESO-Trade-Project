@@ -5,9 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import BuildEditor from '../pages/BuildEditor';
 import { loadDraft } from '../lib/buildDraft';
-import { forgetShopping } from '../lib/shoppingMemory';
+import { forgetShopping, markedSlots, saveMarkedSlots } from '../lib/shoppingMemory';
 
-const mocks = vi.hoisted(() => ({ auth: { user: { id: 1 } }, createCustomBuild: vi.fn(), fetchCharacterProfile: vi.fn(), fetchCharacters: vi.fn(), fetchSets: vi.fn(), resolveSetItem: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: { user: { id: 1 } }, createCustomBuild: vi.fn(), fetchCharacterProfile: vi.fn(), fetchCharacters: vi.fn(), fetchSets: vi.fn(), resolveSetItem: vi.fn(), fetchBuildById: vi.fn(), updateBuild: vi.fn() }));
 vi.mock('../api/api', () => mocks);
 vi.mock('../context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/components/ui/navbar', () => ({ default: () => <nav /> }));
@@ -15,7 +15,7 @@ vi.mock('@/components/ui/navbar', () => ({ default: () => <nav /> }));
 const set = (name, changes) => ({ name, category: 'Crafted / Overland', is_tradeable: 1, source: 'Crafted', bonuses: ['(5 items) Adds Health'], allowed_weights: ['Light', 'Medium', 'Heavy'], icon_url: 'x.png', ...changes });
 const SETS = [set("Order's Wrath"), set('Deadly Strike', { allowed_weights: ['Medium'] }), set('Zaan', { category: 'Monster', is_tradeable: 0, source: 'Undaunted' })];
 const Address = () => { const { pathname, search } = useLocation(); return <output aria-label="Address">{pathname + search}</output>; };
-const open = (path = '/builds/new') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/builds/new" element={<BuildEditor />} /><Route path="*" element={<p>Elsewhere</p>} /></Routes><Address /></MemoryRouter>);
+const open = (path = '/builds/new') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/builds/new" element={<BuildEditor />} /><Route path="/builds/:buildId/edit" element={<BuildEditor />} /><Route path="*" element={<p>Elsewhere</p>} /></Routes><Address /></MemoryRouter>);
 async function choose(slot, name) {
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}(, now|$)`) }));
   await userEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: new RegExp(name) }));
@@ -160,4 +160,62 @@ it('puts one set in several slots, and swaps it everywhere it is used', async ()
   expect(dialog.queryByRole('button', { name: 'Shoulders' })).toBeNull();
   await user.click(dialog.getByRole('button', { name: /Deadly Strike/ }));
   await waitFor(() => expect(inSlots()).toEqual({ 0: 'Zaan', 3: 'Zaan', 2: 'Deadly Strike', 16: 'Deadly Strike', 9: "Order's Wrath" }));
+});
+
+const saved = changes => ({ id: 8, user_id: 1, title: 'Old title', description: 'My notes', class: 'Warden', role: 'Tank', is_curated: 0, items: [
+  { slot_id: 0, slot_name: 'Head', set_name: "Order's Wrath", item_name: 'Hat', item_type: 'Heavy Armor', armor_weight: 'Heavy', weapon_type: 'Dagger', trait_name: 'Sturdy', enchantment: 'None', quality: 5, is_tradeable: 1 },
+  { slot_id: 2, slot_name: 'Chest', set_name: "Order's Wrath", item_name: 'Cuirass', item_type: 'Heavy Armor', armor_weight: 'Heavy', weapon_type: 'Dagger', trait_name: 'Sturdy', enchantment: 'Max Health', quality: 4, is_tradeable: 1 }], ...changes });
+
+it('changes a saved build, keeps its address and forgets the ticks of changed pieces', async () => {
+  mocks.fetchBuildById.mockResolvedValue({ success: true, build: saved() });
+  mocks.updateBuild.mockReset().mockResolvedValueOnce({ success: false, error: 'Server busy.' }).mockResolvedValue({ success: true, build_id: 8 });
+  saveMarkedSlots('bought', 1, 8, 7, new Set([0, 2]));
+  saveMarkedSlots('bought', 1, 80, 7, new Set([2]));
+  open('/builds/8/edit');
+  expect(await screen.findByRole('textbox', { name: /Title/ })).toHaveValue('Old title');
+  expect([field('Head weight').value, field('Head trait').value, screen.getByLabelText('Head enchantment').value]).toEqual(['Heavy', 'Sturdy', '']);
+  await choose('Chest', 'Deadly Strike');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Server busy.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Elsewhere')).toBeVisible();
+  expect(screen.getByLabelText('Address')).toHaveTextContent('/builds/8');
+  expect(mocks.updateBuild).toHaveBeenLastCalledWith('8', expect.objectContaining({ title: 'Old title', description: 'My notes', class: 'Warden', role: 'Tank' }));
+  expect(mocks.updateBuild.mock.lastCall[1].items.map(item => [item.slot_id, item.set_name, item.quality, item.enchantment])).toEqual([[0, "Order's Wrath", 5, 'None'], [2, 'Deadly Strike', 4, 'Max Health']]);
+  expect(mocks.createCustomBuild).not.toHaveBeenCalled();
+  expect([...markedSlots('bought', 1, 8, 7)]).toEqual([0]);
+  expect([...markedSlots('bought', 1, 80, 7)]).toEqual([2]);
+  expect(localStorage.getItem('eso-build-draft')).toBeNull();
+});
+
+it('does not open someone else’s build for changes, and says when one can’t be loaded', async () => {
+  mocks.fetchBuildById.mockResolvedValueOnce({ success: true, build: saved({ user_id: 2 }) });
+  const first = open('/builds/8/edit');
+  expect(await screen.findByRole('link', { name: 'Make your own version' })).toHaveAttribute('href', '/builds/new?from=8');
+  expect(screen.queryByRole('textbox', { name: /Title/ })).toBeNull();
+  first.unmount();
+  mocks.fetchBuildById.mockResolvedValueOnce({ success: false, error: 'Busy' }).mockResolvedValue({ success: true, build: saved() });
+  open('/builds/8/edit');
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('textbox', { name: /Title/ })).toHaveValue('Old title');
+});
+
+it('starts a new build from an example, reading the weapon and weight from the kind of item', async () => {
+  const piece = (slot_id, item_type, item_name) => ({ slot_id, set_name: "Order's Wrath", item_type, item_name, armor_weight: null, weapon_type: null, trait_name: 'Infused', enchantment: 'Crusher' });
+  mocks.fetchBuildById.mockResolvedValue({ success: true, build: saved({ user_id: null, is_curated: 1, items: [piece(0, 'Medium Armor', 'Hat'), piece(4, 'Two-Handed Greatsword', 'Blade'), piece(12, 'Destruction Staff', 'Order Ice Staff')] }) });
+  open('/builds/new?from=3');
+  expect(await screen.findByText(/^Started from Old title\./)).toBeVisible();
+  expect([field('Head weight').value, field('Front bar weapon').value, field('Back bar weapon').value]).toEqual(['Medium', 'Greatsword', 'Ice Staff']);
+  expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('');
+  await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent(/^\/builds\/new$/));
+  expect(window.confirm).not.toHaveBeenCalled();
+});
+
+it('asks before replacing an unfinished build', async () => {
+  window.confirm.mockReturnValue(false);
+  localStorage.setItem('eso-build-draft', JSON.stringify({ title: 'Mine', pieces: {} }));
+  mocks.fetchBuildById.mockResolvedValue({ success: true, build: saved() });
+  open('/builds/new?from=8');
+  await waitFor(() => expect(window.confirm).toHaveBeenCalled());
+  expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('Mine');
 });

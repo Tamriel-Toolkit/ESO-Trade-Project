@@ -2354,36 +2354,72 @@ function tooLongText(fields) {
     return null;
 }
 
+/** What is wrong with a build someone sent, if anything. */
+function buildProblem({ title, description, class: buildClass, role, source_url, items = [] }) {
+    if (!title || !buildClass || !role) return "Title, class, and role are required.";
+    const tooLong = tooLongText({ Title: [title, 100], Description: [description, 2000], Class: [buildClass, 40], Role: [role, 40], Link: [source_url, 500] });
+    if (tooLong) return tooLong;
+    // Other visitors click this link.
+    if (source_url && (!URL.canParse(source_url) || new URL(source_url).protocol !== "https:")) return "The link must start with https://.";
+    if (!Array.isArray(items) || items.length > 20) return "A build can have up to 20 items.";
+    for (const item of items) {
+        const names = item && typeof item === "object" ? Object.entries(item).filter(([, value]) => value != null && typeof value !== "number" && typeof value !== "boolean") : [["Item", item ?? []]];
+        const problem = tooLongText(Object.fromEntries(names.map(([name, value]) => [name, [value, 300]])));
+        if (problem) return problem;
+    }
+    return null;
+}
+
+/** The exact pieces. Looked up before writing, so reading the catalog never holds up other writes. */
+async function resolvePieces(items) {
+    const pieces = [];
+    for (const it of items) pieces.push(await resolveSetSlotItem(it.set_name, it.slot_id ?? 0, it.slot_name || "Slot", it.armor_weight || "Medium", it.weapon_type || "Dagger", it.item_name, it.item_icon));
+    return pieces;
+}
+
+async function insertPieces(run, buildId, items, pieces) {
+    for (const [index, it] of items.entries()) {
+        const resolved = pieces[index];
+        await run(`
+            INSERT INTO build_items (build_id, slot_id, slot_name, game_item_id, item_name, set_name, item_type, item_icon, trait_id, trait_name, enchantment, quality, is_tradeable, source_location, armor_weight, weapon_type)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        `, [
+            buildId,
+            it.slot_id !== undefined ? it.slot_id : 0,
+            it.slot_name || "Slot",
+            it.game_item_id || resolved.gameItemId || null,
+            resolved.itemName,
+            it.set_name || "Custom Set",
+            it.item_type || "Armor",
+            resolved.itemIcon,
+            it.trait_id || 0,
+            it.trait_name || "Divines",
+            it.enchantment || "Max Magicka",
+            it.quality || 4,
+            it.is_tradeable !== undefined ? it.is_tradeable : 1,
+            it.source_location || "Unknown location",
+            it.armor_weight || "Medium",
+            it.weapon_type || "Dagger"
+        ]);
+    }
+}
+
 /**
  * POST /api/builds
  * Creates a custom user build with automatic in-game name & authentic icon resolution.
  */
 app.post("/api/builds", async (req, res) => {
-    let userId = await getAuthUserId(req);
+    const userId = await getAuthUserId(req);
     if (!userId) {
         return res.status(401).json({ error: "Authentication required to create custom builds. Please sign in or switch accounts in the top-right menu." });
     }
 
+    const problem = buildProblem(req.body);
+    if (problem) return res.status(400).json({ error: problem });
     const { title, description, class: buildClass, role, source_url, items = [] } = req.body;
-    if (!title || !buildClass || !role) {
-        return res.status(400).json({ error: "Title, class, and role are required." });
-    }
-    const tooLong = tooLongText({ Title: [title, 100], Description: [description, 2000], Class: [buildClass, 40], Role: [role, 40], Link: [source_url, 500] });
-    if (tooLong) return res.status(400).json({ error: tooLong });
-    // Other visitors click this link.
-    if (source_url && (!URL.canParse(source_url) || new URL(source_url).protocol !== "https:")) return res.status(400).json({ error: "The link must start with https://." });
-    if (!Array.isArray(items) || items.length > 20) return res.status(400).json({ error: "A build can have up to 20 items." });
-    for (const item of items) {
-        const names = item && typeof item === "object" ? Object.entries(item).filter(([, value]) => value != null && typeof value !== "number" && typeof value !== "boolean") : [["Item", item ?? []]];
-        const problem = tooLongText(Object.fromEntries(names.map(([name, value]) => [name, [value, 300]])));
-        if (problem) return res.status(400).json({ error: problem });
-    }
 
     try {
-        // Looked up first, so reading the catalog never holds up other writes.
-        const pieces = [];
-        for (const it of items) pieces.push(await resolveSetSlotItem(it.set_name, it.slot_id ?? 0, it.slot_name || "Slot", it.armor_weight || "Medium", it.weapon_type || "Dagger", it.item_name, it.item_icon));
-
+        const pieces = await resolvePieces(items);
         const buildId = await withTransaction(dbPath, async (run, get) => {
             const user = await get(`SELECT username FROM users WHERE id = ?;`, [userId]);
             const authorName = user ? `@${user.username}` : "Unknown";
@@ -2392,46 +2428,46 @@ app.post("/api/builds", async (req, res) => {
                 INSERT INTO builds (user_id, title, description, class, role, author, source_url, is_curated)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 0);
             `, [userId, title, description || "", buildClass, role, authorName, source_url || ""]);
-
-            if (Array.isArray(items) && items.length > 0) {
-                const insertItemSql = `
-                    INSERT INTO build_items (build_id, slot_id, slot_name, game_item_id, item_name, set_name, item_type, item_icon, trait_id, trait_name, enchantment, quality, is_tradeable, source_location, armor_weight, weapon_type)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-                `;
-
-                for (const [index, it] of items.entries()) {
-                    const slotId = it.slot_id !== undefined ? it.slot_id : 0;
-                    const slotName = it.slot_name || "Slot";
-                    const armorWeight = it.armor_weight || "Medium";
-                    const weaponType = it.weapon_type || "Dagger";
-
-                    const resolved = pieces[index];
-
-                    await run(insertItemSql, [
-                        buildId,
-                        slotId,
-                        slotName,
-                        it.game_item_id || resolved.gameItemId || null,
-                        resolved.itemName,
-                        it.set_name || "Custom Set",
-                        it.item_type || "Armor",
-                        resolved.itemIcon,
-                        it.trait_id || 0,
-                        it.trait_name || "Divines",
-                        it.enchantment || "Max Magicka",
-                        it.quality || 4,
-                        it.is_tradeable !== undefined ? it.is_tradeable : 1,
-                        it.source_location || "Unknown location",
-                        armorWeight,
-                        weaponType
-                    ]);
-                }
-            }
+            await insertPieces(run, buildId, items, pieces);
             return buildId;
         });
         res.json({ success: true, build_id: buildId, message: "Custom build saved successfully." });
     } catch (err) {
         console.error("Error creating custom build:", err.message);
+        res.status(err.status || 500).json({ error: err.message });
+    }
+});
+
+/**
+ * PUT /api/builds/:id
+ * Changes a build. Only the person who made it can, not a moderator. A link that isn't sent stays as it was.
+ */
+app.put("/api/builds/:id", async (req, res) => {
+    const userId = await getAuthUserId(req);
+    if (!userId) return res.status(401).json({ error: "Sign in to change your build." });
+    const buildId = Number(req.params.id);
+    try {
+        const build = Number.isSafeInteger(buildId) && await dbGet("SELECT user_id, is_curated FROM builds WHERE id = ?", [buildId]);
+        if (!build) return res.status(404).json({ error: "Build not found." });
+        if (build.is_curated || build.user_id !== userId) return res.status(403).json({ error: "You can only change your own builds." });
+        const problem = buildProblem(req.body);
+        if (problem) return res.status(400).json({ error: problem });
+        const { title, description, class: buildClass, role, source_url, items = [] } = req.body;
+
+        const pieces = await resolvePieces(items);
+        const changed = await withTransaction(dbPath, async (run, get) => {
+            // It may have been deleted while the pieces were looked up.
+            if (!await get("SELECT id FROM builds WHERE id = ? AND user_id = ? AND is_curated = 0", [buildId, userId])) return false;
+            await run("UPDATE builds SET title = ?, description = ?, class = ?, role = ?, source_url = COALESCE(?, source_url) WHERE id = ?",
+                [title, description || "", buildClass, role, source_url ?? null, buildId]);
+            await run("DELETE FROM build_items WHERE build_id = ?", [buildId]);
+            await insertPieces(run, buildId, items, pieces);
+            return true;
+        });
+        if (!changed) return res.status(404).json({ error: "Build not found." });
+        res.json({ success: true, build_id: buildId });
+    } catch (err) {
+        console.error("Error changing a build:", err.message);
         res.status(err.status || 500).json({ error: err.message });
     }
 });
