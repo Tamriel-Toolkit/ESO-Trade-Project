@@ -56,7 +56,7 @@ describe('settings dialog', () => {
     const view = openSettings();
     await openPreferences(user);
     for (const [name, value] of choices) await user.selectOptions(screen.getByRole('combobox', { name }), value);
-    expect(screen.getByRole('option', { name: '20% below typical or better' }).selected).toBe(true);
+    expect(screen.getByRole('option', { name: '20% below typical' }).selected).toBe(true);
     view.unmount();
     openSettings();
     await openPreferences(user);

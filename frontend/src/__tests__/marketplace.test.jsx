@@ -97,6 +97,7 @@ describe('bookmark and history synchronization', () => {
     expect(currentParams().get('weapon')).toBe('ice-staff');
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', set: 'Staff Set', weapon: 'ice-staff', min_value_index: 1.75 }));
     await user.click(screen.getByRole('button', { name: 'Save this search' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Search name' }));
     await user.type(screen.getByRole('textbox', { name: 'Search name' }), 'Copy');
     await user.click(screen.getByRole('button', { name: 'Save search' }));
     expect(api.createSavedSearch).toHaveBeenCalledWith('Copy', expect.objectContaining(stored));
@@ -366,6 +367,7 @@ describe('marketplace presentation parity', () => {
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('7');
     expect(screen.getByRole('checkbox', { name: /Deals only/ })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Save this search' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Search name' }));
     await user.type(screen.getByRole('textbox', { name: 'Search name' }), 'Current search');
     await user.click(screen.getByRole('button', { name: 'Save search' }));
     expect(api.createSavedSearch).toHaveBeenCalledWith('Current search', { ...filters, view: 'listings', set: '', slot: '', weight: '', weapon: '', min_value_index: '1.2' });
@@ -388,6 +390,7 @@ describe('marketplace presentation parity', () => {
     const search = { id: 1, name: 'tide', is_pinned: false, filter_params: { search: 'tide' } };
     const callbacks = { onSave: vi.fn().mockResolvedValue(true), onApply: vi.fn(), onTogglePin: vi.fn(), onDelete: vi.fn() };
     render(<SavedSearchesCard user={{ id: 1 }} searches={[search]} {...callbacks} />);
+    await user.clear(screen.getByRole('textbox', { name: 'Search name' }));
     await user.type(screen.getByRole('textbox', { name: 'Search name' }), 'Materials');
     await user.click(screen.getByRole('button', { name: 'Save search' }));
     expect(callbacks.onSave).toHaveBeenCalledWith('Materials');

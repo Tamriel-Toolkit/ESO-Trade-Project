@@ -12,8 +12,8 @@
 .item-card h1 { margin-block: 4px; font: 700 25px/1.2 var(--sans); text-transform: uppercase; }
 .item-card .tooltip-text .tooltip-heading { font: 650 17px/1.4 var(--sans); }
 .item-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; max-width: 680px; margin-top: 10px; }
-.item-prices h3 { margin-block: 22px 8px; }
-.item-offers, .item-builds { grid-column: 1 / -1; min-width: 0; }
+.item-history h2 { margin-bottom: 8px; }
+.item-offers, .item-history, .item-builds { grid-column: 1 / -1; min-width: 0; }
 .item-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 8px; }
 .item-builds ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 28px; margin-top: 8px; border-top: 1px solid var(--border-accent); }
 .item-builds li { position: relative; padding: 11px 6px 13px; border-bottom: 1px solid var(--border); }
