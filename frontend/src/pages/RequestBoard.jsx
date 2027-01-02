@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { RequestCard } from "../components/requests/RequestCard";
+import { PlaceholderRows, Results } from "@/components/Results";
 import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
 import { Pager } from "@/components/Pager";
@@ -52,15 +53,15 @@ export function RequestBoard() {
   });
   const { server, type, category, status, sort, page, search } = filters;
   const [more, setMore] = useState(false);
-  const { requests, totalCount, loading, error, refresh } = useRequestFeed({
+  const { requests, totalCount, ready, loading, error, refresh } = useRequestFeed({
     server, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
     status: status === "ACTIVE" ? "OPEN,IN_PROGRESS,COMPLETED" : status,
     request_type: type === "ALL" ? undefined : type, category: category || undefined, search: search.trim() || undefined, sort,
   }, user?.id);
   const pages = Math.max(1, Math.ceil((totalCount || 0) / PAGE_SIZE));
   useEffect(() => {
-    if (totalCount !== undefined && page > pages) update({ page: pages });
-  }, [page, totalCount, pages]);
+    if (!loading && totalCount !== undefined && page > pages) update({ page: pages });
+  }, [loading, page, totalCount, pages]);
   const remember = useReturnPosition(!loading && !error);
 
   const chips = [
@@ -97,14 +98,15 @@ export function RequestBoard() {
       </div>
       {error && <div role="alert" className="market-message"><h2>Couldn’t load requests</h2><p>{error}</p>
         <button className="market-secondary" onClick={refresh}>Try again</button></div>}
-      {!loading && !error && (requests.length ? <>
-        <table role="table" className="market-table is-requests" aria-label="Requests">
+      {loading && !requests.length && <PlaceholderRows />}
+      {ready && (requests.length ? <>
+        <Results loading={loading}><table role="table" className="market-table is-requests" aria-label="Requests">
           <thead role="rowgroup"><tr role="row">{[["item", "Item"], ["type", "Type"], ["quantity", "Quantity"], ["unit", "Price each"], ["total", "Total offer"], ["status", "Status"], ["seen", "Expires"]].map(([key, title]) =>
             <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}</tr></thead>
           <tbody role="rowgroup">{requests.map(request => <RequestRow key={request.id} request={request} location={location} onOpen={remember} />)}</tbody>
-        </table>
+        </table></Results>
         <Pager label="Request pages" page={page} pages={pages} onPage={page => update({ page })} />
-      </> : <div className="market-message">
+      </> : !loading && <div className="market-message">
         <h2>{chips.length ? "No matching requests" : `No open requests in ${SERVERS[server]}`}</h2>
         {chips.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
@@ -117,16 +119,17 @@ export function RequestDetails() {
   const location = useLocation();
   const from = location.state?.from;
   const back = ["/my-orders", "/requests/my-orders", "/requests"].includes(from?.pathname) ? from : "/requests";
-  const { requests, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
+  const { requests, ready, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
   useTitle(requests?.[0]?.item_name ? `Request for ${requests[0].item_name}` : "Request");
   return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk">
     <Link to={back} className="market-link">{String(back.pathname || back).includes("orders") ? "Back to my orders" : "Back to requests"}</Link>
     <div className="list-heading"><h1>Request details</h1></div>
     {notice && <p role="alert">{notice}</p>}
-    {loading ? <p role="status">Loading request…</p> : error ?
+    {error ?
       <p role="alert">{error} <button onClick={refresh} className="market-secondary">Try again</button></p> :
-      <RequestCard request={requests[0]} currentUser={user} {...actions} loginFrom={location}
-        isClaiming={busyId !== null} isCanceling={busyId !== null} />}
+      !ready ? <p role="status">Loading request…</p> : <Results loading={loading}>
+        <RequestCard request={requests[0]} currentUser={user} {...actions} loginFrom={location}
+          isClaiming={busyId !== null} isCanceling={busyId !== null} /></Results>}
   </main></div>;
 }
 
