@@ -12,15 +12,12 @@ import "@/styles/requests-builds.css";
 const place = ({ pathname, search, hash }) => ({ from: { pathname, search, hash } });
 
 function ClaimTimer({ expires }) {
-  const [now, setNow] = useState(Date.now());
+  const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => tick(count => count + 1), 30000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.floor((new Date(expires) - now) / 1000);
-  if (!expires || Number.isNaN(seconds)) return null;
-  if (seconds <= 0) return <>Claim expired</>;
-  return <>{Math.floor(seconds / 3600)}h {Math.floor(seconds / 60) % 60}m {seconds % 60}s left</>;
+  return timeLeft(expires);
 }
 
 const STEPS = ["OPEN", "IN_PROGRESS", "COMPLETED", "FULFILLED"];
@@ -37,7 +34,6 @@ function Progress({ status }) {
 function Actions({ request, isOwner, isClaimer, currentUser, loginFrom, busy, on }) {
   const button = (label, action, className = "market-secondary") =>
     <button key={label} className={className} disabled={busy} onClick={() => action(request.id)}>{label}</button>;
-  const confirm = button("Confirm delivery", on.onFulfill, "exchange-primary");
   if (request.status === "OPEN") {
     if (isOwner) return button("Cancel request", on.onCancel);
     if (currentUser) return button("Claim order", on.onClaim, "exchange-primary");
@@ -46,10 +42,10 @@ function Actions({ request, isOwner, isClaimer, currentUser, loginFrom, busy, on
   }
   if (request.status === "IN_PROGRESS") {
     if (isClaimer) return <>{button("Mark as sent", on.onComplete, "exchange-primary")}{button("Release claim", on.onUnclaim)}</>;
-    if (isOwner) return <>{confirm}{button("Remove", on.onUnclaim)}<p>Remove takes the claim away and reopens the request.</p></>;
+    if (isOwner) return <>{button("Confirm delivery", on.onFulfill)}{button("Reopen request", on.onUnclaim)}<p>Not marked as sent yet. Confirm it once it’s in your mail. Reopening takes the claim away.</p></>;
   }
   if (request.status === "COMPLETED") {
-    if (isOwner) return <>{confirm}{button("Remove", on.onUnclaim)}<p>Remove takes the claim away and reopens the request.</p></>;
+    if (isOwner) return <>{button("Confirm delivery", on.onFulfill, "exchange-primary")}{button("Reopen request", on.onUnclaim)}<p>Reopening takes the claim away.</p></>;
     if (isClaimer) return <>{button("Release", on.onUnclaim)}<p>Waiting for the buyer to confirm.</p></>;
   }
   if (isOwner && ["EXPIRED", "CANCELLED"].includes(request.status)) return <Link to={requestUrl(request, request.server)} className="market-secondary">Post again</Link>;

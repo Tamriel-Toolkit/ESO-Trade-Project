@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import BuildEditor from '../pages/BuildEditor';
@@ -210,6 +210,21 @@ it('starts a new build from an example, reading the weapon and weight from the k
   expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('');
   await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent(/^\/builds\/new$/));
   expect(window.confirm).not.toHaveBeenCalled();
+});
+
+it('can try again when the build to start from does not load, but not when it is gone', async () => {
+  mocks.fetchBuildById.mockResolvedValueOnce({ success: false, error: 'Offline' }).mockResolvedValue({ success: true, build: saved() });
+  open('/builds/new?from=8');
+  expect(await screen.findByText(/^Couldn’t load that build/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(/^Started from Old title\./)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  cleanup();
+  localStorage.clear();
+  mocks.fetchBuildById.mockResolvedValue({ success: false, error: 'Build not found.' });
+  open('/builds/new?from=8');
+  expect(await screen.findByText('That build was deleted.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
 it('asks before replacing an unfinished build', async () => {

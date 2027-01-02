@@ -55,14 +55,25 @@ describe('request-card role and value parity', () => {
     ['IN_PROGRESS', 2, 'Mark as sent', 'onComplete'],
     ['IN_PROGRESS', 2, 'Release claim', 'onUnclaim'],
     ['IN_PROGRESS', 1, 'Confirm delivery', 'onFulfill'],
-    ['IN_PROGRESS', 1, 'Remove', 'onUnclaim'],
+    ['IN_PROGRESS', 1, 'Reopen request', 'onUnclaim'],
     ['COMPLETED', 1, 'Confirm delivery', 'onFulfill'],
-    ['COMPLETED', 1, 'Remove', 'onUnclaim'],
+    ['COMPLETED', 1, 'Reopen request', 'onUnclaim'],
     ['COMPLETED', 2, 'Release', 'onUnclaim'],
   ])('retains %s role %s action %s', (status, id, label, handler) => {
     const handlers = card({ request: { ...request, status }, currentUser: { id } });
     fireEvent.click(screen.getByRole('button', { name: label, exact: true }));
     expect(handlers[handler]).toHaveBeenCalledExactlyOnceWith(request.id);
+  });
+
+  it('only makes confirming the main choice once the seller has sent it', () => {
+    const { unmount } = render(<RequestCard request={{ ...request, status: 'IN_PROGRESS', claim_expires_at: new Date(Date.now() + 7.5 * 3600000).toISOString() }} currentUser={{ id: 1 }} />);
+    expect(screen.getByRole('button', { name: 'Confirm delivery' })).toHaveClass('market-secondary');
+    expect(screen.getByText(/^Not marked as sent yet/)).toBeVisible();
+    expect(screen.getByText('7 hr left')).toBeVisible();
+    unmount();
+    render(<RequestCard request={{ ...request, status: 'COMPLETED' }} currentUser={{ id: 1 }} />);
+    expect(screen.getByRole('button', { name: 'Confirm delivery' })).toHaveClass('exchange-primary');
+    expect(screen.queryByText(/^Not marked as sent yet/)).toBeNull();
   });
 
   it('lets only the buyer post an old request again, with the same item', () => {
@@ -125,7 +136,7 @@ describe('request-card role and value parity', () => {
 
   it('retains claim expiry and terminal status without adding transactional actions', () => {
     card({ request: { ...request, status: 'IN_PROGRESS', claim_expires_at: '2000-01-01T00:00:00Z' }, currentUser: { id: 3 } });
-    expect(screen.getByText('Claim expired')).toBeVisible();
+    expect(screen.getByText('Expired')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Claim order' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirm delivery' })).not.toBeInTheDocument();
   });
