@@ -38,12 +38,19 @@ function ItemSearch({ inputRef, error, onPick }) {
     }, 250);
     return () => { active = false; clearTimeout(timer); };
   }, [words]);
+  // Enter and the down arrow go to the first match, rather than posting a request without an item.
+  const list = useRef(null);
+  function keys(event) {
+    if (event.key !== "Enter" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    list.current?.querySelector("button")?.focus();
+  }
   return <div className="request-search">
     <label className="market-field"><span>Item</span>
-      <input ref={inputRef} type="search" className="market-input" value={query} maxLength={100} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? "item-error" : undefined} onChange={event => setQuery(event.target.value)} /></label>
+      <input ref={inputRef} type="search" className="market-input" value={query} maxLength={100} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? "item-error" : undefined} onChange={event => setQuery(event.target.value)} onKeyDown={keys} /></label>
     {error && <span role="alert" id="item-error" className="editor-error">{error}</span>}
     <p role="status" className="market-detail-note">{words.length < 2 ? "" : !found ? "Searching…" : found.failed ? "Couldn’t search. Try again." : found.items.length ? "" : "No item matches. Try fewer words."}</p>
-    {found?.items?.length > 0 && <ul aria-label="Matching items">{found.items.map(item => <li key={item.game_item_id}><button type="button" onClick={() => onPick(item)}>
+    {found?.items?.length > 0 && <ul aria-label="Matching items" ref={list}>{found.items.map(item => <li key={item.game_item_id}><button type="button" onClick={() => onPick(item)}>
       <ItemSlot item={{ item_icon: item.icon_url, quality: item.rarity }} size="small" />
       <span><b className={`quality-${item.rarity || 1}`}>{item.name}</b><small>{[item.subcategory || item.category, item.set].filter(Boolean).join(", ")}</small></span></button></li>)}</ul>}
   </div>;

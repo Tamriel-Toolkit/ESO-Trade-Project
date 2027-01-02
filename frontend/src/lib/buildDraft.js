@@ -23,10 +23,13 @@ const TWO_HANDED = WEAPONS.slice(5);
 export const SLOTS = [
   [0, "Head", "head", "armor"], [3, "Shoulders", "shoulders", "armor"], [2, "Chest", "chest", "armor"], [16, "Hands", "hands", "armor"],
   [6, "Waist", "waist", "armor"], [7, "Legs", "legs", "armor"], [8, "Feet", "feet", "armor"],
-  [1, "Neck", "neck", "jewelry"], [9, "Ring 1", "ring1", "jewelry"], [11, "Ring 2", "ring2", "jewelry"],
+  [1, "Neck", "neck", "jewelry", "Necklace"], [9, "Ring 1", "ring1", "jewelry"], [11, "Ring 2", "ring2", "jewelry"],
   [4, "Main Hand 1", "main", "weapon", "Front bar"], [5, "Off Hand 1", "off", "weapon", "Front bar, off hand"],
   [12, "Main Hand 2", "back-main", "weapon", "Back bar"], [13, "Off Hand 2", "back-off", "weapon", "Back bar, off hand"],
 ].map(([slot_id, slot_name, worn, kind, label = slot_name]) => ({ slot_id, slot_name, worn, kind, label, pairedWith: { 5: 4, 13: 12 }[slot_id] }));
+
+/** A saved slot name as people see it, such as "Front bar" for "Main Hand 1". */
+export const slotLabel = name => SLOTS.find(slot => slot.slot_name === name)?.label || name;
 
 export const EMPTY_DRAFT = { title: "", description: "", class: "Arcanist", role: "Magicka DPS", pieces: {} };
 

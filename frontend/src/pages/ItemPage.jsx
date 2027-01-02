@@ -13,6 +13,7 @@ import { MarketSelect } from "@/components/MarketSelect";
 import { PriceGraph } from "@/components/items/PriceGraph";
 import { itemUrl } from "@/lib/marketplaceFilters";
 import { linesFromParam, linesToParam } from "@/lib/priceGraph";
+import { slotLabel } from "@/lib/buildDraft";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 import "@/styles/item-page.css";
@@ -112,7 +113,7 @@ export default function ItemPage() {
           </section>
           {builds.length > 0 && <section className="item-builds" aria-labelledby="builds-title">
             <h2 id="builds-title">Used in these builds</h2>
-            <ul>{builds.map(build => <li key={build.id}><Link to={`/builds/${build.id}`}>{build.title}</Link><small>{[build.class === "All" ? "Any class" : build.class, build.role, build.slot_name].join(", ")}</small></li>)}</ul>
+            <ul>{builds.map(build => <li key={build.id}><Link to={`/builds/${build.id}`}>{build.title}</Link><small>{[build.class === "All" ? "Any class" : build.class, build.role, slotLabel(build.slot_name)].join(", ")}</small></li>)}</ul>
           </section>}
         </div>}
     </main>
