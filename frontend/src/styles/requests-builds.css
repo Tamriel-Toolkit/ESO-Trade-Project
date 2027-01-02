@@ -2,9 +2,10 @@
 .list-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .list-heading h1 { font-size: 36px; margin-right: auto; }
 .market-table.is-builds td { padding-block: 8px; }
-.market-table .cell-build { width: 44%; }
+.market-table .cell-build { width: 39%; }
 .market-table .cell-build a { font: 400 21px/1.25 var(--title); }
-.market-table :is(.cell-class, .cell-role, .cell-author) { width: 10%; }
+.market-table :is(.cell-class, .cell-role) { width: 10%; }
+.market-table .cell-author { width: 8%; }
 .market-table .cell-cost { width: 14%; color: var(--muted-foreground); }
 :is(.market-table .cell-cost, .home-builds small, .closest-builds small) b { color: var(--foreground); font-weight: 600; }
 .market-table .cell-cost b { display: block; }

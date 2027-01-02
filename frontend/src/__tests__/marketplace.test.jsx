@@ -304,6 +304,26 @@ describe('marketplace presentation parity', () => {
     await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', sort: 'newest' }));
   });
 
+  it('offers only the filters that fit the category, and drops a trait that doesn’t', async () => {
+    api.fetchTaxonomy.mockResolvedValue({ Weapons: [], Apparel: [], Materials: [] });
+    openMarket('/marketplace?trait=Precise');
+    await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+    const shown = () => ['Trait', 'Slot', 'Weight', 'Weapon'].filter(name => screen.queryByRole('combobox', { name }));
+    expect(shown()).toEqual(['Trait', 'Slot', 'Weight', 'Weapon']);
+    await userEvent.click(screen.getByRole('button', { name: 'Apparel' }));
+    expect(shown()).toEqual(['Trait', 'Slot', 'Weight']);
+    // A weapon trait finds no armor, so it goes too.
+    expect(screen.getByRole('combobox', { name: 'Trait' })).toHaveValue('');
+    expect([...screen.getByRole('combobox', { name: 'Slot' }).options].map(option => option.text)).toEqual(['Any', 'Head', 'Chest', 'Shoulders', 'Hands', 'Waist', 'Legs', 'Feet']);
+    await userEvent.click(screen.getByRole('button', { name: 'Weapons' }));
+    expect(shown()).toEqual(['Trait', 'Slot', 'Weapon']);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Weapon' }), 'Inferno staff');
+    expect(screen.getByRole('button', { name: 'Remove weapon filter' })).toHaveTextContent('Weapon: Inferno staff');
+    await userEvent.click(screen.getByRole('button', { name: 'Materials' }));
+    expect(shown()).toEqual([]);
+    expect(screen.queryByRole('textbox', { name: 'Set name' })).toBeNull();
+  });
+
   it('opens legacy catalog links as listings without losing other query parameters', async () => {
     openMarket({ pathname: '/marketplace', search: '?view=catalog&search=ring&category=Jewelry&subcategory=Ring&rarity=4&trait=Infused&location=Summerset&sort=price_asc&source=bookmark', hash: '#offers', state: { from: '/characters' } });
     await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });

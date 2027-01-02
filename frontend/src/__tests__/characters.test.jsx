@@ -66,7 +66,8 @@ describe('characters', () => {
     expect(first).toHaveTextContent(/First Hero.*Level 50, Templar, Ebonheart Pact.*Wears 1 piece.*81 of 324 traits/);
     expect(first.querySelectorAll('.item-slot')).toHaveLength(2);
     expect(within(first).getByRole('link', { name: 'Trait research for First Hero' })).toHaveAttribute('href', '/traits?character=1');
-    expect(second).toHaveTextContent(/Second Hero.*No gear yet.*Never synced/);
+    expect(second).toHaveTextContent(/Second Hero.*No gear yet/);
+    expect(second).not.toHaveTextContent('Updated');
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'Warden' } });
     expect(screen.queryByText('First Hero')).not.toBeInTheDocument();
     expect(screen.getByText('1 character')).toBeVisible();

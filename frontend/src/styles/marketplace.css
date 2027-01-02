@@ -24,7 +24,7 @@
 .market-check, .market-set-form { display: flex; gap: 8px; align-items: center; font-size: 16px; min-height: 40px; }
 .market-set-form { align-items: end; }
 .market-set-form .market-field { flex: 1; }
-.market-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 44px; }
+.market-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 44px; margin-top: 4px; }
 .market-save-actions { margin-left: auto; }
 .market-update { margin-bottom: 8px; }
 .market-chips { flex-wrap: wrap; }

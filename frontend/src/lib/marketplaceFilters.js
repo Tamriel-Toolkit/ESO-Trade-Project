@@ -1,9 +1,28 @@
+import { TRAITS as DRAFT_TRAITS } from "./buildDraft";
+
 // One contract for bookmarks, controls, saved searches, and cross-page links.
 export const MARKET_SORTS = ['value_index', 'trait_asc', 'trait_desc', 'rarity_desc', 'rarity_asc', 'price_asc', 'price_desc', 'stack_asc', 'stack_desc', 'newest'];
 export const SLOT_IDS = { head: [1], neck: [2], chest: [3], shoulders: [4], 'one-hand': [5], 'two-hand': [6], 'off-hand': [5, 7], waist: [8], legs: [9], feet: [10], ring: [12], hands: [13], 'main-hand': [5, 6, 14] };
 export const WEAPON_IDS = { axe: 1, mace: 2, sword: 3, greatsword: 4, battleaxe: 5, maul: 6, bow: 8, 'restoration-staff': 9, dagger: 11, 'inferno-staff': 12, 'ice-staff': 13, shield: 14, 'lightning-staff': 15 };
 export const TRAITS = 'Powered,Charged,Precise,Infused,Defending,Training,Sharpened,Decisive,Nirnhoned,Intricate,Ornate,Divines,Impenetrable,Invigorating,Reinforced,Sturdy,Well-Fitted,Arcane,Bloodthirsty,Harmony,Healthy,Protective,Robust,Swift,Triune,Quickened,Prolific,Focused,Shattering,Aggressive,Soothing,Augmented,Bolstered,Vigorous'.split(',');
 export const MARKET_CATEGORIES = ['Weapons', 'Apparel', 'Jewelry', 'Consumables', 'Materials', 'Glyphs', 'Furnishings', 'Miscellaneous', 'Companion Equipment'];
+const SPECIAL_TRAITS = ['Intricate', 'Ornate'];
+const COMPANION_TRAITS = TRAITS.slice(TRAITS.indexOf('Quickened'));
+const GEAR = {
+  Weapons: { slot: ['one-hand', 'two-hand', 'off-hand', 'main-hand'], weight: [], weapon: Object.keys(WEAPON_IDS), trait: [...DRAFT_TRAITS.weapon, ...DRAFT_TRAITS.armor.filter(trait => !DRAFT_TRAITS.weapon.includes(trait)), ...SPECIAL_TRAITS] },
+  Apparel: { slot: ['head', 'chest', 'shoulders', 'hands', 'waist', 'legs', 'feet'], weight: ['light', 'medium', 'heavy'], weapon: [], trait: [...DRAFT_TRAITS.armor, ...SPECIAL_TRAITS] },
+  Jewelry: { slot: ['neck', 'ring'], weight: [], weapon: [], trait: [...DRAFT_TRAITS.jewelry, ...SPECIAL_TRAITS] },
+};
+const EVERY_GEAR = { slot: Object.keys(SLOT_IDS), weight: ['light', 'medium', 'heavy'], weapon: Object.keys(WEAPON_IDS), trait: TRAITS };
+const gearOf = category => !category ? EVERY_GEAR : category === 'Companion Equipment' ? { ...EVERY_GEAR, trait: COMPANION_TRAITS } : GEAR[category];
+
+/** What a gear filter offers in a category, as { value: label }. Empty when the category has nothing of the kind. A value already chosen stays. */
+export function gearOptions(key, { category, [key]: chosen }) {
+  const values = gearOf(category)?.[key] || [];
+  return Object.fromEntries([...values, ...(chosen && !values.includes(chosen) ? [chosen] : [])].map(value => [value, filterLabel(value)]));
+}
+export const isGearCategory = category => Boolean(gearOf(category));
+export const filterLabel = value => value && value[0].toUpperCase() + value.slice(1).replace(/-(?=[a-z])/g, ' ');
 const KEYS = ['view', 'server', 'platform', 'search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age', 'sort', 'deals', 'deals_only', 'min_value_index', 'page'];
 const text = value => typeof value === 'string' ? value.trim().slice(0, 160) : '';
 const choice = (value, values, fallback = '') => values.find(v => v.toLowerCase() === text(value).toLowerCase()) || fallback;
