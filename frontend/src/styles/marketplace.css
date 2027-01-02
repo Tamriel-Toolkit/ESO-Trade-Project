@@ -96,6 +96,8 @@ a.row-open { display: inline-flex; align-items: center; }
 .market-message h1 { font-size: clamp(28px, 3vw, 36px); line-height: 1.15; }
 .market-message > p a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .market-message form { width: min(100%, 560px); margin-top: 6px; }
+.market-facts dd a { text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 3px; }
+.market-facts dd a:hover { color: var(--primary); }
 @media (max-width: 600px) { .market-message > :is(form, .closest-names) { grid-column: 1 / -1; margin-top: 14px; } }
 .market-message h2, .market-saved h2 { font-size: 25px; }
 .market-detail-item h2 { font: 700 23px/1.2 var(--sans); text-transform: uppercase; }

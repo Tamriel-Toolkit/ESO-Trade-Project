@@ -23,7 +23,7 @@ export function gearOptions(key, { category, [key]: chosen }) {
 }
 export const isGearCategory = category => Boolean(gearOf(category));
 export const filterLabel = value => value && value[0].toUpperCase() + value.slice(1).replace(/-(?=[a-z])/g, ' ');
-const KEYS = ['view', 'server', 'platform', 'search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age', 'sort', 'deals', 'deals_only', 'min_value_index', 'page'];
+const KEYS = ['view', 'server', 'platform', 'search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'guild', 'max_age', 'sort', 'deals', 'deals_only', 'min_value_index', 'page'];
 const text = value => typeof value === 'string' ? value.trim().slice(0, 160) : '';
 const choice = (value, values, fallback = '') => values.find(v => v.toLowerCase() === text(value).toLowerCase()) || fallback;
 const score = value => Number.isFinite(Number(value)) && Number(value) > 0 && Number(value) <= 100 ? String(Number(value)) : '';
@@ -40,7 +40,7 @@ export function normalizeMarketFilters(input = {}, defaults = {}) {
     slot: choice(raw.slot, Object.keys(SLOT_IDS)), weight: choice(raw.weight, ['light', 'medium', 'heavy']),
     weapon: choice(raw.weapon, Object.keys(WEAPON_IDS)),
     trait: choice(raw.trait, TRAITS), rarity: choice(raw.rarity, ['1', '2', '3', '4', '5']),
-    location: text(raw.location), max_age: choice(raw.max_age, ['1', '3', '7', '14', '30']),
+    location: text(raw.location), guild: text(raw.guild), max_age: choice(raw.max_age, ['1', '3', '7', '14', '30']),
     sort: choice(raw.sort, MARKET_SORTS, 'newest'), deals,
     page: /^\d+$/.test(String(raw.page)) && Number.isSafeInteger(Number(raw.page) * 100) && Number(raw.page) >= 1 ? Number(raw.page) : 1,
     min_value_index: deals ? score(raw.min_value_index) || score(defaults.min_value_index) || '1.2' : '',
@@ -61,7 +61,7 @@ export function marketSearchParams(filters, previous = '') {
 }
 
 export function hasMarketCriteria(filters) {
-  return ['search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'max_age'].some(key => filters[key]) || filters.deals || (filters.sort && filters.sort !== 'newest');
+  return ['search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'guild', 'max_age'].some(key => filters[key]) || filters.deals || (filters.sort && filters.sort !== 'newest');
 }
 
 export function savedMarketFilters(filters) {
@@ -129,5 +129,8 @@ export function itemUrl(item, server = 'NA', lines = null) {
   if (lines) params.set('lines', lines);
   return `/items/${item.game_item_id}?${params}`;
 }
+
+/** Everything a guild has listed, or null when its name isn't known. */
+export const guildUrl = (guild, server = 'NA') => (guild ? `/marketplace?${new URLSearchParams({ server, guild })}` : null);
 
 export const setUrl = name => `/sets/${encodeURIComponent(name.replace(/^Perfected /, ''))}`;

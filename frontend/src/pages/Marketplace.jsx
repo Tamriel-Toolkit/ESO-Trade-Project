@@ -24,7 +24,7 @@ const SORTS = { newest: "Newest", price_asc: "Lowest price each", stack_asc: "Lo
 const QUALITY = { "1": "Normal", "2": "Fine", "3": "Superior", "4": "Epic", "5": "Legendary" };
 const AGE = { "1": "Past day", "3": "Past 3 days", "7": "Past week", "14": "Past 2 weeks", "30": "Past 30 days" };
 const HUBS = { Deshaan: "Mournhold", Stormhaven: "Wayrest", Grahtwood: "Elden Root", Vvardenfell: "Vivec City", Craglorn: "Belkarth", "Reaper's March": "Rawl'kha", Summerset: "Alinor", Blackwood: "Leyawiin", "West Weald": "Skingrad" };
-const LABELS = { search: "Item name", category: "Category", subcategory: "Subcategory", trait: "Trait", rarity: "Quality", location: "Location", max_age: "Last seen", slot: "Slot", weapon: "Weapon", weight: "Weight", set: "Set" };
+const LABELS = { search: "Item name", category: "Category", subcategory: "Subcategory", trait: "Trait", rarity: "Quality", location: "Location", guild: "Guild", max_age: "Last seen", slot: "Slot", weapon: "Weapon", weight: "Weight", set: "Set" };
 const MARKET_NAMES = { PC: "PC/Mac", PlayStation: "PlayStation", Xbox: "Xbox" };
 const displayMarket = (platform, server) => MARKET_NAMES[platform] + " " + (server === "EU" ? "Europe" : "North America");
 const sameOrder = (a, b) => a.length === b.length && a.every((item, index) => item.listing_id === b[index].listing_id);
@@ -73,7 +73,7 @@ export default function Marketplace() {
   const { user } = useAuth();
   const { itemsPerPage, layoutMode, autoRefreshInterval, defaultMinDealScore } = useSettings();
   const { filters, updateFilters } = useMarketplaceFilters({ ...theme, defaultMinDealScore });
-  const about = filters.search || filters.set || filters.category;
+  const about = filters.search || filters.set || filters.category || filters.guild;
   useTitle(about ? `${about} prices` : "Prices");
   const navigate = useNavigate(), location = useLocation();
   const [advanced, setAdvanced] = useState(false);

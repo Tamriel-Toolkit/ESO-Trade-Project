@@ -98,6 +98,8 @@
 .ledger { display: grid; gap: 18px; }
 .ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
 .ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
+.ledger > li > p a { text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 3px; }
+.ledger > li > p a:hover { color: var(--primary); }
 .ledger > li > ul { margin-top: 6px; border-top: 1px solid var(--border-accent); }
 .ledger label { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding-block: 7px; cursor: pointer; }
 .ledger > li > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--border); }

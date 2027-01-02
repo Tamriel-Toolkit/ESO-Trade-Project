@@ -1170,11 +1170,11 @@ const piecesOf = addSetMarketRoutes(app, { dbAll, notSuspended, traitNames: ESO_
  * GET /api/market/listings
  * Query native guild trader observations joined with item metadata.
  * value_index is the typical asking price divided by this price. See docs/PRICE_HISTORY.md.
- * Supports filtering by search, category, subcategory, rarity, trait, location, server, price range.
+ * Supports filtering by search, category, subcategory, rarity, trait, location, guild, server, price range.
  * Supports sorting by value_index, rarity, price, newest, trait.
  */
 app.get("/api/market/listings", async (req, res) => {
-    let { search, category, subcategory, rarity, trait, location, server, min_price, max_price, min_value_index, hide_stale, max_age, limit, offset, sort } = req.query;
+    let { search, category, subcategory, rarity, trait, location, guild, server, min_price, max_price, min_value_index, hide_stale, max_age, limit, offset, sort } = req.query;
 
     const targetServer = server ?? "NA";
     const targetPlatform = req.query.platform ?? "PC";
@@ -1235,6 +1235,10 @@ app.get("/api/market/listings", async (req, res) => {
     if (location) {
         conditions.push("o.location LIKE ?");
         params.push(`%${location}%`);
+    }
+    if (guild) {
+        conditions.push("o.guild_name = ? COLLATE NOCASE");
+        params.push(String(guild));
     }
     if (min_price) {
         conditions.push("o.price >= ?");
@@ -1725,6 +1729,7 @@ const SAVED_SEARCH_FILTER_KEYS = new Set([
     "trait",
     "rarity",
     "location",
+    "guild",
     "max_age",
     "sort",
     "deals_only",
