@@ -58,6 +58,7 @@ export default function BuildPage() {
   const [deleting, setDeleting] = useState("");
   const [bought, setBought] = useState(new Set());
   const [skipped, setSkipped] = useState(new Set());
+  const [gone, setGone] = useState(null);
   const [picks, setPicks] = useState(new Map()); // The listing planned for each slot.
   const [marked, setMarked] = useState(null);
   const [picked, setPicked] = useState(null);
@@ -102,7 +103,7 @@ export default function BuildPage() {
 
   const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
   const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, { ...diff, glyph: shopping.glyphs.find(({ slots }) => slots.includes(diff.slot_id)), lowerQuality: shopping.materials.some(({ slots }) => slots.includes(diff.slot_id)) }])), [shopping.diffs]);
-  const offers = useMemo(() => shopping.slots && pieceOffers(shopping.slots), [shopping.slots]);
+  const offers = useMemo(() => shopping.slots && pieceOffers(shopping.slots, gone), [shopping.slots, gone]);
   // Pieces on the character, in any trait, and those ticked off. Without a character nothing counts until something is bought.
   const has = useMemo(() => (shopping.diffs || bought.size ? new Set([...(shopping.diffs || []).filter(diff => diff.status !== "missing").map(diff => diff.slot_id), ...bought]) : null), [shopping.diffs, bought]);
   const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
@@ -161,7 +162,7 @@ export default function BuildPage() {
                     <PieceCount pieces={shopping.diffs} /></div>}
                   {character?.level > 0 && character.level < 50 && <p className="shopping-note">Only gear {character.name} can wear at level {character.level} is listed.</p>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id} extras={[["Enchantments", shopping.glyphs], ["Materials", materials]]}
-                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} wornIn={comparisons} onBought={setBought} onSkipped={setSkipped} onPicks={setPicks} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
+                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} wornIn={comparisons} onBought={setBought} onSkipped={setSkipped} onGone={setGone} onPicks={setPicks} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
                 </>}
             </section>
             {upgrades.length > 0 && <section className="build-upgrades" aria-labelledby="upgrades-title">

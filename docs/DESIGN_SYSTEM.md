@@ -109,13 +109,17 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 
 A build's gear is shown large only at the top of the home page (`components/builds/GearBoard.jsx`): worn pieces lit, needed ones dimmed with a dashed edge. Where a typical price is known, `components/items/PriceScale.jsx` marks the prices for sale against the usual range. Both repeat what the text says, so screen readers skip them. Where two parts of a page show the same thing, pointing at one picks it out in the other: a listing and its mark on the price line, a set's name and its pieces in the gear sheet. It works with the keyboard too and only adds to what the text says.
 
-Pointing at item art with a mouse shows the item as the game does. Put `ref={tipFor(item)}` from `lib/itemTip.js` on new item art; `ItemSlot` and the listing art already do. The tooltip is hidden from screen readers and never appears on touch, so everything in it must also be on the page that the item links to.
+Pointing at item art with a mouse shows the item as the game does. Put `ref={tipFor(item)}` from `lib/itemTip.js` on new item art; `ItemSlot` and the listing art already do. The tooltip is hidden from screen readers and never appears on touch, so everything in it must also be on the page that the item links to. `tipFor(item, worn)` puts what the character wears now beside it.
 
 ## Background and color
 
 A light from above and two layers of slow haze sit behind every page (`components/Backdrop.jsx`). They take the color in `--tint`: gold by default, the class color on builds and characters, and the quality color on item pages. Call `useTint("class-warden")` to set it for as long as a page shows something. A tint always means something; don't pick one for looks. Tests check text contrast in the brightest spot for every tint. People can stop the movement in Settings, and it stays still when their device asks for less motion. The texture is made by `docs/design/drifting-haze/haze.py`.
 
-On a class's pages that class has its own effect in the background (`lib/classEffects.js`): embers for a Dragonknight, leaves for a Warden, dust in sunlight for a Templar, a quick cut for a Nightblade, distant lightning for a Sorcerer, smoke for a Necromancer and loose pages for an Arcanist. Each one comes from what the class does in the game. Keep them small, faint and far apart, never flash the screen, and don't add one to a page that isn't about a class.
+On a class's pages that class has its own effect in the background (`lib/classEffects.js`): embers for a Dragonknight, leaves for a Warden, dust in sunlight for a Templar, a quick cut for a Nightblade, distant lightning for a Sorcerer, smoke for a Necromancer and loose pages for an Arcanist. Each one comes from what the class does in the game. Keep them small, faint and far apart, never flash the screen, and don't add one to a page that isn't about a class. On wide screens the class's mark also stands large behind the gear (`ClassCrest` in `components/ClassEmblem.jsx`). Keep it faint enough to read over.
+
+## On a phone beside the game
+
+`components/builds/ShoppingTrip.jsx` shows the shopping list one trader at a time on the whole screen, and keeps the screen on. Its text and buttons are larger than elsewhere, because it is read from a distance and tapped without looking long. Keep it to what someone needs at that trader.
 
 ## Loading
 

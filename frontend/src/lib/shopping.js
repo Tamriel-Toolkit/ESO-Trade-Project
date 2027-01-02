@@ -8,6 +8,9 @@ function usable(slot) {
   return right.length ? right : slot.listings;
 }
 
+/** The slots without the listings someone found sold. */
+export const withoutGone = (slots, gone) => (gone?.size ? slots.map(slot => ({ ...slot, listings: slot.listings.filter(({ id }) => !gone.has(id)) })) : slots);
+
 /** What one trader can sell: each group of slots that share listings, and the price of every part of it. */
 function stall(pieces) {
   const groups = [];
@@ -163,7 +166,8 @@ export function withinGold(plan, gold, bought = new Set()) {
 }
 
 /** What the gear list says about each piece still needed: its cheapest price, "None listed" or "Not sold". */
-export function pieceOffers(slots) {
+export function pieceOffers(slots, gone) {
+  slots = withoutGone(slots, gone);
   const { picks } = planShopping(slots);
   return new Map(slots.map(slot => [slot.slot_id, !slot.is_tradeable ? { text: 'Not sold' }
     : picks.has(slot.slot_id) ? { price: picks.get(slot.slot_id).price, otherTrait: !picks.get(slot.slot_id).trait_matches } : { text: 'None listed' }]));
