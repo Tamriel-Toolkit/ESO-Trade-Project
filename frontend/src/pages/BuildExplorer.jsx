@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
+import { PlaceholderRows, Results, useLast } from "@/components/Results";
 import { useTint } from "@/components/Backdrop";
 import CategoryTabs from "@/components/CategoryTabs";
 import ClassEmblem from "@/components/ClassEmblem";
@@ -80,6 +81,9 @@ export function BuildExplorer() {
     return () => { active = false; };
   }, [query, page, attempt]);
   const { builds, total, error } = state.query === query ? state : {};
+  const loading = !builds && !error;
+  const last = useLast(builds && state);
+  const shown = builds ? state : loading && last?.builds.length ? last : null;
   const reload = () => { setState({}); setAttempt(value => value + 1); };
 
   const remember = useReturnPosition(Boolean(builds));
@@ -119,13 +123,14 @@ export function BuildExplorer() {
       </div>
       {error && <div role="alert" className="market-message"><h2>Couldn’t load builds</h2><p>Check your connection and try again.</p>
         <button className="market-secondary" onClick={reload}>Try again</button></div>}
-      {builds && (builds.length ? <>
-        <table role="table" className="market-table is-builds" aria-label="Builds">
+      {loading && !shown && <PlaceholderRows />}
+      {shown && (shown.builds.length ? <>
+        <Results loading={loading}><table role="table" className="market-table is-builds" aria-label="Builds">
           <thead role="rowgroup"><tr role="row">{[["build", "Build"], ["class", "Class"], ["role", "Role"], ["sets", "Sets"], ["buyable", "Can buy"], ["author", "By"]].map(([key, title]) =>
             <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}</tr></thead>
-          <tbody role="rowgroup">{builds.map(build => <BuildRow key={build.id} build={build} search={params.toString()} onOpen={remember} />)}</tbody>
-        </table>
-        <Pager label="Build pages" page={page} pages={Math.ceil(total / PAGE_SIZE)} onPage={value => update({ page: value })} />
+          <tbody role="rowgroup">{shown.builds.map(build => <BuildRow key={build.id} build={build} search={params.toString()} onOpen={remember} />)}</tbody>
+        </table></Results>
+        <Pager label="Build pages" page={page} pages={Math.ceil(shown.total / PAGE_SIZE)} onPage={value => update({ page: value })} />
       </> : <div className="market-message"><h2>{active.length ? "No matching builds" : "No builds yet"}</h2>
         {active.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
