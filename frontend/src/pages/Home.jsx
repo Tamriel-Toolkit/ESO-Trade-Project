@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useTitle } from '../hooks/useTitle';
-import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings, fetchTradeRequests } from '../api/api';
+import fetchCategories, { fetchBuildGearDiff, fetchBuilds, fetchCharacters, fetchMarketListings, fetchTradeRequests } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import { lastShopping } from '../lib/shoppingMemory';
 import { itemUrl } from '../lib/marketplaceFilters';
@@ -11,6 +11,7 @@ import ClassEmblem from '../components/ClassEmblem';
 import { ItemSlot } from '../components/builds/GearSheet';
 import { BuildCost, useBuildCosts } from '../components/builds/BuildCost';
 import { GearStrip } from '../components/builds/PieceCount';
+import { GearBoard } from '../components/builds/GearBoard';
 import { requestSpecs, timeLeft, totalOffer } from '../lib/requests';
 import { MarketTable } from '../components/MarketOffer';
 import ItemSearch from '../components/ItemSearch';
@@ -20,25 +21,18 @@ import '../styles/marketplace.css';
 import '../styles/build-page.css';
 import '../styles/home.css';
 
-/** Back to the build this person shopped for last, with what is left to buy. */
-function Continue({ last: { build, character } }) {
-  const cost = useBuildCosts([build], character.id)[build.id];
-  return <Link className="home-continue" to={`/builds/${build.id}?character=${character.id}`}>
-    <small>Continue</small><span>{build.title}</span><small>for {character.name}</small>
-    <small className="home-left">{!cost ? "\u00a0" : cost.needed ? <BuildCost cost={cost} left /> : "Every piece is worn"}</small></Link>;
-}
-
-function GearShopping() {
-  const { user } = useAuth();
-  const [builds, setBuilds] = useState([]);
+/** What a visitor can shop for: example builds, and for a signed-in person their characters and the build they shopped for last. */
+function useShopping() {
+  const { user, loading: checking } = useAuth();
+  const [builds, setBuilds] = useState(null);
   const [characters, setCharacters] = useState([]);
   const [none, setNone] = useState(false);
   useEffect(() => {
     let active = true;
     // The examples people can buy the most pieces of.
     fetchBuilds({ sort: 'examples', limit: 12 }).then(result => {
-      if (active) setBuilds([...(result?.builds || [])].sort((a, b) => b.is_curated - a.is_curated || b.tradeable_items - a.tradeable_items).slice(0, 4));
-    }).catch(() => {});
+      if (active) setBuilds([...(result?.builds || [])].sort((a, b) => b.is_curated - a.is_curated || b.tradeable_items - a.tradeable_items));
+    }).catch(() => { if (active) setBuilds([]); });
     return () => { active = false; };
   }, []);
   useEffect(() => {
@@ -48,13 +42,42 @@ function GearShopping() {
     if (user) fetchCharacters().then(result => { if (active) { setCharacters(result?.characters || []); setNone(Boolean(result?.success && !result.characters.length)); } }).catch(() => {});
     return () => { active = false; };
   }, [user?.id]);
-  const costs = useBuildCosts(builds);
   const last = user && lastShopping(user.id);
+  // The build on show isn't listed again. Until it is known who is here, nothing is shown that would be swapped out.
+  const loading = checking || (!last && !builds);
+  return { user, characters, none, last, loading, example: loading || last ? null : builds[0], builds: (builds || []).slice(last ? 0 : 1, last ? 4 : 5) };
+}
+
+/** Back to the build this person shopped for last: what is worn, and what is left to buy. */
+function Continue({ last: { build, character } }) {
+  const { serverLocation } = useTheme();
+  const cost = useBuildCosts([build], character.id)[build.id];
+  const [pieces, setPieces] = useState(null);
+  useEffect(() => {
+    let active = true;
+    fetchBuildGearDiff(build.id, character.id, serverLocation === 'EU' ? 'EU' : 'NA')
+      .then(result => { if (active) setPieces(result?.slot_diffs?.map(({ target_item, status }) => ({ ...target_item, status })) || []); });
+    return () => { active = false; };
+  }, [build.id, character.id, serverLocation]);
+  return <GearBoard to={`/builds/${build.id}?character=${character.id}`} pieces={pieces}
+    title={<><small>Continue</small><span>{build.title}</span><small>for {character.name}</small></>}>
+    {!cost ? '\u00a0' : cost.needed ? <BuildCost cost={cost} left /> : 'Every piece is worn'}</GearBoard>;
+}
+
+/** One build with its gear, so a first visit starts with what the site is for. */
+function Example({ build }) {
+  const cost = useBuildCosts([build])[build.id];
+  return <GearBoard to={`/builds/${build.id}`} pieces={build.pieces}
+    title={<><span>{build.title}</span><small><ClassEmblem name={build.class} />{build.class === 'All' ? 'Any class' : build.class}, {build.role}</small></>}>
+    {cost ? <BuildCost cost={cost} /> : `${build.tradeable_items} of ${build.total_items} pieces can be bought`}</GearBoard>;
+}
+
+function GearShopping({ shopping: { user, characters, none, builds } }) {
+  const costs = useBuildCosts(builds);
   if (!builds.length && !characters.length) return null;
   return <section aria-labelledby="gear-shopping-title">
     <div className="home-heading"><h2 id="gear-shopping-title">Shop for a build</h2><Link to="/builds">All builds</Link></div>
     <p>{none ? <>See what a build costs and who sells it. <Link to="/characters">Add your characters</Link> to leave out what they already wear.</> : user ? 'See what a character is missing, what it costs and who sells it.' : 'See what a build costs and which traders sell it. No account needed.'}</p>
-    {last && <Continue last={last} />}
     {characters.length > 0 && <p className="home-characters">Start with {characters.slice(0, 6).map(({ id, name }) => <Link key={id} to={`/characters/${id}`}>{name}</Link>)}</p>}
     <ul className="home-builds">{builds.map(build => <li key={build.id}>
       <Link to={`/builds/${build.id}`}>{build.title}</Link>
@@ -157,6 +180,7 @@ export default function Home() {
   const [query, setQuery] = useState('');
   const [categories, setCategories] = useState(null);
   const [recent, setRecent] = useState([]);
+  const shopping = useShopping();
   const hasListings = platform === 'PC' && serverLocation === 'NA';
 
   useEffect(() => {
@@ -187,6 +211,7 @@ export default function Home() {
   return <div className="exchange-page">
     <Navbar />
     <main className="exchange-container exchange-home">
+      <div className={shopping.last || shopping.example || shopping.loading ? 'home-top has-board' : 'home-top'}>
       <h1>Find your gear and what it costs</h1>
       <form role="search" onSubmit={search} className="home-search">
         <ItemSearch id="home-item" aria-label="Item or set name" placeholder="Item or set name" value={query} onChange={setQuery} server={serverLocation} suggest={platform === 'PC'} />
@@ -194,8 +219,10 @@ export default function Home() {
       <section aria-label="Categories" className="home-categories">
         {categories?.length ? <CategoryTabs categories={categories} linkFor={category => `/marketplace?${new URLSearchParams({ ...market, category })}`} /> : <p role="status">{categories === null ? 'Loading…' : 'Couldn’t load categories. You can still search.'}</p>}
       </section>
+      {shopping.last ? <Continue last={shopping.last} /> : shopping.example ? <Example build={shopping.example} /> : shopping.loading && <div className="gear-board" />}
+      </div>
       <MovingOrders />
-      <GearShopping />
+      <GearShopping shopping={shopping} />
       {hasListings && <GoodDeals />}
       <OpenRequests server={serverLocation} />
       {recent.length > 0 && <section aria-labelledby="recent-title">

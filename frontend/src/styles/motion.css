@@ -43,6 +43,10 @@
 .piece-count i:nth-child(n + 10) { animation-delay: .24s; }
 @keyframes piece { from { opacity: 0; } }
 
+/* On the home page the gear goes into its slots one piece after the other. */
+.gear-board-slots img { animation: put-on .3s calc(var(--order) * 40ms) cubic-bezier(.2, .8, .3, 1) backwards; }
+@keyframes put-on { from { opacity: 0; transform: scale(1.5); } }
+
 /* Bought pieces are crossed off. */
 .ledger :is(h3, .ledger-name, .ledger-price) { text-decoration: line-through transparent; transition: text-decoration-color .25s; }
 .ledger :is(.is-done h3, .is-bought .ledger-name, .is-bought .ledger-price) { text-decoration-color: currentColor; }
