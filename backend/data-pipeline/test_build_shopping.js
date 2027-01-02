@@ -63,7 +63,7 @@ async function fixture(t) {
 }
 
 test('only correct pieces are skipped; empty, wrong item and wrong trait slots are searched', async t => {
-    const { build, wear, sell, compare, shop, base } = await fixture(t);
+    const { sandbox, build, wear, sell, compare, shop, base } = await fixture(t);
     assert.equal(build.author, null, 'no made-up default author');
     await sell([[700001, 500, 18], [700001, 300, 13], [700002, 10, 18], [700008, 1, 18], [700003, 400, 13], [700003, 900, 18], [700004, 250, 18],
         [700005, 1000, 31], [700005, 700, 22], [700006, 800, 2], [700007, 5, 2]]);
@@ -80,6 +80,14 @@ test('only correct pieces are skipped; empty, wrong item and wrong trait slots a
         [['Test Helmet', 500, 'Divines', true], ['Test Helmet', 300, 'Reinforced', false]]);
     // The wrong trait is already worn, so another wrong trait is not offered.
     assert.deepEqual(slots.Legs.listings.map(l => l.price), [900]);
+    // Whether the character can change that trait itself: not known until its research is uploaded.
+    assert.equal(slots.Legs.knows_trait, null);
+    for (const [line, trait_id, name, status] of [['Guards', 18, 'Divines', 'UNKNOWN'], ['Breeches', 18, 'Divines', 'COMPLETED']]) {
+        await query(sandbox.dbPath, 'INSERT INTO character_trait_research (character_id, crafting_type, equipment_type, trait_id, trait_name, research_status) VALUES (?, ?, ?, ?, ?, ?)', [id, 'Clothier', line, trait_id, name, status]);
+    }
+    assert.equal((await shop(id)).slots.Legs.knows_trait, false, 'known for light legs, not for medium ones');
+    await query(sandbox.dbPath, "UPDATE character_trait_research SET research_status = 'COMPLETED' WHERE character_id = ?", [id]);
+    assert.equal((await shop(id)).slots.Legs.knows_trait, true);
     assert.deepEqual(slots['Main Hand 1'].listings.map(l => l.item_name), ['Test Dagger']);
     assert.equal(slots['Ring 1'].cheapest_price, 1000);
     // What the trip planner needs: how many are for sale and how old the offer is.

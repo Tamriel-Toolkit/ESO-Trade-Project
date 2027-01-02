@@ -24,6 +24,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
   const wanted = useMemo(() => slots.filter(slot => !skipped.has(slot.slot_id)), [slots, skipped]);
   const leftOut = slots.filter(slot => skipped.has(slot.slot_id));
   const retrait = wanted.filter(slot => slot.status === "trait_mismatch");
+  const wrongTrait = known => retrait.filter(slot => (slot.knows_trait ?? null) === known).map(slot => slot.slot_name).join(", ");
   const plan = useMemo(() => planShopping(wanted, mode), [wanted, mode]);
   const itemAt = new Map(items.map(item => [item.slot_id, item]));
   const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(wanted, key) }));
@@ -46,7 +47,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
 
   if (!slots.length) return <p className="shopping-done">Nothing left to buy. This character has every piece.</p>;
   return <>
-    {retrait.length > 0 && <p className="shopping-note">Already worn with another trait: {retrait.map(slot => slot.slot_name).join(", ")}. A Transmute Station can change it if the character knows the trait.</p>}
+    {wrongTrait(true) && <p className="shopping-note">Already worn with another trait: {wrongTrait(true)}. This character knows the right one, so a Transmute Station can change it.</p>}
+    {wrongTrait(false) && <p className="shopping-note">Already worn with another trait: {wrongTrait(false)}. To change it at a Transmute Station, this character has to <Link to={`/traits?character=${characterId}`}>research the trait</Link> first.</p>}
+    {wrongTrait(null) && <p className="shopping-note">Already worn with another trait: {wrongTrait(null)}. A Transmute Station can change it if the character knows the trait.</p>}
     {plan.stops.length > 0 ? <>
       {choices[0].stops.length !== choices[1].stops.length && <div className="shopping-modes" role="group" aria-label="Plan the trip by">
         {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}

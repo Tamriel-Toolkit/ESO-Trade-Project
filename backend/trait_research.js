@@ -1,6 +1,6 @@
 // Research lines and traits as the game numbers them, and which gear can be researched for each.
 const { offersSql } = require('./marketplace_filters');
-const { traitIds } = require('./build_gear');
+const { requirement, traitIds } = require('./build_gear');
 
 const WEAPON = [[1, 'Powered'], [2, 'Charged'], [3, 'Precise'], [4, 'Infused'], [5, 'Defending'], [6, 'Training'], [7, 'Sharpened'], [8, 'Decisive'], [26, 'Nirnhoned']];
 const ARMOR = [[11, 'Sturdy'], [12, 'Impenetrable'], [13, 'Reinforced'], [14, 'Well-Fitted'], [15, 'Training'], [16, 'Infused'], [17, 'Invigorating'], [18, 'Divines'], [25, 'Nirnhoned']];
@@ -72,6 +72,20 @@ async function findResearchListings(dbAll, server, missing, limit) {
     });
 }
 
+/** Whether a character can change a worn piece to the trait its build wants: yes, no, or null when the site can't tell. */
+async function transmuteCheck(characterId, dbAll) {
+    const rows = await dbAll('SELECT equipment_type, trait_id, trait_name, research_status FROM character_trait_research WHERE character_id = ?', [characterId]);
+    // All unknown means research was never uploaded, not that nothing is known.
+    if (!rows.some(row => row.research_status !== 'UNKNOWN')) return () => null;
+    return ({ target_item: target, equipped_item: worn }) => {
+        const need = requirement(target);
+        const key = gearKey({ equip_type: worn.equip_type || need.equip[0], armor_type: worn.armor_type || need.armor, weapon_type: worn.weapon_type || (need.weapons.length === 1 ? need.weapons[0] : 0) });
+        const ids = traitIds(target.trait_name);
+        const row = rows.find(other => lineKey(other.equipment_type) === key && (ids.includes(other.trait_id) || other.trait_name === target.trait_name));
+        return row ? row.research_status === 'COMPLETED' : null;
+    };
+}
+
 /** Gives a character that has never synced a full list of unknown traits. */
 async function ensureResearchRows(characterId, run, get) {
     const { total, synced, old } = await get(`SELECT COUNT(*) AS total, COALESCE(SUM(research_status <> 'UNKNOWN'), 0) AS synced,
@@ -95,4 +109,4 @@ async function dropUnmentionedRows(characterId, traits, run) {
     [characterId, JSON.stringify(traits.map(trait => `${trait.equipment_type}/${trait.trait_id}`))]);
 }
 
-module.exports = { DEFAULT_ROWS, dropUnmentionedRows, ensureResearchRows, findResearchListings, gearKey, lineKey };
+module.exports = { DEFAULT_ROWS, dropUnmentionedRows, ensureResearchRows, findResearchListings, gearKey, lineKey, transmuteCheck };
