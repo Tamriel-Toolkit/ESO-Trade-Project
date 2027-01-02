@@ -76,7 +76,7 @@
   .market-table.is-builds tbody tr { grid-template-columns: auto minmax(0, 1fr); column-gap: 0; padding-left: 8px; }
   .market-table.is-builds tbody td.cell-class::after { content: ',\00a0'; }
   .market-table:is(.is-builds, .is-requests) tbody td:is(.cell-build, .cell-class, .cell-role, .cell-status, .cell-seen) { display: block; padding: 0; }
-  .market-table.is-builds tbody td.cell-build { grid-column: 1 / -1; }
+  .market-table.is-builds tbody td.cell-build { grid-column: 1 / -1; padding-bottom: 5px; }
   .market-table.is-builds tbody td.cell-class { grid-column: 1; }
   .market-table.is-builds tbody td.cell-role { grid-column: 2; }
   .market-table.is-builds tbody td.cell-cost { display: block; grid-column: 1 / -1; font-size: 16px; }

@@ -183,10 +183,20 @@ a.row-open { display: inline-flex; align-items: center; }
   .market-table tbody .is-one .cell-unit::after { content: none; }
   .row-open { min-height: 24px; }
 }
-@media (max-width: 760px) { .category-tabs { grid-template-columns: repeat(var(--tabs, 9), 96px); overflow-x: auto; scrollbar-width: none; } }
+@media (max-width: 760px) {
+  .category-tabs { grid-template-columns: repeat(var(--tabs, 9), 96px); overflow-x: auto; scrollbar-width: none; }
+  /* The row fades out on the side where there is more. */
+  @supports (animation-timeline: scroll()) {
+    .exchange-page :not(.home-categories) > .category-tabs { --left: 0px; --right: 0px; mask-image: linear-gradient(to right, transparent, black var(--left), black calc(100% - var(--right)), transparent); animation: more-tabs linear both !important; animation-timeline: scroll(self x) !important; }
+  }
+}
+@property --left { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --right { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes more-tabs { 0% { --left: 0px; --right: 48px; } 12% { --left: 48px; } 88% { --right: 48px; } 100% { --left: 48px; --right: 0px; } }
 @media (max-width: 600px) {
   .market-desk { padding-top: 10px; }
   .market-controls { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
+  .market-controls > :last-child:nth-child(even) { grid-column: 1 / -1; justify-self: stretch; }
   .market-field select { padding-inline: 4px 0; }
   .market-advanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
