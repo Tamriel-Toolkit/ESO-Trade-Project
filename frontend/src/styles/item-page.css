@@ -57,6 +57,7 @@
 .set-heading h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; overflow-wrap: anywhere; }
 .set-heading p { margin-top: 6px; font-size: 18px; color: var(--muted-foreground); }
 .set-heading ul { align-self: start; padding-left: 20px; border-left: 2px solid var(--border-accent); font-size: 17px; }
+.set-empty { font-size: 18px; color: var(--muted-foreground); }
 .set-heading li + li { margin-top: 6px; }
 .set-choices { display: grid; grid-template-columns: 180px 180px minmax(0, 1fr); align-items: end; gap: 12px; margin-bottom: 20px; }
 .set-choices p { padding-bottom: 8px; color: var(--muted-foreground); }

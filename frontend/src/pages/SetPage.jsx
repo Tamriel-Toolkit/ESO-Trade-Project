@@ -19,6 +19,7 @@ const SERVERS = { NA: "North America", EU: "Europe" };
 const SLOT = { 1: "Head", 2: "Necklace", 3: "Chest", 4: "Shoulders", 8: "Waist", 9: "Legs", 10: "Feet", 12: "Ring", 13: "Hands" };
 const WEIGHT = { 1: "Light", 2: "Medium", 3: "Heavy" };
 const WEAPON = { 1: "Axe", 2: "Mace", 3: "Sword", 4: "Greatsword", 5: "Battle axe", 6: "Maul", 8: "Bow", 9: "Restoration staff", 11: "Dagger", 12: "Inferno staff", 13: "Ice staff", 14: "Shield", 15: "Lightning staff" };
+const NAMED = ["Monster", "Mythic"]; // Kinds players know by name.
 // Top to bottom, as gear is worn.
 const ORDER = [1, 4, 3, 13, 8, 9, 10];
 
@@ -78,15 +79,15 @@ export default function SetPage() {
         : !set ? <p role="status">Loading set…</p> : <>
           <header className="set-heading">
             <div><h1>{set.name}</h1>
-              <p>{set.category}</p>
-              <p>{set.is_tradeable ? set.source : `Can’t be bought. Comes from: ${set.source}`}</p></div>
+              <p>{NAMED.includes(set.category) && `${set.category} set. `}{set.is_tradeable ? "Can be bought." : "Can’t be bought. Comes from:"} {set.source}</p></div>
             <ul aria-label="Set bonuses">{set.bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>
           </header>
-          {Boolean(set.is_tradeable) && <div className="set-choices">
+          {Boolean(set.is_tradeable && pieces.length) && <div className="set-choices">
             <MarketSelect label="Trait" empty="Any" value={trait} options={traits} onChange={value => change("trait", value)} />
             <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => change("server", value)} />
             <p role="status">{listed} of {pieces.length} pieces for sale{trait && ` with ${trait}`}</p>
           </div>}
+          {!pieces.length && <p className="set-empty">No pieces of this set are known yet.</p>}
           <div className="set-pieces">{group(pieces).map(([title, list]) => <section key={title}>
             <h2>{title}</h2>
             <ul>{list.map(piece => <Piece key={piece.item_name} piece={piece} offer={offerFor(piece)} server={server} sold={set.is_tradeable} />)}</ul>

@@ -5,7 +5,8 @@
 .build-heading h1 .class-emblem { display: inline-block; width: 1em; height: 1em; margin-right: .3em; vertical-align: -.12em; }
 .build-heading p { margin-top: 6px; font-size: 18px; color: var(--muted-foreground); }
 .build-heading .build-notes { max-width: 75ch; color: var(--foreground); overflow-wrap: anywhere; }
-.build-heading a + a { margin-left: 14px; }
+.build-heading p a { display: inline-block; padding-block: 7px; margin-block: -7px; }
+.build-heading p a:not(:last-child) { margin-right: 14px; }
 .build-page :is(.build-heading, .shopping-note) a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .build-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 430px); align-items: start; gap: 28px 36px; }
 .build-columns h2 { font-size: 28px; }

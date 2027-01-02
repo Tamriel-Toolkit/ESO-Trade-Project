@@ -26,6 +26,7 @@ test('link previews show what the page shows, escaped, and nothing from suspende
     assert.match((await preview('/items/123457')).html, /og:title" content="Test Sword"[^]*Sword\. None for sale on PC North America right now\./);
     const set = (await preview("/sets/order's%20wrath")).html;
     assert.match(set, /og:title" content="Order&#39;s Wrath"/);
+    assert.match(set, /Can be bought\. Crafted, or found in the open world\./);
     assert.ok(!/\|c[0-9a-f]{6}/i.test(set), 'no color codes from the game');
 
     await query(sandbox.dbPath, 'UPDATE users SET suspended_at = unixepoch() WHERE id = ?', [900]);
