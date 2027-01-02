@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
+import { PlaceholderRows, Results, useLast, showListTop } from "@/components/Results";
 import RecoveryBoundary from "@/components/RecoveryBoundary";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
@@ -103,7 +104,10 @@ export default function Marketplace() {
   if (filters.deals) params.min_value_index = Number(filters.min_value_index);
   const query = supported && !resizing ? JSON.stringify(params) : "";
   const { result, error, pending, retry, apply } = useMarketResults(query, filters.page, size, autoRefreshInterval, updateFilters);
-  const totalPages = result ? Math.max(1, Math.ceil(result.total / size)) : 1;
+  const loading = Boolean(query) && !result && !error;
+  const last = useLast(result);
+  const shown = result || (loading && last?.total ? last : null);
+  const totalPages = shown ? Math.max(1, Math.ceil(shown.total / size)) : 1;
   const userId = user?.id;
   useEffect(() => {
     let active = true;
@@ -207,13 +211,14 @@ export default function Marketplace() {
       : <section aria-label="Listings" id="offers">
         {error && <div role="alert" className="market-message"><h2>Couldn’t load listings</h2><p>{result ? "These are the last results that loaded." : "Check your connection and try again."}</p><button className="market-secondary" onClick={retry}>Try again</button></div>}
         {pending && <button className="market-secondary market-update" onClick={apply}>Show new results</button>}
-        {result && (result.total ? <>
-          <MarketTable label="Listings" items={result.listings} compact={layoutMode === "compact"} sort={filters.sort} onSort={sort => updateFilters({ sort })}
-            onOpen={item => setSelection({ item, query })} />
+        {loading && !shown && <PlaceholderRows />}
+        {shown && (shown.total ? <>
+          <Results loading={loading}><MarketTable label="Listings" items={shown.listings} compact={layoutMode === "compact"} sort={filters.sort} onSort={sort => updateFilters({ sort })}
+            onOpen={item => setSelection({ item, query })} /></Results>
           {totalPages > 1 && <nav className="market-pager" aria-label="Result pages">
-            <button disabled={filters.page <= 1} aria-label="Go to previous page" onClick={() => updateFilters({ page: filters.page - 1 })}>Previous</button>
+            <button disabled={filters.page <= 1} aria-label="Go to previous page" onClick={event => { updateFilters({ page: filters.page - 1 }); showListTop(event); }}>Previous</button>
             <span>Page {filters.page} of {totalPages}</span>
-            <button disabled={filters.page >= totalPages} aria-label="Go to next page" onClick={() => updateFilters({ page: filters.page + 1 })}>Next</button></nav>}
+            <button disabled={filters.page >= totalPages} aria-label="Go to next page" onClick={event => { updateFilters({ page: filters.page + 1 }); showListTop(event); }}>Next</button></nav>}
         </> : <div className="market-message" role="status"><h2>{filterChips.length || filters.deals ? "No matches" : "No listings yet"}</h2>
           <p>{filterChips.length || filters.deals ? "Try another name or remove a filter." : "Listings show up here after a player shares a guild trader visit."}</p>
           {filters.search && <ClosestNames words={filters.search} server={filters.server} />}</div>)}

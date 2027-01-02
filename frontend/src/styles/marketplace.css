@@ -104,6 +104,15 @@ a.row-open { display: inline-flex; align-items: center; }
 .tooltip-text :is(p, li) { color: var(--muted-foreground); }
 .tooltip-text li { margin-top: 4px; }
 .market-message p, .market-dialog > p { margin: 8px 0 12px; color: var(--muted-foreground); }
+.results { transition: opacity .15s; }
+.results[aria-busy=true] { opacity: .45; transition-delay: .15s; }
+/* Shown only when the first results take a moment. */
+.placeholder-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-accent); background: var(--recess); animation: appear .2s .15s backwards; }
+.placeholder-rows li { display: grid; grid-template-columns: 42px minmax(0, 1fr) 90px; align-items: center; gap: 12px; height: 55px; padding-inline: 8px; border-bottom: 1px solid var(--border); }
+.placeholder-rows i { width: 42px; height: 42px; border: 1px solid var(--border); background: var(--surface-subtle); }
+.placeholder-rows b { height: 10px; max-width: 220px; background: var(--surface-elevated); }
+.placeholder-rows li:nth-child(even) b { max-width: 150px; }
+@keyframes appear { from { opacity: 0; } }
 .market-pager { justify-content: center; gap: 18px; margin-block: 22px; font-size: 16px; }
 .market-pager button:disabled { opacity: .45; cursor: default; }
 .market-overlay { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; padding: 16px; background: var(--overlay-backdrop); }
