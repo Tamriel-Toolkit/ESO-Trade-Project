@@ -11,7 +11,7 @@ vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main
 vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ platform: 'PC', serverLocation: 'NA' }) }));
 const auth = vi.hoisted(() => ({ user: null }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchBuildCosts: vi.fn(), fetchBuildGearDiff: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn(), fetchTradeRequests: vi.fn(), fetchPriceChanges: async () => ({ success: false }) }));
+vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchBuildCosts: vi.fn(), fetchBuildGearDiff: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn(), fetchTradeRequests: vi.fn(), fetchSavedSearches: async () => ({ saved_searches: [] }), fetchPriceChanges: async () => ({ success: false }) }));
 const example = (id, title, tradeable_items) => ({ id, title, class: 'Templar', role: 'Tank', is_curated: 1, tradeable_items, total_items: 13, pieces: [{ slot_id: 0, item_icon: 'hat.png', quality: 4 }] });
 beforeEach(() => {
   auth.user = null;

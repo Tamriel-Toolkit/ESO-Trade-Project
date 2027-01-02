@@ -60,8 +60,18 @@ export function marketSearchParams(filters, previous = '') {
   return params;
 }
 
+const CRITERIA = ['search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'guild', 'max_age'];
+
+/** What to ask the server for, without the page. */
+export function listingParams(filters) {
+  const params = { server: filters.server, platform: filters.platform, sort: filters.sort };
+  for (const key of CRITERIA) if (filters[key]) params[key] = filters[key];
+  if (filters.deals) params.min_value_index = Number(filters.min_value_index);
+  return params;
+}
+
 export function hasMarketCriteria(filters) {
-  return ['search', 'set', 'category', 'subcategory', 'slot', 'weight', 'weapon', 'trait', 'rarity', 'location', 'guild', 'max_age'].some(key => filters[key]) || filters.deals || (filters.sort && filters.sort !== 'newest');
+  return CRITERIA.some(key => filters[key]) || filters.deals || (filters.sort && filters.sort !== 'newest');
 }
 
 export function savedMarketFilters(filters) {
