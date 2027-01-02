@@ -107,3 +107,5 @@ export function itemUrl(item, server = 'NA', lines = null) {
   if (lines) params.set('lines', lines);
   return `/items/${item.game_item_id}?${params}`;
 }
+
+export const setUrl = name => `/sets/${encodeURIComponent(name.replace(/^Perfected /, ''))}`;

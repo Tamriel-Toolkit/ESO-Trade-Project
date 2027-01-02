@@ -3,7 +3,7 @@ const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
 const { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchingItems, traitIds, traitName } = require('./build_gear');
-const { addItemMarketRoutes } = require('./item_market');
+const { addItemMarketRoutes, addSetMarketRoutes } = require('./item_market');
 const { dropUnmentionedRows, ensureResearchRows, findResearchListings } = require('./trait_research');
 
 const isTestSandboxChild = Boolean(
@@ -1210,6 +1210,9 @@ const sameKindOfOffer = (prices, offer, trait) => `${prices}.server = ${offer}.s
                 AND ${prices}.quality = ${offer}.quality AND ${prices}.trait_id = ${offer}.${trait} AND ${prices}.level = ${offer}.level`;
 
 addItemMarketRoutes(app, { dbGet, dbAll, matchingItems, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName });
+
+addSetMarketRoutes(app, { dbAll, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName,
+    findSet: name => allEsoSets.find(set => set.name.toLowerCase() === name.trim().toLowerCase()) });
 
 /**
  * GET /api/market/listings

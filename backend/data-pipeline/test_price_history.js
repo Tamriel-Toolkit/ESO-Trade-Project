@@ -149,3 +149,23 @@ test('an item page gives daily prices for one quality, trait and level only', as
     assert.ok(family.includes(123457) && !family.includes(123458));
     assert.equal((await fetch(`${base}/api/items/123457/market`).then(r => r.json())).chosen.trait_name, 'Sharpened');
 });
+
+test('a set page gives the cheapest offer of each piece in each trait', async t => {
+    const { sandbox, base, listing, send } = await fixture(t);
+    const piece = (id, name, trait, equip) => query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata) VALUES (?, ?, 'Apparel', 'Light Armor', 5, ?)`,
+        [id, name, JSON.stringify({ trait_id: trait, set: { name: "Order's Wrath" }, raw: { equip_type: equip, armor_type: 1 } })]);
+    await piece(900001, 'Wrath Hat', 18, 1);
+    await piece(900002, 'Wrath Hat', 13, 1);
+    await piece(900003, 'Wrath Shoes', 18, 10);
+    const sell = (id, price, extra) => listing(price, { game_item_id: id, item_name: 'Wrath', trait_id: 0, ...extra });
+    await send([sell(900001, 500), sell(900001, 300, { quality: 5 }), sell(900002, 200), sell(123456, 1)]);
+    const get = name => fetch(`${base}/api/sets/${encodeURIComponent(name)}/market`).then(async response => ({ status: response.status, body: await response.json() }));
+    const { body } = await get("order's wrath");
+    assert.equal(body.set.name, "Order's Wrath");
+    const prices = Object.fromEntries(body.pieces.map(row => [row.item_name, row.offers.map(offer => [offer.trait_name, offer.price, offer.quality])]));
+    assert.deepEqual(prices, { 'Wrath Hat': [['Reinforced', 200, 4], ['Divines', 300, 5]], 'Wrath Shoes': [] });
+    assert.ok(body.builds.length > 0 && body.builds.every(build => build.pieces > 0));
+    assert.ok(!JSON.stringify(body).includes('@Seller'));
+    assert.equal((await get('No such set')).status, 404);
+    assert.equal((await fetch(`${base}/api/sets/x/market?server=XX`)).status, 400);
+});
