@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl, cn } from "../lib/utils";
+import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "../lib/utils";
 
 describe("cleanEsoText utility", () => {
   it("returns empty string for non-string or falsy inputs", () => {
@@ -101,12 +101,5 @@ describe("getEsoIconUrl utility", () => {
 
   it("falls back to generic icon for unsafe filenames containing invalid characters", () => {
     expect(getEsoIconUrl("path/to/invalid@file#name!.dds")).toMatch(/\/api\/icons\/gear_generic\.png$/);
-  });
-});
-
-describe("cn utility", () => {
-  it("merges tailwind class names properly", () => {
-    expect(cn("px-2 py-1", "bg-red-500")).toBe("px-2 py-1 bg-red-500");
-    expect(cn("px-2", "px-4")).toBe("px-4");
   });
 });

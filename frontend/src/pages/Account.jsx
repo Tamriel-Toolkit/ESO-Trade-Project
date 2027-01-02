@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
-import { Button } from '../components/ui/button';
 import { PasswordField } from '../components/PasswordField';
 import { useAuth } from '../context/AuthContext';
 import { changePassword, confirmEmail, deleteAccount, exportAccount, requestPasswordReset, resetPassword, sendEmailLink } from '../api/api';
 
-function Page({ title, children }) {
-  return <div className="exchange-page exchange-auth">
+function Page({ title, wide, children }) {
+  return <div className={wide ? 'exchange-page exchange-auth is-account' : 'exchange-page exchange-auth'}>
     <Navbar />
     <main className="exchange-container auth-page"><h1>{title}</h1>{children}</main>
   </div>;
@@ -63,7 +62,7 @@ export function ForgotPassword() {
     <Failure>{request.error}</Failure>
     <form onSubmit={event => { event.preventDefault(); request.run(() => requestPasswordReset(email.trim())); }}>
       <Email label="Email" value={email} onChange={setEmail} required autoFocus disabled={request.busy} />
-      <Button type="submit" size="lg" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Send link'}</Button>
+      <button type="submit" className="exchange-primary" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Send link'}</button>
       <Link to="/login" className="auth-link">Back to sign in</Link>
     </form>
   </Page>;
@@ -93,7 +92,7 @@ export function ResetPassword() {
       <Password label="New password" name="new password" value={password} onChange={setPassword} autoComplete="new-password" disabled={request.busy} />
       <Password label="Repeat new password" name="repeated password" value={repeat} onChange={setRepeat} autoComplete="new-password" disabled={request.busy} />
       <p className="auth-note">This signs you out everywhere and removes your upload keys.</p>
-      <Button type="submit" size="lg" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Change password'}</Button>
+      <button type="submit" className="exchange-primary" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Change password'}</button>
       <Link to="/forgot-password" className="auth-link">Send a new link</Link>
     </form>
   </Page>;
@@ -134,7 +133,7 @@ function EmailForm({ user }) {
     }}>
       <Email label={confirmed ? 'New email' : 'New email (leave empty to confirm the current one)'} value={email} onChange={setEmail} required={confirmed} disabled={request.busy} />
       <Password label="Current password" name="current password" value={password} onChange={setPassword} autoComplete="current-password" disabled={request.busy} />
-      <Button type="submit" size="lg" variant="outline" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Send link'}</Button>
+      <button type="submit" className="exchange-secondary" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Send link'}</button>
     </form>
   </section>;
 }
@@ -157,7 +156,7 @@ function PasswordForm() {
       <Password label="New password" name="new password" value={password} onChange={setPassword} autoComplete="new-password" disabled={request.busy} />
       <Password label="Repeat new password" name="repeated password" value={repeat} onChange={setRepeat} autoComplete="new-password" disabled={request.busy} />
       <p className="auth-note">This signs out your other devices and removes your upload keys.</p>
-      <Button type="submit" size="lg" variant="outline" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Change password'}</Button>
+      <button type="submit" className="exchange-secondary" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Change password'}</button>
     </form>
   </section>;
 }
@@ -179,7 +178,7 @@ function DownloadForm() {
     <Failure>{request.error}</Failure>
     <form onSubmit={async event => { event.preventDefault(); if (await request.run(download)) setPassword(''); }}>
       <Password label="Current password" name="current password" value={password} onChange={setPassword} autoComplete="current-password" disabled={request.busy} />
-      <Button type="submit" size="lg" variant="outline" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Download'}</Button>
+      <button type="submit" className="exchange-secondary" disabled={request.busy}>{request.busy ? 'Please wait…' : 'Download'}</button>
     </form>
   </section>;
 }
@@ -200,7 +199,7 @@ function DeleteForm() {
     }}>
       <Password label="Current password" name="current password" value={password} onChange={setPassword} autoComplete="current-password" disabled={request.busy} />
       <label className="auth-check"><input type="checkbox" checked={sure} onChange={event => setSure(event.target.checked)} disabled={request.busy} /> Delete my account for good</label>
-      <Button type="submit" size="lg" variant="destructive" disabled={request.busy || !sure}>{request.busy ? 'Please wait…' : 'Delete account'}</Button>
+      <button type="submit" className="exchange-secondary is-danger" disabled={request.busy || !sure}>{request.busy ? 'Please wait…' : 'Delete account'}</button>
     </form>
   </section>;
 }
@@ -210,5 +209,5 @@ export function Account() {
   const location = useLocation();
   if (!user) return <Page title="Account">{loading ? <p role="status">Loading…</p>
     : <><p>Sign in to change your email or password.</p><Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link></>}</Page>;
-  return <Page title={user.username}><EmailForm user={user} /><PasswordForm /><DownloadForm /><DeleteForm /></Page>;
+  return <Page title={user.username} wide><EmailForm user={user} /><PasswordForm /><DownloadForm /><DeleteForm /></Page>;
 }

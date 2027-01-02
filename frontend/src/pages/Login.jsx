@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useAuth } from '../context/AuthContext';
-import { Button } from '../components/ui/button';
 import { PasswordField } from '../components/PasswordField';
 
 export default function Login() {
@@ -187,9 +186,9 @@ export default function Login() {
         {tab === 'register' && <PasswordField id={`${formId}-confirm-password`} label="Repeat password" name="repeated password" visible={showConfirmPassword}
           onToggle={() => setShowConfirmPassword(!showConfirmPassword)} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}
           disabled={isSubmitting} autoComplete="new-password" />}
-        <Button type="submit" size="lg" disabled={isSubmitting}>
+        <button type="submit" className="exchange-primary" disabled={isSubmitting}>
           {isSubmitting ? 'Please wait…' : tab === 'login' ? 'Sign in' : 'Create account'}
-        </Button>
+        </button>
         {tab === 'login' && <Link to="/forgot-password" className="auth-link">Forgot your password?</Link>}
       </form>
       {import.meta.env.DEV && <div className="auth-dev">
