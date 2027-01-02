@@ -36,6 +36,9 @@ it('shows the item under the mouse, even below a link, and asks for each set onc
   await point([slots[1]]);
   await waitFor(() => expect(tip()).toHaveTextContent(/Wrath Shoes.*Adds 8% damage/));
   expect(fetchSets).toHaveBeenCalledTimes(1);
+  expect(slots.map(slot => 'pointed' in slot.dataset)).toEqual([false, true]);
+  await point([]);
+  expect('pointed' in slots[1].dataset).toBe(false);
 });
 
 it('uses the bonuses a listing already has', async () => {

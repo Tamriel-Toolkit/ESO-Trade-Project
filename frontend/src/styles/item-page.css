@@ -19,7 +19,6 @@
 .item-builds li { position: relative; padding: 11px 6px 13px; border-bottom: 1px solid var(--border); }
 .item-builds a { font: 400 21px/1.25 var(--title); }
 .item-builds a::after { content: ''; position: absolute; inset: 0; }
-.item-builds li:hover { background: linear-gradient(to right, var(--surface-elevated), transparent); }
 .item-builds li:hover a { color: var(--primary); }
 .item-builds small { display: block; font-size: 16px; color: var(--muted-foreground); }
 

@@ -60,7 +60,7 @@
 
 /* One character per row: who they are, what they wear and what they have researched. */
 .character-list { border-top: 1px solid var(--border-accent); }
-.character-list li { display: grid; grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1.9fr) 170px 150px; align-items: center; gap: 8px 24px; padding: 14px 10px; background: var(--recess); border-bottom: 1px solid var(--border); }
+.character-list li { display: grid; grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1.9fr) 170px 150px; align-items: center; gap: 8px 24px; padding: 14px 10px; background-color: var(--recess); border-bottom: 1px solid var(--border); }
 .character-list small { display: block; font-size: 15px; color: var(--muted-foreground); }
 .character-name { overflow-wrap: anywhere; }
 .character-name a { font: 400 24px/1.25 var(--title); }

@@ -1,0 +1,52 @@
+/* Motion answers something a person did, or shows a change. Nothing here loops, and nothing moves the layout.
+   index.css turns all of it off for people who ask for less motion. */
+
+/* Rows light up from the left, with the item's quality at the edge. */
+:is(.market-table tbody tr, .home-builds li, .closest-builds li, .item-builds li, .character-list li, .gear-piece summary, .ledger label) {
+  background-image: linear-gradient(to right, var(--surface-elevated), transparent); background-repeat: no-repeat; background-size: 0 100%; transition: background-size .3s ease-out, box-shadow .2s; }
+:is(.market-table tbody tr, .home-builds li, .closest-builds li, .item-builds li, .character-list li, .gear-piece summary, .ledger label):hover, .gear-piece details[open] summary { background-size: 100% 100%; }
+.market-table tbody tr:hover { box-shadow: inset 3px 0 var(--edge, var(--border-accent)); }
+
+/* Item art lifts out of its slot, and the slot takes on the quality color. data-pointed is set by ItemTooltip. */
+:is(.item-slot, .market-art) { transition: background-color .2s, box-shadow .2s; }
+:is(.item-slot, .market-art) img { transition: transform .22s cubic-bezier(.2, .9, .3, 1.25); }
+.item-slot[data-pointed] img { transform: scale(1.16); }
+:is(.market-art[data-pointed], tr:hover .market-art) img { transform: scale(1.08); }
+:is([data-pointed], tr:hover .market-art) { background-color: color-mix(in srgb, var(--edge, var(--border-accent)) 22%, var(--recess)); box-shadow: inset 0 0 12px color-mix(in srgb, var(--edge, var(--border-accent)) 45%, transparent); }
+.item-slot[data-pointed] { background-image: none; }
+
+/* A glint crosses the art once when an item page opens. */
+.item-slot.is-large { overflow: hidden; }
+.item-slot.is-large::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, color-mix(in srgb, var(--edge, var(--primary)) 45%, transparent) 50%, transparent 58%); transform: translateX(-100%); animation: glint .9s .25s ease-in-out; }
+@keyframes glint { to { transform: translateX(100%); } }
+
+.category-tabs :is(img, .class-emblem) { transition: transform .22s ease-out, filter .2s, fill .2s; }
+.category-tabs :is(a, button):hover :is(img, .class-emblem) { transform: translateY(-3px) scale(1.06); }
+.category-tabs button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--primary); transform: scaleX(0); transition: transform .25s ease-out; }
+.category-tabs button[aria-pressed=true]::after { transform: none; }
+
+/* The coin in the logo turns over. */
+.market-wordmark .coin { transition: transform .7s cubic-bezier(.3, .7, .3, 1); }
+.market-wordmark:hover .coin { transform: rotateY(360deg); }
+
+/* Progress fills up, one piece after the other for gear. */
+:is(.research-total, .character-research) i { transform-origin: left; animation: fill .8s ease-out backwards; }
+@keyframes fill { from { transform: scaleX(0); } }
+.piece-count i { animation: piece .3s ease-out backwards; }
+.piece-count i:nth-child(n + 4) { animation-delay: .08s; }
+.piece-count i:nth-child(n + 7) { animation-delay: .16s; }
+.piece-count i:nth-child(n + 10) { animation-delay: .24s; }
+@keyframes piece { from { opacity: 0; } }
+
+/* Bought pieces are crossed off. */
+.ledger :is(.ledger-name, .ledger-price) { text-decoration: line-through transparent; transition: text-decoration-color .25s; }
+.ledger .is-bought :is(.ledger-name, .ledger-price) { text-decoration-color: currentColor; }
+.ledger :is(.ledger-item, .ledger-price, .item-slot) { transition: opacity .25s, text-decoration-color .25s; }
+
+/* Price lines draw themselves from the oldest day to the newest. */
+.price-line { animation: draw 1s ease-out; }
+@keyframes draw { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }
+
+.market-dialog { animation: open .18s ease-out; }
+@keyframes open { from { opacity: 0; transform: translateY(8px); } }
+:is(.exchange-primary, .exchange-secondary, .market-secondary, .market-search-line > button):active:not(:disabled) { transform: translateY(1px); }

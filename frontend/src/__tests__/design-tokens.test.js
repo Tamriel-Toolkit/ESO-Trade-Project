@@ -87,7 +87,7 @@ describe('color tokens (#104)', () => {
   });
 
   it('enforces zero raw hex color literals across shared stylesheets and core UI primitives', () => {
-    const styleFiles = ['../index.css', '../styles/exchange.css', '../styles/home.css', '../styles/marketplace.css', '../styles/requests-builds.css', '../styles/characters.css'];
+    const styleFiles = ['../index.css', '../styles/exchange.css', '../styles/home.css', '../styles/marketplace.css', '../styles/requests-builds.css', '../styles/characters.css', '../styles/motion.css', '../styles/backdrop.css'];
     for (const relPath of styleFiles) {
       const content = readFileSync(new URL(relPath, import.meta.url), 'utf8');
       expect(content.match(/#[0-9a-fA-F]{3,8}\b/g), `raw hex in ${relPath}`).toBeNull();
@@ -104,7 +104,9 @@ describe('color tokens (#104)', () => {
   it('serves its fonts itself and keeps reduced-motion and focus styles', () => {
     const globalStyles = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
     expect(css + globalStyles).not.toMatch(/https?:/);
-    expect(globalStyles).toContain('prefers-reduced-motion: reduce');
+    expect(globalStyles).toMatch(/prefers-reduced-motion: reduce\) {\s+\*, \*::before, \*::after \{ animation-duration: \.01ms !important; animation-delay: 0s !important;/);
+    // Only the background moves by itself. Everything else answers an action.
+    expect(readFileSync(new URL('../styles/motion.css', import.meta.url), 'utf8')).not.toContain('infinite');
     expect(globalStyles).toContain(':focus-visible');
   });
 });

@@ -3,6 +3,7 @@
 @import "@fontsource/goudy-bookletter-1911/index.css";
 @import "./styles/tokens.css";
 @import "./styles/exchange.css";
+@import "./styles/motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -26,5 +27,5 @@ h1[tabindex="-1"] { outline: none; }
 ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
 .body { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 100vh; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

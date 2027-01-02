@@ -14,7 +14,6 @@
 .home-characters a:hover { text-decoration: underline; }
 .home-builds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; margin-top: 14px; border-top: 1px solid var(--border-accent); }
 .home-builds li { position: relative; padding: 13px 8px 15px; border-bottom: 1px solid var(--border); }
-.home-builds li:hover { background: linear-gradient(to right, var(--surface-elevated), transparent); }
 .home-builds a { font: 400 22px/1.25 var(--title); }
 .home-builds a::after { content: ''; position: absolute; inset: 0; }
 .home-builds li:hover a { color: var(--primary); }
