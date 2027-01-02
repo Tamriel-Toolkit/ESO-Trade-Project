@@ -66,7 +66,7 @@ it('saves the chosen pieces, repeats the last trait and enchantment, and opens t
   expect(payload).not.toHaveProperty('author');
   expect(payload.items.map(item => [item.slot_id, item.slot_name, item.set_name, item.item_type, item.trait_name, item.enchantment, item.is_tradeable])).toEqual([
     [0, 'Head', "Order's Wrath", 'Heavy Armor', 'Infused', 'Max Health', 1], [2, 'Chest', 'Deadly Strike', 'Medium Armor', 'Infused', 'Max Health', 1]]);
-  expect(await screen.findByLabelText('Address')).toHaveTextContent('/builds/8');
+  await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent('/builds/8'));
   expect(localStorage.getItem('eso-build-draft')).toBeNull();
 });
 
@@ -198,6 +198,26 @@ it('changes a saved build, keeps its address and forgets the ticks of changed pi
   expect([...markedSlots('bought', 1, 8, 7)]).toEqual([0]);
   expect([...markedSlots('bought', 1, 80, 7)]).toEqual([2]);
   expect(localStorage.getItem('eso-build-draft')).toBeNull();
+});
+
+it('keeps the changes to a saved build while the same person signs in again', async () => {
+  mocks.fetchBuildById.mockResolvedValue({ success: true, build: saved() });
+  const page = () => <MemoryRouter initialEntries={['/builds/8/edit']}><Routes><Route path="/builds/:buildId/edit" element={<BuildEditor />} /></Routes></MemoryRouter>;
+  const { rerender, unmount } = render(page());
+  const title = await screen.findByRole('textbox', { name: /Title/ });
+  await userEvent.clear(title);
+  await userEvent.type(title, 'New title');
+  mocks.auth.user = null;
+  rerender(page());
+  expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  unmount();
+  mocks.auth.user = { id: 1 };
+  const back = open('/builds/8/edit');
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('New title'));
+  back.unmount();
+  // Given back once. After that the saved build counts again.
+  open('/builds/8/edit');
+  expect(await screen.findByRole('textbox', { name: /Title/ })).toHaveValue('Old title');
 });
 
 it('does not open someone else’s build for changes, and says when one can’t be loaded', async () => {

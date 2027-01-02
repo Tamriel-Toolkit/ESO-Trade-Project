@@ -1797,7 +1797,7 @@ function formatSavedSearch(row) {
  */
 app.get("/api/saved-searches", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required to view saved searches." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
 
     try {
         const rows = await dbAll(`
@@ -1818,7 +1818,7 @@ app.get("/api/saved-searches", async (req, res) => {
  */
 app.post("/api/saved-searches", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required to save searches." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
 
     const body = req.body || {};
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -1857,7 +1857,7 @@ app.post("/api/saved-searches", async (req, res) => {
  */
 app.patch("/api/saved-searches/:id/pin", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required to pin saved searches." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
 
     const searchId = Number(req.params.id);
     if (!Number.isInteger(searchId) || searchId <= 0) {
@@ -1895,7 +1895,7 @@ app.patch("/api/saved-searches/:id/pin", async (req, res) => {
  */
 app.delete("/api/saved-searches/:id", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required to delete saved searches." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
 
     const searchId = Number(req.params.id);
     if (!Number.isInteger(searchId) || searchId <= 0) {
@@ -2368,7 +2368,7 @@ async function insertPieces(run, buildId, items, pieces) {
 app.post("/api/builds", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
-        return res.status(401).json({ error: "Authentication required to create custom builds. Please sign in or switch accounts in the top-right menu." });
+        return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     }
 
     const problem = buildProblem(req.body);
@@ -2440,7 +2440,7 @@ app.put("/api/builds/:id", async (req, res) => {
 app.delete("/api/builds/:id", async (req, res) => {
     let userId = await getAuthUserId(req);
     if (!userId) {
-        return res.status(401).json({ error: "Authentication required to delete builds." });
+        return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     }
 
     const buildId = req.params.id;
@@ -3032,7 +3032,7 @@ app.get("/api/requests/:id", readTradeRequests);
 app.post("/api/requests", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
-        return res.status(401).json({ error: "Authentication required to create a trade request." });
+        return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     }
 
     const {
@@ -3147,7 +3147,7 @@ app.post("/api/requests", async (req, res) => {
 app.patch("/api/requests/:id/claim", async (req, res) => {
     const userId = await getAuthUserId(req);
     if (!userId) {
-        return res.status(401).json({ error: "Authentication required to claim a trade request." });
+        return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     }
     const requestId = Number(req.params.id);
     if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
@@ -3192,7 +3192,7 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
  */
 app.patch("/api/requests/:id/unclaim", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     const requestId = Number(req.params.id);
     if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
@@ -3229,7 +3229,7 @@ app.patch("/api/requests/:id/unclaim", async (req, res) => {
  */
 app.patch("/api/requests/:id/complete", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     const requestId = Number(req.params.id);
     if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
@@ -3262,7 +3262,7 @@ app.patch("/api/requests/:id/complete", async (req, res) => {
  */
 app.patch("/api/requests/:id/fulfill", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     const requestId = Number(req.params.id);
     if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 
@@ -3295,7 +3295,7 @@ app.patch("/api/requests/:id/fulfill", async (req, res) => {
  */
 app.delete("/api/requests/:id", async (req, res) => {
     const userId = await getAuthUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required." });
+    if (!userId) return res.status(401).json({ error: "You’re signed out. Sign in and try again." });
     const requestId = Number(req.params.id);
     if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(requestId) || requestId < 1) return res.status(400).json({ error: "Invalid request ID." });
 

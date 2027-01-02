@@ -5,6 +5,7 @@ import { createCustomBuild, fetchBuildById, fetchCharacterProfile, fetchCharacte
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import { useTint } from "@/components/Backdrop";
 import { classColor } from "@/lib/characters";
 import { MarketSelect } from "@/components/MarketSelect";
@@ -100,6 +101,10 @@ export default function BuildEditor() {
     });
     return () => { active = false; };
   }, [source, attempt]);
+
+  // A new build is kept on this device anyway.
+  const editing = Boolean(buildId && original && !original.error);
+  useUnsaved(`build ${buildId}`, user?.id, editing ? draft : null, setDraft, editing);
 
   const change = patch => { setDraft(current => ({ ...current, ...patch })); setErrors({}); };
   const changePiece = (id, patch) => setDraft(current => (current.pieces[id] ? { ...current, pieces: { ...current.pieces, [id]: { ...current.pieces[id], ...patch } } } : current));
