@@ -14,6 +14,13 @@ describe('planShopping', () => {
     expect(plan.notSold.map(({ slot_id }) => slot_id)).toEqual([4]);
   });
 
+  it('keeps traders in one town and one zone together', () => {
+    const at = (id, location, guild_name) => slot(id, offer(id, 10, location, { guild_name }));
+    const plan = planShopping([at(1, 'Mournhold, Deshaan', 'A'), at(2, 'Mournhold, Deshaan', 'A'), at(3, 'Mournhold, Deshaan', 'A'), at(4, 'Alinor, Summerset', 'B'), at(5, 'Alinor, Summerset', 'B'),
+      at(6, 'Narsis, Deshaan', 'C'), at(7, 'Narsis, Deshaan', 'C'), at(8, 'Mournhold, Deshaan', 'D'), at(9, null, 'E'), at(10, null, 'F')]);
+    expect(plan.stops.map(({ location, guild }) => [location, guild])).toEqual([['Mournhold, Deshaan', 'A'], ['Mournhold, Deshaan', 'D'], ['Narsis, Deshaan', 'C'], ['Alinor, Summerset', 'B'], [null, 'E'], [null, 'F']]);
+  });
+
   it('visits fewer traders when asked, but never takes a wrong trait to save a stop', () => {
     const slots = [slot(0, offer(1, 10, 'A'), offer(2, 20, 'B')), slot(1, offer(3, 5, 'B')), slot(2, offer(4, 7, 'C'), offer(5, 1, 'B', { trait_matches: false }))];
     expect(planShopping(slots).stops).toHaveLength(3);
