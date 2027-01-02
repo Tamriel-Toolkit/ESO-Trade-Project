@@ -114,6 +114,17 @@ it('starts from what a character wears, also from a link', async () => {
   expect(mocks.fetchCharacterProfile).toHaveBeenCalledTimes(1);
 });
 
+it('fills slots one after the other when gear is copied, but not when one set is chosen', async () => {
+  const user = userEvent.setup();
+  open('/builds/new?character=7');
+  await screen.findByText(/^Copied 2 pieces/);
+  const groups = document.querySelector('.editor-groups');
+  expect(groups).toHaveClass('is-filling');
+  await user.click(screen.getByRole('button', { name: 'Choose a set for Chest' }));
+  await user.click(within(screen.getByRole('dialog')).getAllByRole('listitem')[0].querySelector('button'));
+  expect(groups).not.toHaveClass('is-filling');
+});
+
 it('finds sets by word, offers monster sets only where they fit, and returns to the slot on Escape', async () => {
   open();
   const head = screen.getByRole('button', { name: 'Choose a set for Head' });
