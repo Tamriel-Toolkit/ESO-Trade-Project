@@ -157,7 +157,7 @@ export default function BuildPage() {
                 : <><Link to="/login" state={{ from: location }}>Sign in</Link> to leave out what your character already wears.</>}</p>}
               {shopping.error ? <div role="alert" className="market-message"><p>Couldn’t load the shopping list.</p>
                 <button type="button" className="market-secondary" onClick={shopping.retry}>Try again</button></div>
-                : !shopping.slots ? <p role="status" className="shopping-note">Looking for the best offers…</p> : <>
+                : !shopping.slots ? <p role="status" className="shopping-note is-waiting">Looking for the best offers…</p> : <>
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
                     <PieceCount pieces={shopping.diffs} /></div>}
                   {character?.level > 0 && character.level < 50 && <p className="shopping-note">Only gear {character.name} can wear at level {character.level} is listed.</p>}

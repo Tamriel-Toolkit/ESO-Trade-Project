@@ -32,7 +32,7 @@
 .market-chips .market-link { background: transparent; color: var(--primary); }
 .market-status { margin: 0; color: var(--muted-foreground); font-size: 16px; }
 .category-tabs { display: grid; grid-template-columns: repeat(var(--tabs, 9), minmax(0, 1fr)); margin-bottom: 16px; background: var(--recess); border-block: 1px solid var(--border); }
-.category-tabs :is(a, button) { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px 8px; font-size: 16px; color: var(--muted-foreground); transition: color .15s, background-color .15s; }
+.category-tabs :is(a, button) { text-align: center; position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px 8px; font-size: 16px; color: var(--muted-foreground); transition: color .15s, background-color .15s; }
 .category-tabs button:first-child { justify-content: center; }
 .category-tabs img { width: 40px; height: 40px; object-fit: contain; filter: saturate(.5) brightness(.95); transition: filter .15s; }
 /* The quality color rises from the bottom of a slot, as it does in the game. Without a quality there is none. */
@@ -196,12 +196,14 @@ a.row-open { display: inline-flex; align-items: center; }
   .market-table tbody .is-one .cell-unit::after { content: none; }
   .row-open { min-height: 24px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .category-tabs { grid-template-columns: repeat(var(--tabs, 9), 96px); overflow-x: auto; scrollbar-width: none; }
   /* The row fades out on the side where there is more. */
   @supports (animation-timeline: scroll()) {
-    .exchange-page :not(.home-categories) > .category-tabs { --left: 0px; --right: 0px; mask-image: linear-gradient(to right, transparent, black var(--left), black calc(100% - var(--right)), transparent); animation: more-tabs linear both !important; animation-timeline: scroll(self x) !important; }
+    .exchange-page .category-tabs { --left: 0px; --right: 0px; mask-image: linear-gradient(to right, transparent, black var(--left), black calc(100% - var(--right)), transparent); animation: more-tabs linear both !important; animation-timeline: scroll(self x) !important; }
   }
+}
+@media (max-width: 760px) {
 }
 @property --left { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --right { syntax: '<length>'; inherits: false; initial-value: 0px; }
