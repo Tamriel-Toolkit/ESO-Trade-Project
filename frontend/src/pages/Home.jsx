@@ -118,7 +118,7 @@ function GoodDeals() {
       <ItemSlot item={item} size="tile" />
       <Link className={`quality-${item.quality}`} to={itemUrl(item, item.server)}>{item.item_name}</Link>
       <b><Gold value={item.price} /></b>
-      <small>{Math.round((1 - item.price / item.typical_price) * 100)}% below usual</small>
+      <small>{Math.round((1 - item.price / item.typical_price) * 100)}% below typical</small>
       <small>{item.location || 'Unknown location'}</small>
     </li>)}</ul>
   </section>;

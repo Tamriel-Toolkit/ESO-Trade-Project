@@ -63,7 +63,7 @@ it('shows each good deal once, the biggest saving first, and hides them when the
   fetchMarketListings.mockImplementation(async params => ({ listings: params.deals_only ? deals : [] }));
   const first = render(<MemoryRouter><Home /></MemoryRouter>);
   const section = within(await screen.findByRole('region', { name: 'Good deals' }));
-  expect(section.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Bow4,000g33% below usualWayrest', 'Helm750g50% below usualWayrest', 'Ash9g55% below usualWayrest']);
+  expect(section.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Bow4,000g33% below typicalWayrest', 'Helm750g50% below typicalWayrest', 'Ash9g55% below typicalWayrest']);
   expect(section.getByRole('link', { name: 'Helm' })).toHaveAttribute('href', expect.stringContaining('/items/3?'));
   first.unmount();
   deals = deals.slice(0, 3);
