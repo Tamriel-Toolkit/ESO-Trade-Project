@@ -806,6 +806,7 @@ async function runTests() {
         console.log("   Unauthenticated build deletion correctly rejected (401)!");
 
         assert.ok(arcanistRes.data.builds.every(build => build.pieces.length === build.total_items));
+        assert.ok(arcanistRes.data.builds.every(build => build.pieces.every(piece => piece.item_name && piece.set_name && piece.item_icon !== undefined)));
         const setSearch = await httpGet("/api/builds?search=Order%27s%20Wrath&limit=100");
         assert.equal(setSearch.data.builds.filter(row => row.id === customBuildId).length, 1);
         await testDbRun(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<55)

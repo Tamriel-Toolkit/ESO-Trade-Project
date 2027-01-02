@@ -33,7 +33,7 @@ function Piece({ piece, offer, server, sold }) {
   const label = WEAPON[piece.weapon_type] || SLOT[piece.equip_type] || piece.item_subcategory;
   return <li className={offer ? undefined : "is-unlisted"}>
     <ItemSlot item={{ ...piece, quality: offer?.quality || piece.item_rarity }} size="tile" />
-    <Link to={offer ? itemUrl(offer, server) : `/items/${piece.game_item_id}?server=${server}`} title={piece.item_name}>{label}<span className="sr-only">, {piece.item_name}{offer && `, ${QUALITY[offer.quality]}`}</span></Link>
+    <Link to={offer ? itemUrl(offer, server) : `/items/${piece.game_item_id}?server=${server}`}>{label}<span className="sr-only">, {piece.item_name}{offer && `, ${QUALITY[offer.quality]}`}</span></Link>
     {offer ? <><span className="piece-price"><Gold value={offer.price} /></span><small>{offer.trait_name || "No trait"}</small><small>{offer.location || "Unknown location"}</small></>
       : sold && <small>Not listed</small>}
   </li>;

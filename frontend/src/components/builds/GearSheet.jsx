@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { cleanEsoText, getEsoIconUrl } from "@/lib/utils";
+import { tipFor } from "@/lib/itemTip";
 import { gearFacts, gearQuality, gearTrait } from "@/lib/gear";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 
@@ -17,7 +18,7 @@ const STATUS = { matched: "Worn", trait_mismatch: "Wrong trait", missing: "Neede
 export function ItemSlot({ item, size }) {
   const [failed, setFailed] = useState(false);
   const icon = getEsoIconUrl(item?.item_icon);
-  return <span className={`item-slot quality-edge-${item ? gearQuality(item).value : 0}${size ? ` is-${size}` : ""}`} aria-hidden="true">
+  return <span className={`item-slot quality-edge-${item ? gearQuality(item).value : 0}${size ? ` is-${size}` : ""}`} ref={tipFor(size === "large" ? null : item)} aria-hidden="true">
     {icon && !failed && <img src={icon} alt="" loading="lazy" onError={() => setFailed(true)} />}</span>;
 }
 

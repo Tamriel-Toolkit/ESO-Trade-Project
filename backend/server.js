@@ -495,7 +495,7 @@ app.get("/api/characters", async (req, res) => {
         for (const character of characters) {
             character.research = research.get(character.id) || null;
             character.gear = gearSlots(await dbAll(CHARACTER_GEAR_SQL, [character.id]))
-                .map(({ slot, item }) => ({ slot, item: item && { item_icon: item.item_icon, quality: item.quality, item_link: item.item_link } }));
+                .map(({ slot, item }) => ({ slot, item: item && Object.fromEntries(['item_icon', 'quality', 'item_link', 'item_name', 'set_name', 'trait_id', 'trait_name'].map(key => [key, item[key]])) }));
         }
         res.json({ success: true, characters });
     } catch (err) {
@@ -2197,7 +2197,7 @@ app.get("/api/builds", async (req, res) => {
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 1) AS tradeable_items,
                 (SELECT COUNT(*) FROM build_items WHERE build_id = p.id AND is_tradeable = 0) AS bop_items,
                 (SELECT GROUP_CONCAT(DISTINCT set_name) FROM build_items WHERE build_id = p.id) AS distinct_sets,
-                (SELECT json_group_array(json_object('slot_id', slot_id, 'item_icon', item_icon, 'quality', quality)) FROM build_items WHERE build_id = p.id) AS pieces
+                (SELECT json_group_array(json_object('slot_id', slot_id, 'item_icon', item_icon, 'quality', quality, 'item_name', item_name, 'set_name', set_name, 'trait_name', trait_name)) FROM build_items WHERE build_id = p.id) AS pieces
             FROM (SELECT COUNT(*) AS total FROM matches) counts LEFT JOIN page p ON 1=1
             ORDER BY ${order}
         `, [...params, pageSize, start]);

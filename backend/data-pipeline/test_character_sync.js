@@ -36,9 +36,9 @@ test('two accounts can have a character with the same name, and neither sees the
     assert.deepEqual([await list(owner), await list(other)], [[[first, 'Templar', 40]], [[second, 'Warden', 50]]]);
     // The list shows worn gear and research, each from the character it belongs to.
     await owner.call('GET', `/api/characters/${first}/traits`);
-    const head = async person => { const [character] = (await person.call('GET', '/api/characters')).body.characters; return { icon: character.gear.find(({ slot }) => slot === 'head').item?.item_icon, empty: character.gear.find(({ slot }) => slot === 'chest').item, research: character.research }; };
-    assert.deepEqual(await head(owner), { icon: 'private.png', empty: null, research: { total: 324, known: 0 } });
-    assert.deepEqual(await head(other), { icon: 'other.png', empty: null, research: null });
+    const head = async person => { const [character] = (await person.call('GET', '/api/characters')).body.characters; const { item } = character.gear.find(({ slot }) => slot === 'head'); return { name: item?.item_name, icon: item?.item_icon, empty: character.gear.find(({ slot }) => slot === 'chest').item, research: character.research }; };
+    assert.deepEqual(await head(owner), { name: 'Private Hat', icon: 'private.png', empty: null, research: { total: 324, known: 0 } });
+    assert.deepEqual(await head(other), { name: 'Other Hat', icon: 'other.png', empty: null, research: null });
     assert.deepEqual((await (await account('SyncStranger')).call('GET', '/api/characters')).body.characters, []);
     assert.equal((await owner.call('GET', `/api/characters/${first}/profile`)).body.gear[0].item_name, 'Private Hat');
     assert.equal((await other.call('GET', `/api/characters/${first}/profile`)).status, 404);
