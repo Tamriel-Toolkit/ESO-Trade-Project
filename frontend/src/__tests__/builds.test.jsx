@@ -109,6 +109,19 @@ describe('build page', () => {
     expect(screen.queryByRole('button', { name: 'Delete build' })).not.toBeInTheDocument();
   });
 
+  it('says once when a trader was seen, unless its pieces differ', async () => {
+    const day = days => Date.now() / 1000 - days * 86400;
+    deals(needed({}, offer()), needed({ slot_id: 10, slot_name: 'Ring 2' }, offer({ id: 2 })),
+      needed({ slot_id: 11, slot_name: 'Necklace' }, offer({ id: 3, guild_name: 'Mixed Guild', location: 'Alinor' })),
+      needed({ slot_id: 12, slot_name: 'Head' }, offer({ id: 4, guild_name: 'Mixed Guild', location: 'Alinor', seen_at: day(1) })));
+    open();
+    expect(await screen.findByText('Shop Guild, seen today')).toBeVisible();
+    expect(screen.getByText('Ring 2, Bloodthirsty')).toBeVisible();
+    expect(screen.getByText('Mixed Guild')).toBeVisible();
+    expect(screen.getByText('Necklace, Bloodthirsty, seen today')).toBeVisible();
+    expect(screen.getByText('Head, Bloodthirsty, seen yesterday')).toBeVisible();
+  });
+
   it('starts with a character of the build’s class and follows the choices', async () => {
     mocks.fetchCharacters.mockResolvedValue({ characters: [{ id: 1, name: 'Summonerofthedead', class: 'Necromancer' }, { id: 2, name: 'Beam Mage', class: 'Arcanist' }] });
     open();

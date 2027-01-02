@@ -15,6 +15,12 @@ function daysAgo(seconds) {
   return days < 1 ? "seen today" : days === 1 ? "seen yesterday" : `seen ${days} days ago`;
 }
 
+/** When a trader's pieces were seen, if it was the same day for all of them. */
+function seenTogether({ pieces }) {
+  const days = new Set(pieces.map(({ listing }) => daysAgo(listing.seen_at)));
+  return days.size === 1 ? [...days][0] : "";
+}
+
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
 export function ShoppingList({ title, buildId, characterId, userId, slots, items, extras, server, onServer }) {
   const [mode, setMode] = useState("cheapest");
@@ -55,9 +61,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
         {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}
           <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></button>)}</div>}
       <ol className="ledger">
-        {plan.stops.map(stop => <li key={stop.key}>
+        {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop) })).map(stop => <li key={stop.key}>
           <h3>{stop.location || "Unknown location"}</h3>
-          <p>{stop.guild || "Unknown guild"}</p>
+          <p>{stop.guild || "Unknown guild"}{stop.seen && `, ${stop.seen}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
             const done = bought.has(slot.slot_id);
             return <li key={slot.slot_id} className={done ? "is-bought" : undefined}>
@@ -65,7 +71,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
                 <input type="checkbox" checked={done} onChange={() => toggle("bought", slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
                 <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />
                 <span className="ledger-item"><span className={`ledger-name quality-${listing.quality}`}>{listing.item_name}</span>
-                  <small>{slot.slot_name}, {listing.trait_matches ? listing.trait_name || "no trait" : <b>{listing.trait_name || "no trait"} instead of {slot.wanted_trait}</b>}, {daysAgo(listing.seen_at)}</small></span>
+                  <small>{slot.slot_name}, {listing.trait_matches ? listing.trait_name || "no trait" : <b>{listing.trait_name || "no trait"} instead of {slot.wanted_trait}</b>}{!stop.seen && `, ${daysAgo(listing.seen_at)}`}</small></span>
                 <span className="ledger-price"><Gold value={listing.price} /></span>
               </label>
               <button type="button" className="ledger-skip" title="Leave out" aria-label={`Leave out ${listing.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}><X size={16} aria-hidden="true" /></button></li>;
