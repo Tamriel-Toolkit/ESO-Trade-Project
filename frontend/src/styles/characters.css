@@ -10,7 +10,7 @@
 .game-accounts small { display: block; font-size: 14px; color: var(--muted-foreground); }
 .game-account-error { margin-block: 12px; }
 .research-total { max-width: 560px; margin-block: 14px 8px; font-size: 17px; color: var(--muted-foreground); }
-.research-total b { font: 400 30px/1 var(--title); color: var(--foreground); }
+.research-total b { font: 600 26px/1 var(--sans); color: var(--foreground); }
 .research-total > span { display: block; height: 6px; margin-top: 8px; background: var(--recess); border: 1px solid var(--border-subtle); }
 .research-total i { display: block; height: 100%; background: var(--primary); }
 .research-key { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 16px; font-size: 15px; color: var(--muted-foreground); }
@@ -31,6 +31,25 @@
 .research-grid tbody td { height: 38px; padding: 2px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 .research-grid tbody tr { border-bottom: 1px solid var(--border); }
 .research-grid tbody tr:hover { background: var(--surface-subtle); }
+/* Pointing at a cell lights its row and column, so it is clear which item and trait meet there. */
+@media (hover: hover) {
+  .research-grid:has(tbody td:nth-child(2):hover) tbody td:nth-child(2),
+  .research-grid:has(tbody td:nth-child(3):hover) tbody td:nth-child(3),
+  .research-grid:has(tbody td:nth-child(4):hover) tbody td:nth-child(4),
+  .research-grid:has(tbody td:nth-child(5):hover) tbody td:nth-child(5),
+  .research-grid:has(tbody td:nth-child(6):hover) tbody td:nth-child(6),
+  .research-grid:has(tbody td:nth-child(7):hover) tbody td:nth-child(7),
+  .research-grid:has(tbody td:nth-child(8):hover) tbody td:nth-child(8) { background: var(--surface-elevated); }
+  .research-grid:has(tbody td:nth-child(2):hover) thead th:nth-child(2),
+  .research-grid:has(tbody td:nth-child(3):hover) thead th:nth-child(3),
+  .research-grid:has(tbody td:nth-child(4):hover) thead th:nth-child(4),
+  .research-grid:has(tbody td:nth-child(5):hover) thead th:nth-child(5),
+  .research-grid:has(tbody td:nth-child(6):hover) thead th:nth-child(6),
+  .research-grid:has(tbody td:nth-child(7):hover) thead th:nth-child(7),
+  .research-grid:has(tbody td:nth-child(8):hover) thead th:nth-child(8) { color: var(--primary); }
+  .research-grid tbody tr:has(td:hover) { background: var(--surface-elevated); }
+  .research-grid tbody tr:hover th { color: var(--primary); }
+}
 .research-grid tbody td > * { display: grid; place-items: center; height: 100%; min-height: 34px; color: var(--muted-foreground); }
 .research-grid tbody .is-known > *, .research-key .is-known { color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, transparent); }
 .research-grid tbody .is-active > *, .research-key .is-active { color: var(--status-warning); background: none; border: 1px dashed currentColor; }

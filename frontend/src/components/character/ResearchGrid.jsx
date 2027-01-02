@@ -33,7 +33,7 @@ export default function ResearchGrid({ craft, title, lines, matches, server }) {
         <thead><tr><td />{items.map(({ equipment_type: line, traits }) => <th key={line} scope="col">
           {lineArt(line) && <img src={getEsoIconUrl(lineArt(line))} alt="" width="40" height="40" onError={event => { event.currentTarget.hidden = true; }} />}
           <span>{line}</span><small>{countTraits([{ traits }], "COMPLETED")}/{traits.length}</small></th>)}</tr></thead>
-        <tbody>{items[0].traits.map(({ trait_id, trait_name }) => <tr key={trait_id}>
+        <tbody>{items[0].traits.map(({ trait_id, trait_name }, row) => <tr key={trait_id} style={{ "--row": row }}>
           <th scope="row" title={traitEffect(trait_name)}>{trait_name}</th>
           {items.map(({ equipment_type: line, traits }) => {
             // Lines can list the same traits in a different order, so cells are found by trait.
