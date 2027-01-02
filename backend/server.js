@@ -3,7 +3,7 @@ const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
 const { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchingItems, setToFind, traitIds, traitName, usableLevel } = require('./build_gear');
-const { addItemMarketRoutes, addSuggestionRoutes, addSetMarketRoutes } = require('./item_market');
+const { addItemMarketRoutes, addPriceChangeRoutes, addSuggestionRoutes, addSetMarketRoutes } = require('./item_market');
 const { addSharePages } = require('./share_pages');
 const { dropUnmentionedRows, ensureResearchRows, findResearchListings, statusNow, transmuteCheck } = require('./trait_research');
 
@@ -1163,6 +1163,7 @@ addSuggestionRoutes(app, { dbAll, cleanName: cleanEsoItemName, findSets: () => a
 const findSet = name => allEsoSets.find(set => set.name.toLowerCase() === name.trim().toLowerCase());
 addSharePages(app, { dbGet, dbAll, notSuspended, cleanName: cleanEsoItemName, findSet, siteUrl: process.env.FRONTEND_URL || "http://localhost:5173" });
 
+addPriceChangeRoutes(app, { dbAll, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName });
 const piecesOf = addSetMarketRoutes(app, { dbAll, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName, findSet });
 
 /**

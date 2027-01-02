@@ -14,6 +14,7 @@ import { GearStrip } from '../components/builds/PieceCount';
 import { GearBoard } from '../components/builds/GearBoard';
 import { requestSpecs, timeLeft, totalOffer } from '../lib/requests';
 import { MarketTable } from '../components/MarketOffer';
+import { PriceChanges } from '../components/items/PriceChanges';
 import ItemSearch from '../components/ItemSearch';
 import CategoryTabs from '../components/CategoryTabs';
 import { useTheme } from '../components/theme-provider';
@@ -226,6 +227,7 @@ export default function Home() {
       <MovingOrders />
       <GearShopping shopping={shopping} />
       {hasListings && <GoodDeals />}
+      {platform === 'PC' && <PriceChanges server={serverLocation} />}
       <OpenRequests server={serverLocation} />
       {recent.length > 0 && <section aria-labelledby="recent-title">
         <div className="home-heading"><h2 id="recent-title">Newest listings</h2>
