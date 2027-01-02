@@ -1,98 +1,176 @@
-# 📌 ESO Trade Project — Central Agent Task & Issue Execution Queue
+# Roadmap
 
-> **Live Status**: Canonical Roadmap & Priority Matrix  
-> **Master Tracking Issue on GitHub (Live Single Source of Truth)**: [Issue #35](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/issues/35)  
-> **Repository Rules**: [.agents/AGENTS.md](file:///c:/Users/Blake/OneDrive/Desktop/ESO-Trade-Project/.agents/AGENTS.md)  
-> **Last Evaluated**: 2026-10-20
+> **Last Evaluated**: 2027-01-02
 
-This living document provides the prioritized execution queue for both human maintainers and autonomous AI agents. Whenever an issue is created or resolved, GitHub Issue #35 (the live runtime SSOT) and this document are updated.
-
----
-
-## 🚦 Status Legend (Strict Single WIP Policy)
-
-| Status | Meaning | Permitted Count | Action Required |
-|:---:|:---|:---:|:---|
-| `🟡 Next Up` | **Active Work Item** (Rank #1) | **Exactly 1** | The only task an agent should pick when starting work. |
-| `⚪ Queued` | Unblocked & ready in backlog | Multiple | Waiting in sequence behind Rank #1. |
-| `🔴 Blocked` | Blocked by a prerequisite issue | Multiple | Do NOT start until prerequisite issue is resolved. |
-| `🟢 In Review (PR #X)` | Implementation complete, PR open | Multiple | Waiting for maintainer review & merge. |
-| `✅ Closed` | Merged and resolved | Multiple | Archived in Recently Completed. |
-
----
-
-## 🚦 Live Execution Matrix
+This issue is the source of truth for what gets worked on and in what order. Work from the top. Rows marked Blocked wait for the issues listed. Rows marked on hold wait for the owner. Until then, work comes from walking the site and fixing what helps most, one issue at a time.
 
 | Rank | Issue | Area | Severity | Status | Blocked By | Strategic Rationale |
 |:---:|:---|:---|:---:|:---:|:---:|:---|
-| **1** | #163 | Testing / Safety | MODERATE | 🟡 Next Up | None | Prevent test execution from opening or mutating configured application data. |
-| **2** | #164 | Database / Concurrency | MODERATE | 🔴 Blocked | #163 | Own complete transactions and establish WAL/durability before increasing production concurrency. |
-| **3** | #165 | Data / Authenticity | MODERATE | 🔴 Blocked | #163 | Ensure the public web app starts from authentic catalog data, never fixture bootstrap. |
-| **4** | #166 | Web / API Configuration | MODERATE | ⚪ Queued | None | Fix the browser deployment contract before containerizing the web app. |
-| **5** | #167 | Security / Sessions | MODERATE | 🔴 Blocked | #163, #166 | Define secure public-browser authentication and least-privilege ingestion access. |
-| **6** | #168 | Database / Migrations | MODERATE | 🔴 Blocked | #164, #165 | Make production schema evolution atomic, traceable and safely adopt existing data. |
-| **7** | #169 | Infrastructure / Web Deployment | FEAT | 🔴 Blocked | #166, #165, #167 | Deploy the product as a browser web app with durable server storage and controlled ingress. |
-| **8** | #170 | CI / Supply Chain | MINOR | 🔴 Blocked | #163 | Make release artifacts reproducible and test the runtime actually deployed. |
-| **9** | #171 | Operations / Recovery | MODERATE | 🔴 Blocked | #164, #168, #169 | Prove recoverability of user data and native market state before launch. |
-| **10** | #172 | Operations / Observability | MODERATE | 🔴 Blocked | #164, #168, #169 | Expose real readiness and actionable failures before traffic is admitted. |
-| **11** | #173 | API / Resource Protection | MODERATE | 🔴 Blocked | #172 | Bound public-facing CPU, download and storage amplification. |
-| **12** | #174 | Web / Account Lifecycle | FEAT | 🔴 Blocked | #167, #168 | Give public web users a secure recovery path without developer access. |
-| **13** | #175 | Security / User Operations | FEAT | 🔴 Blocked | #167, #168 | Provide accountable privacy and abuse handling for a public user-generated-content web app. |
-| **14** | #176 | Web / Asset Caching | MINOR | 🔴 Blocked | #166, #169, #173 | Cache immutable local bytes safely and preserve recovery from missing upstream icons. |
-| **15** | #177 | Frontend / Resilience | MINOR | ⚪ Queued | None | Prevent a rendering exception from leaving the public web app blank. |
-| **16** | #178 | Frontend / Sharing | MINOR | 🔴 Blocked | #166, #167, #169, #175 | Support safe web deep links and previews without requiring desktop UI or unrelated social features. |
-| **17** | #179 | QA / Performance and Integrity | MODERATE | 🔴 Blocked | #164, #165, #169, #172, #173, #176 | Make completeness and measured performance explicit web launch gates. |
-| **18** | #180 | Ingestion / Offline Reliability | MODERATE | 🔴 Blocked | #167, #168 | Reliably feed the web marketplace from native player-side observations. |
-| **19** | #185 | Accounts / Native Characters | FEAT | 🔴 Blocked | #167, #168, #180 | Require explicit ESO account names and securely paired automatic rosters before companion onboarding and public launch. |
-| **20** | #181 | Ingestion / Windows Companion | FEAT | 🔴 Blocked | #180, #167, #170, #185 | Provide a usable and trustworthy scan contributor companion while keeping the product web-based. |
-| **21** | #14 | Database / Docs | MINOR | 🔴 Blocked | #165, #168, #185 | Documents the complete current SQLite schema, constraints, indexes, triggers, and migration rules. |
-| **22** | #15 | Documentation | MINOR | 🔴 Blocked | #166, #169, #174, #181 | Provides accurate onboarding for the current catalog, native addon, API, frontend, and icon architecture. |
-| **23** | #22 | Pipeline / Docs | MINOR | 🔴 Blocked | #165, #180, #181, #167 | Makes catalog and native-addon ingestion reproducible and supportable from a clean environment. |
-| **24** | #23 | Deployment / Docs | MINOR | 🔴 Blocked | #169, #168, #171, #172, #179 | Defines a supported production topology with persistent SQLite, icon caching, backups, and monitoring. |
-| **25** | #182 | Release / Production Gate | FEAT | 🔴 Blocked | #163, #164, #165, #166, #167, #168, #169, #170, #171, #172, #173, #174, #175, #176, #177, #178, #179, #180, #181, #14, #15, #22, #23, #185 | Final release sign-off after security, recovery, capacity, browser UX and contributor onboarding are proven. |
-| **26** | #103 | Requests / Messaging | FEATURE | ⚪ Queued | None | Adds authorized order-specific buyer and crafter communication after core stability work. |
-| **27** | #120 | UI / Home | MINOR | ⚪ Queued | None | Clear product introduction and compact category discovery. |
-| **28** | #121 | UI / Market Search | MINOR | ⚪ Queued | None | Readable search, refinement, sorting, and saved-search hierarchy. |
-| **29** | #122 | UI / Market Listings | MINOR | ⚪ Queued | None | Clear item, price, stack, trader, and observation presentation. |
-| **30** | #147 | UI / Builds and Requests | FEATURE | ⚪ Queued | None | Scalable build library and request ledger: complete pagination, true set search, accessible summaries and restorable browsing; coordinate #123, #124 and #126. |
-| **31** | #123 | UI / Request Pages | MINOR | ⚪ Queued | None | Compact and consistent public and personal request pages. |
-| **32** | #124 | UI / Request Cards | MINOR | ⚪ Queued | None | Readable specifications, offers, statuses, and role-specific actions. |
-| **33** | #125 | UI / Request Form | MINOR | ⚪ Queued | None | Consistent item selection and request form presentation. |
-| **34** | #126 | UI / Build Gallery | MINOR | ⚪ Queued | None | Scannable build identity, metadata, and existing actions. |
-| **35** | #127 | UI / Build Details | MINOR | ⚪ Queued | None | Readable equipment, comparison metrics, and recorded-price context. |
-| **36** | #128 | UI / Build Form | MINOR | ⚪ Queued | None | Coherent equipment editor and nested set picker styling. |
-| **37** | #129 | UI / Characters | MINOR | 🔴 Blocked | #185 | Present the paired/imported roster and compact shared equipment after account identity changes. |
-| **38** | #130 | UI / Trait Research | MINOR | ⚪ Queued | None | Legible research status and accurate matching-listing labels. |
-| **39** | #131 | UI / Auth and Utility | MINOR | 🔴 Blocked | #185 | Polish required ESO-account signup, authentication and utility surfaces after account identity changes. |
-| **40** | #142 | UI / Appearance | FEATURE | ⚪ Queued | None | Adds accessible light and OS-following themes after shared tokens and core UI acceptance, before social feature expansion. |
-| **41** | #106 | Builds / Social | FEATURE | ⚪ Queued | None | Adds secure build visibility, derived bookmarks, and private-by-default community forks. |
-| **42** | #105 | Profiles / Privacy | FEATURE | ⚪ Queued | None | Delivers a privacy-conscious profile MVP before reputation or public contact features. |
-| **43** | #110 | Reputation / Safety | FEATURE | 🔴 Blocked | #105 | Adds verified post-trade reputation only with moderation, privacy, and anti-abuse safeguards. |
+| **1** | #175 | Privacy | FEAT | 🟡 Next Up | None | **On hold by the owner.** Account deletion and reporting are merged. The privacy notice waits for the owner's public contact address, which the owner will choose before publishing. |
+| **2** | #185 | ESO accounts | FEAT | ⚪ Queued | None | **On hold by the owner.** The code is merged. Waits for the owner to try addon 1.8.0 in the game. |
+| **3** | #181 | Windows uploader | FEAT | 🔴 Blocked | #185 | Other players need a simple way to contribute scans. |
+| **4** | #15 | README | MINOR | 🔴 Blocked | #181 | Setup steps that work from a clean copy. |
+| **5** | #182 | Launch check | FEAT | 🔴 Blocked | #175, #185, #181, #15 | Final check before public launch. |
+| **6** | #178 | Sharing links | MINOR | 🔴 Blocked | #182 | Link previews are merged. Only the check in Discord is left, which needs a public address. |
 
----
+## What each stage is for
 
-## 🌐 Public web production-readiness program
+1. **Real data:** scans import, and prices are kept.
+2. **A fast site with its own look:** short wording, results first, built around finding gear for a character.
+3. **Small beta:** hosted, backed up, with safe sign-in and one trading guild testing it.
+4. **Public launch:** password reset, privacy, and an uploader other players can install. #182 is the final check.
 
-**Product:** browser-based React/Vite web app with an Express/SQLite service. The standalone Windows watcher is a player-side native scan contributor companion, not a desktop marketplace or server-side game process.
+## Rules that do not change
 
-**Milestone:** [Public web launch readiness](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/milestone/1). **Launch acceptance:** #182. **Completed authorization prerequisite:** #162 (merged in PR #184). **Sole Next Up:** #163. Each issue contains concrete acceptance criteria and bidirectional dependency references; the matrix remains the execution source of truth. Phase grouping describes delivery outcomes; cross-cutting security and test-safety prerequisites run first where required.
+- Real listings only. Test data never reaches the real database.
+- An active listing is findable as soon as it is imported. A listing missing from a scan is not treated as sold.
+- Listing IDs stay as text from end to end.
+- The addon uses official ESO functions only.
+- The browser loads icons from this site, not from UESP.
 
-| Phase | Required work | Evidence before progressing |
-|:---|:---|:---|
-| 1 — Infrastructure and web foundations | #162, #163, #165, #166, #167, #169, #170 | Authorization fix, safe tests, authentic bootstrap, correct browser API origin, scoped sessions, reproducible HTTPS topology and release pipeline. |
-| 2 — Data durability and migrations | #164, #168, #171, #14 | Transaction ownership/WAL, validated migration ledger, off-host backups and a timed fresh-host restore. |
-| 3 — Observability, security and web resilience | #172, #173, #174, #175, #176, #177, #178, #179 | Real readiness/alerts, bounded resources, recovery/privacy operations, local caching, error containment, safe previews and measured completeness/capacity. |
-| 4 — Native contributor onboarding and launch acceptance | #180, #185, #181, #182, #15, #22, #23 | Explicit ESO-account signup, paired automatic character roster, signed companion, durable offline capture, end-to-end native observation to browser search, verified operator/user docs and recorded release decision. |
+## Closed on 2026-12-31 as not needed or replaced
 
-**Required documentation owners:** #14 (schema), #15 (onboarding), #22 (pipeline/companion) and #23 (deployment/recovery/operations). These existing issues are reused and linked to their actual implementation dependencies.
-
-**Existing optional enhancement backlog:** #103, #105, #106, #110, #119–#131, #142 and #147 retain their approved scopes. They are not automatically all required to launch. Existing user-facing routes must pass #182 usability/security checks; unready new features stay disabled. #119 coordinates the persistent shell with #177; #106/#147 coordinate detail/visibility behavior with #178. No closed/merged work is revived. #185 owns required ESO-account signup, pairing and imported-roster behavior; #129/#131 polish that resulting baseline and must not retain manual character creation or optional-handle requirements.
-
-**Invariant gates:** authentic catalog/native observations only; Id64 decimal strings end-to-end; committed matching listings remain discoverable immediately; no removal by scan absence; local browser icons; official Lua hooks only. Production load fixtures remain isolated.
-
----
+#14, #22, #23, #103, #105, #106, #110, #120 to #131, #142, #176, #179. The reason is in a comment on each one.
 
 ## 🏆 Recently Completed / Merged
+- **`#508`** — `Say what to do when a request no longer exists` (Closed/Merged)
+- **`#506`** — `Note how pages hold their space while loading` (Closed/Merged)
+- **`#504`** — `Stop pages jumping while they load` (Closed/Merged)
+- **`#502`** — `Use plain words when a request can't be claimed` (Closed/Merged)
+- **`#500`** — `Keep what you were writing when the sign-in runs out` (Closed/Merged)
+- **`#498`** — `Say what to do when the connection drops` (Closed/Merged)
+- **`#496`** — `Use one word for the typical price` (Closed/Merged)
+- **`#494`** — `Open Prices on the server chosen in Settings` (Closed/Merged)
+- **`#492`** — `Keep what was paid for a bought piece` (Closed/Merged)
+- **`#489`** — `Say when prices of saved searches can't be loaded` (Closed/Merged)
+- **`#487`** — `Let browsers keep categories and price changes for a few minutes` (Closed/Merged)
+- **`#485`** — `Order the shopping list so nearby traders follow each other` (Closed/Merged)
+- **`#483`** — `Don't mark listings that turned out to be sold` (Closed/Merged)
+- **`#482`** — `Make the trader by trader view fit a phone on its side` (Closed/Merged)
+- **`#480`** — `Leave sold listings out of the prices beside the shopping list` (Closed/Merged)
+- **`#478`** — `Show on the home page what saved searches cost now` (Closed/Merged)
+- **`#476`** — `Mark listings a character needs in the price list` (Closed/Merged)
+- **`#474`** — `Follow the shopping list on a phone beside the game` (Closed/Merged)
+- **`#472`** — `Give each class's pages their own large mark` (Closed/Merged)
+- **`#470`** — `See everything a guild trader sells` (Closed/Merged)
+- **`#468`** — `Compare a needed piece with the one worn now` (Closed/Merged)
+- **`#466`** — `Show which prices moved this week` (Closed/Merged)
+- **`#464`** — `Plan a shopping trip for the gold you have` (Closed/Merged)
+- **`#462`** — `Show set bonuses filling up as pieces are bought` (Closed/Merged)
+- **`#460`** — `Say when a guild may have another trader by now` (Closed/Merged)
+- **`#458`** — `Count trait research as known once its time is up` (Closed/Merged)
+- **`#456`** — `Keep outgrown gear out of Good deals` (Closed/Merged)
+- **`#454`** — `Name the materials a bought piece still needs` (Closed/Merged)
+- **`#452`** — `Say when a listing is for a low level character` (Closed/Merged)
+- **`#450`** — `Replace outgrown gear at level 50` (Closed/Merged)
+- **`#447`** — `Only put gear the character can use on the shopping list` (Closed/Merged)
+- **`#445`** — `Don't ask people to buy weapons they wear on the other bar` (Closed/Merged)
+- **`#443`** — `Make "Fewest stops" really the fewest` (Closed/Merged)
+- **`#441`** — `Offer a next step where there are no orders or European listings` (Closed/Merged)
+- **`#439`** — `Keep pull request screenshots out of main` (Closed/Merged)
+- **`#436`** — `Slide the line under every row of choices` (Closed/Merged)
+- **`#434`** — `Slide shopping list pieces to their new trader` (Closed/Merged)
+- **`#432`** — `Put glyphs and materials under the gear on a build` (Closed/Merged)
+- **`#429`** — `Give sign-in and loading requests the same finish as the rest` (Closed/Merged)
+- **`#426`** — `Finish small details: phone categories, headings, menus` (Closed/Merged)
+- **`#424`** — `Show a page's shape while it loads` (Closed/Merged)
+- **`#422`** — `Show where a piece in the shopping list goes` (Closed/Merged)
+- **`#420`** — `Tie listings to the price line, and make price history easier to follow` (Closed/Merged)
+- **`#418`** — `Make a set's page easier to scan` (Closed/Merged)
+- **`#416`** — `Show which pieces belong to a set` (Closed/Merged)
+- **`#414`** — `Show that the category and class rows scroll on a phone` (Closed/Merged)
+- **`#412`** — `Make the trait research tables easier to follow` (Closed/Merged)
+- **`#410`** — `Make the item the center of a request's page` (Closed/Merged)
+- **`#408`** — `Lay out the build editor like the finished build` (Closed/Merged)
+- **`#406`** — `Show where each listing's price sits in the usual range` (Closed/Merged)
+- **`#404`** — `Show a build's gear at the top of the home page` (Closed/Merged)
+- **`#402`** — `Slide the menu line to the page you open` (Closed/Merged)
+- **`#401`** — `Make item quality and class easier to spot in lists` (Closed/Merged)
+- **`#399`** — `Put bought pieces into their gear slots` (Closed/Merged)
+- **`#396`** — `Carry item art from a list to where it opens` (Closed/Merged)
+- **`#394`** — `Open new pages at the top, and go back to the same place` (Closed/Merged)
+- **`#393`** — `Give each class its own moving background` (Closed/Merged)
+- **`#391`** — `Try again when a build doesn't load in the editor` (Closed/Merged)
+- **`#390`** — `Don't push buyers to confirm an order before it's sent` (Closed/Merged)
+- **`#387`** — `List the glyphs for pieces still to buy` (Closed/Merged)
+- **`#385`** — `Make the shopping list quicker to scan` (Closed/Merged)
+- **`#383`** — `Stop tables breaking words on tablets` (Closed/Merged)
+- **`#382`** — `Show who sells an item before its price history` (Closed/Merged)
+- **`#380`** — `Say when worn gear has a lower quality than the build` (Closed/Merged)
+- **`#378`** — `Correct what traits say, and tidy listing details` (Closed/Merged)
+- **`#377`** — `Let screen readers hear what buttons show` (Closed/Merged)
+- **`#374`** — `Only offer filters that fit the category` (Closed/Merged)
+- **`#372`** — `Show which trader sells the glyphs a build needs` (Closed/Merged)
+- **`#370`** — `Only mark requests as crafting when something has to be made` (Closed/Merged)
+- **`#368`** — `Fix cut-off and doubled text on phones` (Closed/Merged)
+- **`#366`** — `Say whether a character can change a wrong trait itself` (Closed/Merged)
+- **`#365`** — `Give shields armor traits and enchantments in the build editor` (Closed/Merged)
+- **`#362`** — `Compare enchantments on worn gear with the build` (Closed/Merged)
+- **`#361`** — `Only offer sets in slots they have pieces for` (Closed/Merged)
+- **`#359`** — `Edit a build, or start from someone else's` (Closed/Merged)
+- **`#357`** — `Say when a worn piece only needs its trait changed` (Closed/Merged)
+- **`#355`** — `Show when an order needs you, and post an old request again` (Closed/Merged)
+- **`#353`** — `Choose a set for several slots at once` (Closed/Merged)
+- **`#351`** — `Offer a request when a piece isn't for sale` (Closed/Merged)
+- **`#349`** — `Say what is left to buy beside Continue on the home page` (Closed/Merged)
+- **`#347`** — `Count two-handed weapons as two set pieces in builds` (Closed/Merged)
+- **`#345`** — `Use the same slot names everywhere, and help with an empty list` (Closed/Merged)
+- **`#343`** — `Making a build can save the wrong piece` (Closed/Merged)
+- **`#341`** — `Show where to go, the trait and the age of listings on phones` (Closed/Merged)
+- **`#339`** — `Plain wording on set pages and easier taps on phones` (Closed/Merged)
+- **`#337`** — `Show what each build costs in the lists` (Closed/Merged)
+- **`#335`** — `Keep the keyboard's place when a button disappears` (Closed/Merged)
+- **`#333`** — `Keep old requests and orders on screen while new ones load` (Closed/Merged)
+- **`#331`** — `Show new players how to add their characters` (Closed/Merged)
+- **`#329`** — `Don't tell signed-in people to sign in when the server is busy` (Closed/Merged)
+- **`#327`** — `Let people leave pieces out of a shopping list` (Closed/Merged)
+- **`#325`** — `Show order progress and current prices in My orders` (Closed/Merged)
+- **`#323`** — `Stop lists from flashing empty while they load` (Closed/Merged)
+- **`#320`** — `Give every page its own title` (Closed/Merged)
+- **`#317`** — `Show good deals on the home page` (Closed/Merged)
+- **`#315`** — `Suggest the closest names when a search finds nothing` (Closed/Merged)
+- **`#313`** — `Give empty and missing pages a way on` (Closed/Merged)
+- **`#311`** — `Say what each missing piece costs or where it comes from` (Closed/Merged)
+- **`#309`** — `Motion that answers what you do` (Closed/Merged)
+- **`#307`** — `Background: slow haze that takes the color of what you're viewing` (Closed/Merged)
+- **`#305`** — `Builds: pick a class by its emblem` (Closed/Merged)
+- **`#303`** — `Show an item tooltip when pointing at item art` (Closed/Merged)
+- **`#301`** — `Search: suggest items and sets while typing` (Closed/Merged)
+- **`#299`** — `Characters: show gear and research in the list` (Closed/Merged)
+- **`#297`** — `Trait research: a grid you can read at a glance` (Closed/Merged)
+- **`#284`** — `Bring the remaining pages up to the same standard` (Closed/Merged)
+- **`#283`** — `Turn the request form into a page` (Closed/Merged)
+- **`#282`** — `Turn the build editor into a page` (Closed/Merged)
+- **`#281`** — `Add set pages` (Closed/Merged)
+- **`#280`** — `Add item pages with a price history graph` (Closed/Merged)
+- **`#279`** — `Make the home page lead to gear shopping` (Closed/Merged)
+- **`#278`** — `Start gear shopping from a character` (Closed/Merged)
+- **`#277`** — `Turn build details into a page with a shopping list` (Closed/Merged)
+- **`#276`** — `Replace the Tools menu with direct links` (Closed/Merged)
+- **`#180`** — `[MODERATE] Decouple native watcher buffering and retry failed SavedVariables generations` (Closed/Merged)
+- **`#174`** — `[FEAT] Add verified account recovery and secure credential-change flows` (Closed/Merged)
+- **`#177`** — `[MINOR] Contain React rendering failures with accessible themed recovery` (Closed/Merged)
+- **`#173`** — `[MODERATE] Bound password work and catalog-icon downloads under public load` (Closed/Merged)
+- **`#172`** — `[MODERATE] Add bounded health probes, correlated logs, metrics and operational alerts` (Closed/Merged)
+- **`#171`** — `[MODERATE] Automate verified SQLite backups, off-host retention and restore drills` (Closed/Merged)
+- **`#169`** — `[FEAT] Ship a reproducible production web topology with persistent SQLite and HTTPS` (Closed/Merged)
+- **`#170`** — `[MINOR] Standardize supported runtimes and verify production release artifacts` (Closed/Merged)
+- **`#168`** — `[MODERATE] Add checksummed schema migrations and validated database baselines` (Closed/Merged)
+- **`#167`** — `[MODERATE] Separate secure browser sessions from scoped watcher credentials` (Closed/Merged)
+- **`#229`** — `Simplify the characters, gear and trait research pages` (Closed/Merged)
+- **`#147`** — `[FEAT] Rebuild Builds and Requests for scalable, accessible discovery` (Closed/Merged)
+- **`#228`** — `Fix build shopping results and unverified creator credits` (Closed/Merged)
+- **`#227`** — `Make marketplace search forgiving and fast` (Closed/Merged)
+- **`#226`** — `Keep price history and make deal ratings trustworthy` (Closed/Merged)
+- **`#222`** — `Clear the critical and high dependency advisories` (Closed/Merged)
+- **`#223`** — `Stop showing character gear and research to signed-out visitors` (Closed/Merged)
+- **`#225`** — `Rebuild the marketplace page as a compact price list` (Closed/Merged)
+- **`#224`** — `Make the site plain: remove the themed copy and decoration` (Closed/Merged)
+- **`#165`** — `[MODERATE] Verify production catalog provenance and remove unguarded starter inserts` (Closed/Merged)
+- **`#164`** — `[MODERATE] Enforce SQLite connection policy and exclusive write-transaction ownership` (Closed/Merged)
+- **`#221`** — `Fix the scan import: one bad record blocks every scan` (Closed/Merged)
+- **`#166`** — `[MODERATE] Correct frontend API origin configuration for same-origin web deployment` (Closed/Merged)
+- **`#163`** — `[MODERATE] Isolate password tests from server startup and configured databases` (Closed/Merged)
 - **`#162`** — `[CRITICAL] Prevent legacy scan uploads from reassigning character ownership` (Closed/Merged)
 - **`#119`** — `[MINOR] Refine navigation, settings, and account menus into a coherent application shell` (Closed/Merged)
 - **`#104`** — `[FEAT] Establish Tailwind v4 design tokens and incrementally migrate core UI` (Closed/Merged)
@@ -162,13 +240,6 @@ This living document provides the prioritized execution queue for both human mai
 - **`#24`** — `[CRITICAL] Purge synthetic mock data generator and enforce 100% data authenticity` (Merged in PR #33)
 - **`#7`** — `[FEAT] Interactive Character Profile & Anatomical Equipment Diagram Page` (Closed)
 
----
 
-## 🤖 Rules for Agents
-1. When asked to **"work on the next task"** or **"start top of the queue"**, **always fetch [Master Tracking Issue #35](https://github.com/Tamriel-Toolkit/ESO-Trade-Project/issues/35) via `issue_read`**.
-2. Locate the single item marked **`🟡 Next Up`** (Rank #1) and confirm no **Blocked By** prerequisite issues remain open.
-3. Follow the issue resolution workflow in [`.agents/skills/eso-trade-issue-implementer/SKILL.md`](file:///c:/Users/Blake/OneDrive/Desktop/ESO-Trade-Project/.agents/skills/eso-trade-issue-implementer/SKILL.md).
-4. Upon opening a Draft PR:
-   - Update Master Tracking Issue #35 on GitHub (mark completed item as `🟢 In Review (PR #X)` and promote next unblocked item to `🟡 Next Up`).
-   - Any items with unmerged prerequisites (`Blocked By`) MUST remain or be marked `🔴 Blocked`.
-   - Do NOT edit `.agents/PRIORITY_QUEUE.md` inside feature branches (avoids merge conflicts).
+---
+_Generated by [Claude Code](https://claude.ai/code)_
