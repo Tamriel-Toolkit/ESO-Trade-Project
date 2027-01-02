@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { RequestCard } from '../components/requests/RequestCard';
+import { requestUrl } from '../lib/requestForm';
 import RequestEditor from '../pages/RequestEditor';
 import { RequestBoard, RequestDetails } from '../pages/RequestBoard';
 import { MyOrders } from '../pages/MyOrders';
@@ -264,6 +265,27 @@ describe('request workflow parity', () => {
     set('textbox', 'Gold offer per item', '5000');
     fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
     await waitFor(() => expect(mocks.createTradeRequest.mock.lastCall[0]).toMatchObject({ request_type: 'CRAFTING', game_item_id: 12, trait_name: 'Sharpened', set_name: 'Deadly Strike', quantity: 1, quality: 4, level_req: 50, cp_req: 150 }));
+  });
+
+  it('opens with the item, trait, quality and server a link asked for', async () => {
+    const dagger = (game_item_id, trait_id, name = 'Deadly Dagger') => ({ game_item_id, name, category: 'Weapons', subcategory: 'Dagger', item_type: 'Weapon', rarity: 5, metadata: { trait_id, set: { name: 'Deadly Strike' } } });
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [dagger(10, 4), dagger(12, 7), dagger(20, 7, 'Deadly Dagger Pattern')] }) });
+    openEditor(requestUrl({ item_name: 'Deadly Dagger', trait_name: 'Sharpened', quality: 5 }, 'EU'));
+    expect(await screen.findByRole('combobox', { name: 'Trait' })).toHaveDisplayValue('Sharpened');
+    expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveDisplayValue('Legendary');
+    expect(screen.getByRole('combobox', { name: 'Server' })).toHaveDisplayValue('Europe');
+    // Another item can still be chosen.
+    fireEvent.click(screen.getByRole('button', { name: 'Change item' }));
+    expect(screen.getByRole('searchbox', { name: 'Item' })).toHaveValue('');
+  });
+
+  it('only types the name in when a link’s item isn’t certain', async () => {
+    const shield = (game_item_id, name) => ({ game_item_id, name, category: 'Weapons', subcategory: 'Shield', rarity: 4, metadata: {} });
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [shield(1, 'Deadly Shield of Oak'), shield(2, 'Deadly Shield of Ash')] }) });
+    openEditor('/requests/new?item=Deadly+Shield&trait=Nonsense&quality=99');
+    expect(screen.getByRole('searchbox', { name: 'Item' })).toHaveValue('Deadly Shield');
+    fireEvent.click(await screen.findByRole('button', { name: /Oak/ }));
+    expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveDisplayValue('Epic');
   });
 
   it('goes to the first match with Enter, so an item can be chosen from the keyboard', async () => {

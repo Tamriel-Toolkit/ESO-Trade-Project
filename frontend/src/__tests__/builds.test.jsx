@@ -233,6 +233,7 @@ describe('build page', () => {
     await user.click(screen.getByRole('button', { name: 'Show North America' }));
     await waitFor(() => expect(mocks.fetchBuildDeals.mock.lastCall[1].server).toBe('NA'));
     expect(await screen.findByText('None of the missing pieces are for sale in North America right now.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Request Deadly Dagger, Front bar' })).toHaveAttribute('href', expect.stringMatching(/^\/requests\/new\?server=NA&item=Deadly\+Dagger&trait=Precise/));
   });
 
   it('lets only the owner delete a build, after asking', async () => {

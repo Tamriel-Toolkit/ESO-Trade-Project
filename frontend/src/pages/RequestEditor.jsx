@@ -20,8 +20,9 @@ import "@/styles/build-editor.css";
 const SERVERS = { NA: "North America", EU: "Europe" };
 const whole = value => /^\d+$/.test(value) && Number(value) > 0;
 
-function ItemSearch({ inputRef, error, onPick }) {
-  const [query, setQuery] = useState("");
+/** `wanted` is a name from a link. It is picked by itself when exactly one item has that name. */
+function ItemSearch({ inputRef, error, wanted, onPick, onWanted }) {
+  const [query, setQuery] = useState(wanted);
   const [found, setFound] = useState(null);
   const words = query.trim();
   useEffect(() => {
@@ -33,7 +34,11 @@ function ItemSearch({ inputRef, error, onPick }) {
         const response = await apiFetch(`/api/items?search=${encodeURIComponent(words)}&limit=100`);
         if (!response.ok) throw new Error();
         const { items } = await response.json();
-        if (active) setFound({ items: groupItems(items || []).slice(0, 12) });
+        if (!active) return;
+        const groups = groupItems(items || []);
+        const same = groups.filter(({ name }) => name.toLowerCase() === wanted.toLowerCase());
+        if (words === wanted && same.length === 1) onWanted(same[0]);
+        else setFound({ items: groups.slice(0, 12) });
       } catch { if (active) setFound({ failed: true }); }
     }, 250);
     return () => { active = false; clearTimeout(timer); };
@@ -69,6 +74,7 @@ export default function RequestEditor() {
   const [handle, setHandle] = useState("");
   const [note, setNote] = useState("");
   const [sets, setSets] = useState([]);
+  const [wanted, setWanted] = useState(() => (params.get("item") || "").trim().slice(0, 100));
   const [errors, setErrors] = useState({});
   const [posting, setPosting] = useState(false);
   const fields = { item: useRef(null), quantity: useRef(null), offer: useRef(null), handle: useRef(null) };
@@ -83,8 +89,16 @@ export default function RequestEditor() {
     setErrors({});
     setTimeout(() => fields.offer.current?.focus());
   }
+  /** Fills in what the link asked for, as far as this item has it. */
+  function pickWanted(next) {
+    const choices = startingChoices(next);
+    const trait = params.get("trait"), quality = Number(params.get("quality"));
+    setItem(next);
+    setChoices({ ...choices, ...(TRAITS[next.kind]?.includes(trait) && { trait }), ...(QUALITY[quality] && { quality }) });
+  }
   function change() {
     setItem(null);
+    setWanted("");
     setTimeout(() => fields.item.current?.focus());
   }
   async function post(event) {
@@ -121,7 +135,7 @@ export default function RequestEditor() {
             {item ? <div className="order-item"><ItemSlot item={{ item_icon: item.icon_url, quality: choices.quality }} size="tile-small" />
               <div><b className={`quality-${choices.quality}`}>{item.name}</b><small>{[item.subcategory || item.category, item.set].filter(Boolean).join(", ")}</small></div>
               <button type="button" className="market-link" onClick={change}>Change item</button></div>
-              : <ItemSearch inputRef={fields.item} error={errors.item} onPick={pick} />}
+              : <ItemSearch inputRef={fields.item} error={errors.item} wanted={wanted} onPick={pick} onWanted={pickWanted} />}
             {item && <div className="request-choices">
               {gear && <MarketSelect label="Trait" value={choices.trait} options={["None", ...TRAITS[item.kind]]} onChange={trait => choose({ trait })} />}
               <MarketSelect label="Quality" value={String(choices.quality)} options={QUALITY} onChange={quality => choose({ quality: Number(quality) })} />

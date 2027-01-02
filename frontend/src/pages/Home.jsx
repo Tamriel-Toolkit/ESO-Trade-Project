@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useTitle } from '../hooks/useTitle';
-import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } from '../api/api';
+import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings, fetchTradeRequests } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import { lastShopping } from '../lib/shoppingMemory';
 import { itemUrl } from '../lib/marketplaceFilters';
@@ -10,6 +10,7 @@ import Gold from '../components/Gold';
 import { ItemSlot } from '../components/builds/GearSheet';
 import { BuildCost, useBuildCosts } from '../components/builds/BuildCost';
 import { GearStrip } from '../components/builds/PieceCount';
+import { requestSpecs, totalOffer } from '../lib/requests';
 import { MarketTable } from '../components/MarketOffer';
 import ItemSearch from '../components/ItemSearch';
 import CategoryTabs from '../components/CategoryTabs';
@@ -95,6 +96,28 @@ function GoodDeals() {
   </section>;
 }
 
+/** What other players are asking for. Hidden while nobody is. */
+function OpenRequests({ server }) {
+  const [requests, setRequests] = useState([]);
+  useEffect(() => {
+    let active = true;
+    setRequests([]);
+    fetchTradeRequests({ server, status: 'OPEN', limit: 6, sort: 'newest' })
+      .then(result => { if (active) setRequests(result?.requests || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [server]);
+  if (!requests.length) return null;
+  return <section aria-labelledby="requests-title">
+    <div className="home-heading"><h2 id="requests-title">Players want to buy</h2><Link to={`/requests?server=${server}`}>All requests</Link></div>
+    <ul className="home-deals home-requests">{requests.map(request => <li key={request.id}>
+      <ItemSlot item={{ item_icon: request.icon_url, quality: request.quality }} size="tile" />
+      <Link className={`quality-${request.quality || 1}`} to={`/requests/${request.id}`}>{request.quantity > 1 && `${request.quantity.toLocaleString()} × `}{request.item_name}</Link>
+      <b><Gold value={totalOffer(request)} /></b>
+      <small>{requestSpecs(request).slice(1, 3).join(', ')}</small>
+    </li>)}</ul>
+  </section>;
+}
+
 export default function Home() {
   useTitle('');
   const navigate = useNavigate();
@@ -142,6 +165,7 @@ export default function Home() {
       </section>
       <GearShopping />
       {hasListings && <GoodDeals />}
+      <OpenRequests server={serverLocation} />
       {recent.length > 0 && <section aria-labelledby="recent-title">
         <div className="home-heading"><h2 id="recent-title">Newest listings</h2>
           <Link to={`/marketplace?${new URLSearchParams(market)}`}>See all</Link></div>

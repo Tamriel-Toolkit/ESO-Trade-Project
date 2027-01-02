@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import Gold from "@/components/Gold";
 import { bySource, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
+import { requestUrl } from "@/lib/requestForm";
 import { markedSlots, saveMarkedSlots } from "@/lib/shoppingMemory";
 import { ItemSlot } from "./GearSheet";
 
@@ -77,10 +78,11 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
       <button type="button" className="market-secondary" onClick={() => onServer("NA")}>Show North America</button></div>
       : <p className="shopping-empty">None of the missing pieces are for sale in North America right now.</p>)}
     {leftOut.length > 0 && <section className="shopping-rest"><h3>Left out</h3>
-      <ul>{leftOut.map(slot => <li key={slot.slot_id} className="is-left-out"><span>{slot.item_name}</span><small>{slot.slot_name}</small>
+      <ul>{leftOut.map(slot => <li key={slot.slot_id} className="has-action"><span>{slot.item_name}</span><small>{slot.slot_name}</small>
         <button type="button" className="market-link" aria-label={`Put back ${slot.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}>Put back</button></li>)}</ul></section>}
     {plan.notListed.length > 0 && <section className="shopping-rest"><h3>Not listed right now</h3>
-      <ul>{plan.notListed.map(slot => <li key={slot.slot_id}><Link to={buildMarketplaceUrl({ ...itemAt.get(slot.slot_id), trait_name: "" }, server)}>{slot.item_name}</Link><small>{slot.slot_name}{slot.wanted_trait && `, ${slot.wanted_trait}`}</small></li>)}</ul></section>}
+      <ul>{plan.notListed.map(slot => <li key={slot.slot_id} className="has-action"><Link to={buildMarketplaceUrl({ ...itemAt.get(slot.slot_id), trait_name: "" }, server)}>{slot.item_name}</Link><small>{slot.slot_name}{slot.wanted_trait && `, ${slot.wanted_trait}`}</small>
+        <Link className="market-link" aria-label={`Request ${slot.item_name}, ${slot.slot_name}`} to={requestUrl({ item_name: slot.item_name, trait_name: slot.wanted_trait, quality: itemAt.get(slot.slot_id)?.quality }, server)}>Request it</Link></li>)}</ul></section>}
     {plan.notSold.length > 0 && <section className="shopping-rest"><h3>Can’t be bought</h3>
       <ul>{bySource(plan.notSold).map(([place, pieces]) => <li key={place}><span>{place}</span><small>{pieces.map(slot => slot.item_name).join(", ")}</small></li>)}</ul></section>}
   </>;

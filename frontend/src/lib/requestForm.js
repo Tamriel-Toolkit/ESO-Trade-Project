@@ -36,6 +36,14 @@ export function startingChoices(item) {
 
 export const itemId = (item, choices) => item.byTrait[choices.trait] || item.game_item_id;
 
+/** A new request with the item already chosen. */
+export function requestUrl({ item_name, trait_name, quality }, server) {
+  const params = new URLSearchParams({ server, item: item_name });
+  if (trait_name) params.set("trait", trait_name);
+  if (quality) params.set("quality", quality);
+  return `/requests/new?${params}`;
+}
+
 /** What the server stores. */
 export function requestPayload({ item, choices, server, offer, handle, note }) {
   const gear = Boolean(item.kind);

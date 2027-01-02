@@ -53,7 +53,8 @@ describe('item page', () => {
     api.fetchItemMarket.mockResolvedValueOnce(answer({ variants: [], chosen: null, history: [], listings: [], total: 0, builds: [] }));
     const first = open();
     expect(await screen.findByText(/Nobody has shared a listing/)).toBeVisible();
-    expect(screen.getByText('None for sale right now.')).toBeVisible();
+    expect(screen.getByText(/^None for sale right now/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Request it from other players' })).toHaveAttribute('href', expect.stringMatching(/^\/requests\/new\?server=NA&item=/));
     first.unmount();
     api.fetchItemMarket.mockResolvedValueOnce(answer({ chosen: null, history: [], listings: [], total: 0 }));
     const second = open('/items/5?quality=1');
