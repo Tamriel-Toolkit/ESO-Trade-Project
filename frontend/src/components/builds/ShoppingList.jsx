@@ -16,7 +16,7 @@ function daysAgo(seconds) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, items, server, onServer }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, items, glyphs, server, onServer }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -40,7 +40,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
   }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(shoppingText(title, plan, bought));
+      await navigator.clipboard.writeText(shoppingText(title, plan, bought, glyphs));
       setCopied("Copied");
     } catch { setCopied("Couldn’t copy the list."); }
   }

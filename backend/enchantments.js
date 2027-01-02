@@ -90,7 +90,11 @@ async function glyphsNeeded(diffs, { dbAll, server, level }) {
     const items = await dbAll(`SELECT game_item_id, ${plain} AS name FROM items WHERE game_item_id IN (SELECT game_item_id FROM listing_names) AND ${plain} IN (SELECT value FROM json_each(?))`, [names]);
     if (items.length) {
         const ids = JSON.stringify(items.map(item => item.game_item_id));
-        const offers = await dbAll(`SELECT o.game_item_id, MIN(o.price) AS price FROM (${offersSql(server, 'SELECT value FROM json_each(?)')}) o GROUP BY o.game_item_id ORDER BY price`, [ids, ids]);
+        // With MIN, SQLite takes the other columns from the cheapest row.
+        const offers = await dbAll(`WITH best AS (
+                SELECT o.id, o.game_item_id, o.location, MIN(o.price) AS price FROM (${offersSql(server, 'SELECT value FROM json_each(?)')}) o GROUP BY o.game_item_id
+            ) SELECT best.game_item_id, best.price, best.location, COALESCE(n.guild_name, l.guild_name) AS guild_name FROM best
+            LEFT JOIN native_listing_observations n ON n.id = -best.id LEFT JOIN guild_trader_listings l ON l.id = best.id ORDER BY best.price`, [ids, ids]);
         const nameOf = new Map(items.map(item => [item.game_item_id, item.name]));
         for (const glyph of glyphs.values()) glyph.offer = offers.find(offer => nameOf.get(offer.game_item_id) === glyph.name.toLowerCase()) || null;
     }
