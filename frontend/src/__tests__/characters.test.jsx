@@ -94,8 +94,14 @@ describe('characters', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t compare builds');
     view.unmount();
     mocks.fetchCharacterProfile.mockResolvedValueOnce({ success: false, error: 'Character not found.' });
+    const missing = open('/characters/1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No such character');
+    expect(screen.getByRole('link', { name: 'See your characters' })).toHaveAttribute('href', '/characters');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    missing.unmount();
+    mocks.fetchCharacterProfile.mockResolvedValueOnce({ success: false, error: 'The server is busy.' });
     open('/characters/1');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Character not found.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server is busy.');
     mocks.fetchCharacterProfile.mockResolvedValue({ success: true, character: CHARACTERS[1], slots: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/No gear yet/)).toBeVisible();

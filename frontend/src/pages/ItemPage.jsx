@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { fetchItemMarket } from "@/api/api";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import Missing from "@/components/Missing";
 import { useTint } from "@/components/Backdrop";
 import RecoveryBoundary from "@/components/RecoveryBoundary";
 import { ItemSlot } from "@/components/builds/GearSheet";
@@ -74,7 +75,8 @@ export default function ItemPage() {
     <Navbar />
     <main className="exchange-container item-page">
       <Link to="/marketplace" className="market-link">All prices</Link>
-      {error && !loading ? <div role="alert" className="market-message"><h1>Couldn’t open this item</h1><p>{error}</p>
+      {error === "Item not found." && !loading ? <Missing title="No such item" text="The link may be wrong. Search for the item by name." />
+        : error && !loading ? <div role="alert" className="market-message"><h1>Couldn’t open this item</h1><p>{error}</p>
         <button type="button" className="market-secondary" onClick={() => { setState({}); setAttempt(value => value + 1); }}>Try again</button></div>
         : !item ? <p role="status">Loading item…</p> : <div className="item-columns" aria-busy={loading}>
           <section className="item-card" aria-labelledby="item-name">

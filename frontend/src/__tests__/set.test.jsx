@@ -52,7 +52,8 @@ it('says when a set can’t be bought, isn’t known or didn’t load', async ()
   first.unmount();
   api.fetchSetMarket.mockResolvedValueOnce({ success: false, error: 'Set not found.' });
   const second = open('/sets/Tset');
-  expect(await screen.findByRole('link', { name: 'Search for “Tset”' })).toHaveAttribute('href', '/marketplace?search=Tset');
+  expect(await screen.findByRole('heading', { name: 'No set with that name' })).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('Tset');
   second.unmount();
   api.fetchSetMarket.mockResolvedValueOnce({ success: false, error: 'Offline' });
   open();
