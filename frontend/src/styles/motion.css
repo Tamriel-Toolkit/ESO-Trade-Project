@@ -53,6 +53,10 @@
 .ledger .is-done h3 { opacity: .6; }
 .ledger :is(h3, .ledger-name, small, .ledger-price, .item-slot) { transition: opacity .25s, text-decoration-color .25s; }
 
+/* While making a build, a chosen piece goes into its slot. Copied gear does so slot by slot. */
+.editor-row .item-slot img { animation: put-on .3s cubic-bezier(.2, .8, .3, 1) backwards; }
+.is-filling .item-slot img { animation-delay: calc(var(--order) * 40ms); }
+
 /* Each price drops onto the line, the cheapest first. */
 .price-track .price-usual { transform-origin: left; animation: widen .35s ease-out; }
 .price-track i { animation: drop .28s calc(.15s + var(--order) * 45ms) ease-in backwards; }

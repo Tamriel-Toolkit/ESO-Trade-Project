@@ -21,13 +21,13 @@ import "@/styles/build-editor.css";
 const NOT_LOADED = "Couldn’t load that build.";
 const GROUPS = [["Armor", "armor"], ["Jewelry", "jewelry"], ["Weapons", "weapon"]];
 
-function PieceRow({ slot, piece, set, weights, blocked, onPick, onChange, onClear }) {
+function PieceRow({ slot, order, piece, set, weights, blocked, onPick, onChange, onClear }) {
   const kind = pieceKind(slot, piece?.weapon_type);
   const select = (name, key, options) => <select className="market-input" aria-label={`${slot.label} ${name}`} value={piece[key]} onChange={event => onChange({ [key]: event.target.value })}>
     {[...new Set([...options, piece[key]])].map(option => <option key={option}>{option}</option>)}</select>;
   if (blocked) return <li className="editor-row is-blocked"><ItemSlot size="tile-small" /><p><small>{slot.label}</small>Not used with a two-handed weapon</p></li>;
-  return <li className={piece ? "editor-row" : "editor-row is-empty"}>
-    <ItemSlot item={piece} size="tile-small" />
+  return <li className={piece ? "editor-row" : "editor-row is-empty"} style={{ "--order": order }}>
+    <ItemSlot key={piece?.item_icon} item={piece} size="tile-small" />
     <button type="button" id={`slot-${slot.slot_id}`} className="editor-set" onClick={onPick} aria-label={piece ? undefined : `Choose a set for ${slot.label}`}>
       <small>{slot.label}{piece && <span className="sr-only">, </span>}</small><span className={piece && `quality-${piece.quality}`}>{piece ? piece.set_name : "Choose a set"}</span>{piece && set && !setFits(set, slot) ? <small className="editor-error">This set has no piece here</small> : piece?.is_tradeable === 0 && <small>Can’t be bought</small>}{piece && <span className="sr-only">, change set</span>}</button>
     {piece && <>
@@ -57,6 +57,7 @@ export default function BuildEditor() {
   const [errors, setErrors] = useState({});
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [filling, setFilling] = useState(true); // Many slots at once, which fill one after the other.
   const titleRef = useRef(null);
   const saved = useRef(false);
 
@@ -118,6 +119,7 @@ export default function BuildEditor() {
     const pieces = { ...draft.pieces };
     for (const slot of slots) pieces[slot.slot_id] = newPiece(slot, set, pieces);
     change({ pieces });
+    setFilling(false);
     setPicking(null);
     for (const slot of slots) resolve(slot, pieces[slot.slot_id]);
   }
@@ -138,6 +140,7 @@ export default function BuildEditor() {
     const { pieces, left } = piecesFromCharacter(result.slots || [], sets);
     const count = Object.keys(pieces).length;
     if (!count) { setNote(`${character.name} wears no set pieces.`); return; }
+    setFilling(true);
     setDraft(current => ({ ...current, pieces, class: CLASSES.includes(character.class) ? character.class : current.class }));
     setErrors({});
     setNote(`Copied ${count} ${count === 1 ? "piece" : "pieces"} from ${character.name}.${left ? ` ${left} without a set ${left === 1 ? "was" : "were"} left out.` : ""}`);
@@ -216,12 +219,12 @@ export default function BuildEditor() {
             onChange={value => replaceWith(characters.find(({ id }) => String(id) === value))} />}</div>
         <p role="status" className="market-detail-note">{note}{note === NOT_LOADED && <> <button type="button" className="market-link" onClick={() => { setNote(""); setAttempt(value => value + 1); }}>Try again</button></>}</p>
         {errors.gear && <p role="alert" className="editor-error">{errors.gear}</p>}
-        {GROUPS.map(([title, kind]) => <section key={kind} className="editor-group">
+        <div className={filling ? "editor-groups is-filling" : "editor-groups"}>{GROUPS.map(([title, kind]) => <section key={kind} className={`editor-group is-${kind}`}>
           <h3>{title}</h3>
           <datalist id={`enchantments-${kind}`}>{ENCHANTMENTS[kind].map(name => <option key={name} value={name} />)}</datalist>
-          <ul>{SLOTS.filter(slot => slot.kind === kind).map(slot => <PieceRow key={slot.slot_id} slot={slot} piece={draft.pieces[slot.slot_id]} blocked={isBlocked(slot, draft.pieces)}
+          <ul>{SLOTS.filter(slot => slot.kind === kind).map(slot => <PieceRow key={slot.slot_id} slot={slot} order={SLOTS.indexOf(slot)} piece={draft.pieces[slot.slot_id]} blocked={isBlocked(slot, draft.pieces)}
             set={setOf(draft.pieces[slot.slot_id])} weights={setOf(draft.pieces[slot.slot_id])?.allowed_weights || WEIGHTS} onPick={() => setPicking(slot)} onChange={patch => edit(slot, patch)} onClear={() => clear(slot)} />)}</ul>
-        </section>)}
+        </section>)}</div>
         <div className="editor-save">
           <div><b>{chosen.length} of {places} pieces</b>
             <small>{used.length ? counts.map(({ name, count, note }) => `${count} ${name}${note && ` (${note})`}`).join(", ") : !buildId && "Your draft is kept on this device."}</small>
