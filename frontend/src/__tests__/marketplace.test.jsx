@@ -19,7 +19,7 @@ vi.mock('../components/theme-provider', () => ({
   },
 }));
 // Keep the removed catalog helper as a mock-only tripwire: this page must never call it.
-vi.mock('../api/api', () => ({ fetchTaxonomy: vi.fn(), fetchMarketListings: vi.fn(), fetchCatalogItems: vi.fn(), clearAllListings: vi.fn(), fetchSavedSearches: vi.fn(), createSavedSearch: vi.fn(), setSavedSearchPinned: vi.fn(), deleteSavedSearch: vi.fn() }));
+vi.mock('../api/api', () => ({ fetchSearchSuggestions: vi.fn().mockResolvedValue({ success: true, sets: [], items: [] }), fetchTaxonomy: vi.fn(), fetchMarketListings: vi.fn(), fetchCatalogItems: vi.fn(), clearAllListings: vi.fn(), fetchSavedSearches: vi.fn(), createSavedSearch: vi.fn(), setSavedSearchPinned: vi.fn(), deleteSavedSearch: vi.fn() }));
 
 // Existing native observation read from the isolated SQLite copy on 7 September 2026.
 // No fabricated listings are inserted into the application or a database.
@@ -53,7 +53,7 @@ describe('bookmark and history synchronization', () => {
     expect(api.fetchMarketListings).toHaveBeenCalledExactlyOnceWith({ limit: 20, offset: 0, platform: 'PC', server: 'NA', sort: 'newest' });
     expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('');
-    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('');
     expect(screen.queryByLabelText('Remove set filter')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ ...original, offset: 20 });
@@ -66,21 +66,21 @@ describe('bookmark and history synchronization', () => {
     const user = userEvent.setup();
     openMarket('/marketplace', <HistoryControls />);
     await screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
-    await user.type(screen.getByRole('searchbox'), 'deadly ring{Enter}');
+    await user.type(screen.getByRole('combobox', { name: 'Item or set name' }), 'deadly ring{Enter}');
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(currentParams().get('search')).toBe('deadly ring');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Quality' }), '4');
     expect(currentParams().get('rarity')).toBe('4');
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
-    expect(screen.getByRole('searchbox')).toHaveValue('deadly ring');
+    expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('deadly ring');
     expect(currentParams().has('rarity')).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
-    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Forward', exact: true }));
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(currentParams().toString()).toBe('server=NA&platform=PC');
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
-    expect(screen.getByRole('searchbox')).toHaveValue('deadly ring');
+    expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('deadly ring');
   });
 
   it('removes exact equipment chips and saves/restores the effective deal threshold independently of preferences', async () => {
@@ -639,7 +639,7 @@ describe('marketplace release states', () => {
   it('keeps a multilingual draft editable and submits a single normalized search', async () => {
     const user = userEvent.setup();
     openMarket();
-    const input = screen.getByRole('searchbox');
+    const input = screen.getByRole('combobox', { name: 'Item or set name' });
     await user.click(input);
     await user.paste('  Épée de  glace  ');
     expect(input).toHaveValue('  Épée de  glace  ');

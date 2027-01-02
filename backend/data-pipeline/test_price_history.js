@@ -169,3 +169,27 @@ test('a set page gives the cheapest offer of each piece in each trait', async t 
     assert.equal((await get('No such set')).status, 404);
     assert.equal((await fetch(`${base}/api/sets/x/market?server=XX`)).status, 400);
 });
+
+test('search suggestions find sets and listed items, each item once at its lowest price', async t => {
+    const { sandbox, base, listing, send } = await fixture(t);
+    const item = (id, name, rarity = 5) => query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata) VALUES (?, ?, 'Apparel', 'Light Armor', ?, '{}')`, [id, name, rarity]);
+    await item(910001, "Hat of the Order's Wrath^n");
+    await item(910002, "Hat of the Order's Wrath^n");
+    await item(910003, "Order's Wrath Gr\u00e2ce");
+    await item(910004, "Order's Wrath Unlisted");
+    const sell = (id, price, extra) => listing(price, { game_item_id: id, item_name: 'Hat', trait_id: 0, ...extra });
+    await send([sell(910001, 500), sell(910002, 200), sell(910003, 900)]);
+    const get = (q, more = '') => fetch(`${base}/api/search/suggestions?q=${encodeURIComponent(q)}${more}`).then(async response => ({ status: response.status, body: await response.json() }));
+    const { body } = await get('wrath orders');
+    assert.ok(body.sets.some(set => set.name === "Order's Wrath"));
+    assert.deepEqual(body.items.map(row => [row.name, row.game_item_id, row.price, row.offers]),
+        [["Order's Wrath Gr\u00e2ce", 910003, 900, 1], ["Hat of the Order's Wrath", 910002, 200, 2]].sort((a, b) => b[3] - a[3]));
+    assert.deepEqual((await get('orders wrath')).body.items.map(row => row.game_item_id), [910003, 910002], 'names that start with the words come first');
+    assert.deepEqual((await get('grace')).body.items.map(row => row.game_item_id), [910003]);
+    assert.deepEqual((await get('orders wrath', '&server=EU')).body.items.map(row => row.price), [null, null]);
+    for (const short of ['', 'a', "'", '%%']) assert.deepEqual((await get(short)).body, { success: true, sets: [], items: [] });
+    assert.ok(!JSON.stringify(body).includes('@Seller'));
+    assert.equal((await get('ring', '&server=XX')).status, 400);
+    assert.equal((await get('x'.repeat(161))).status, 400);
+    assert.equal((await get('ring', '&q=again')).status, 400);
+});
