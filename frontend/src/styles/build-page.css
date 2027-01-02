@@ -12,6 +12,12 @@
 .build-columns h2 { font-size: 28px; }
 .build-columns > :first-child { grid-column: 2; grid-row: 1; }
 .build-columns > :last-child { grid-column: 1; grid-row: 1; }
+/* Glyphs and materials sit under the gear, beside the rest of a long shopping list. */
+.build-columns:has(> .build-upgrades) { grid-template-rows: auto 1fr; }
+.build-columns:has(> .build-upgrades) > :first-child { grid-row: 1 / span 2; }
+.build-upgrades { grid-column: 1; grid-row: 2; }
+.build-upgrades > div:has(section + section) { columns: 320px; column-gap: 24px; }
+.build-upgrades .shopping-rest { margin: 0; padding-top: 12px; break-inside: avoid; }
 .build-sets { margin: 2px 0 14px; font-size: 16px; color: var(--muted-foreground); }
 
 .build-sets a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 3px; }
@@ -113,7 +119,7 @@
 .build-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 28px; }
 @media (max-width: 1080px) {
   .build-columns { grid-template-columns: minmax(0, 1fr); }
-  .build-columns > :is(:first-child, :last-child) { grid-column: 1; grid-row: auto; }
+  .build-columns > :is(:first-child, :last-child, .build-upgrades), .build-columns:has(> .build-upgrades) > :first-child { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 640px) {
   .gear-sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
