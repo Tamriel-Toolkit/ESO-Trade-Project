@@ -31,6 +31,7 @@ it('groups the pieces as worn and links each to its cheapest offer', async () =>
   expect(within(armor[0]).getByRole('link')).toHaveAttribute('href', '/items/9?server=NA');
   expect(section('Weapons').getByRole('link')).toHaveTextContent('Bow');
   expect(screen.getByRole('status')).toHaveTextContent('2 of 4 pieces for sale');
+  expect(within(screen.getByRole('list', { name: 'Set bonuses' })).getByRole('listitem')).toHaveTextContent('2 items: Adds Health');
   expect(screen.getByRole('link', { name: 'Healer' })).toHaveAttribute('href', '/builds/3');
 });
 

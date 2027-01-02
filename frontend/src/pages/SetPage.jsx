@@ -32,9 +32,17 @@ function group(pieces) {
   return [...armor, ["Jewelry", jewelry], ["Weapons", weapons], ["Other", pieces.filter(piece => !placed.has(piece))]].filter(([, list]) => list.length);
 }
 
-function Piece({ piece, offer, server, sold }) {
+/** "(2 items) Adds Health" as a large 2 beside what it gives. */
+function Bonus({ text }) {
+  const [, pieces, perfected, gives] = text.match(/^\((\d+) (perfected )?items?\)\s*([^]*)$/) || [];
+  if (!pieces) return <li>{renderEsoFormattedText(text)}</li>;
+  return <li><b>{pieces}<span className="sr-only">{` ${perfected || ""}${pieces === "1" ? "item" : "items"}: `}</span></b>
+    <p>{perfected && <small aria-hidden="true">Perfected</small>}{renderEsoFormattedText(gives)}</p></li>;
+}
+
+function Piece({ piece, offer, server, sold, order }) {
   const label = WEAPON[piece.weapon_type] || SLOT[piece.equip_type] || piece.item_subcategory;
-  return <li className={offer ? undefined : "is-unlisted"}>
+  return <li className={offer ? undefined : "is-unlisted"} style={{ "--order": order }}>
     <ItemSlot item={{ ...piece, quality: offer?.quality || piece.item_rarity }} size="tile" />
     <Link to={offer ? itemUrl(offer, server) : `/items/${piece.game_item_id}?server=${server}`}>{label}<span className="sr-only">, {piece.item_name}{offer && `, ${QUALITY[offer.quality]}`}</span></Link>
     {offer ? <><span className="piece-price"><Gold value={offer.price} /></span><small>{offer.trait_name || "No trait"}</small><small>{offer.location || "Unknown location"}</small></>
@@ -80,7 +88,7 @@ export default function SetPage() {
           <header className="set-heading">
             <div><h1>{set.name}</h1>
               <p>{NAMED.includes(set.category) && `${set.category} set. `}{set.is_tradeable ? "Can be bought." : "Can’t be bought. Comes from:"} {set.source}</p></div>
-            <ul aria-label="Set bonuses">{set.bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>
+            <ul aria-label="Set bonuses">{set.bonuses.map((bonus, index) => <Bonus key={index} text={bonus} />)}</ul>
           </header>
           {Boolean(set.is_tradeable && pieces.length) && <div className="set-choices">
             <MarketSelect label="Trait" empty="Any" value={trait} options={traits} onChange={value => change("trait", value)} />
@@ -88,9 +96,9 @@ export default function SetPage() {
             <p role="status">{listed} of {pieces.length} pieces for sale{trait && ` with ${trait}`}</p>
           </div>}
           {!pieces.length && <p className="set-empty">No pieces of this set are known yet.</p>}
-          <div className="set-pieces">{group(pieces).map(([title, list]) => <section key={title}>
+          <div className="set-pieces">{group(pieces).map(([title, list]) => <section key={title} style={{ "--count": list.length }}>
             <h2>{title}</h2>
-            <ul>{list.map(piece => <Piece key={piece.item_name} piece={piece} offer={offerFor(piece)} server={server} sold={set.is_tradeable} />)}</ul>
+            <ul>{list.map((piece, index) => <Piece key={piece.item_name} order={index} piece={piece} offer={offerFor(piece)} server={server} sold={set.is_tradeable} />)}</ul>
           </section>)}</div>
           {builds.length > 0 && <section className="item-builds set-builds" aria-labelledby="builds-title">
             <h2 id="builds-title">Used in these builds</h2>

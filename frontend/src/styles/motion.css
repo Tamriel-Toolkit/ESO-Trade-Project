@@ -51,6 +51,7 @@
 /* On the home page the gear goes into its slots one piece after the other. */
 .gear-board-slots img { animation: put-on .3s calc(var(--order) * 40ms) cubic-bezier(.2, .8, .3, 1) backwards; }
 @keyframes put-on { from { opacity: 0; transform: scale(1.5); } }
+.set-pieces .item-slot img { animation: put-on .3s calc(var(--order) * 30ms) cubic-bezier(.2, .8, .3, 1) backwards; }
 
 /* Bought pieces are crossed off. */
 .ledger :is(h3, .ledger-name, .ledger-price) { text-decoration: line-through transparent; transition: text-decoration-color .25s; }
