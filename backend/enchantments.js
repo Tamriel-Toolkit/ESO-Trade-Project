@@ -71,16 +71,25 @@ function neededEnchantment(target, worn, recorded) {
 }
 
 /** The glyphs a character needs for the pieces it already wears, each with the slots and the cheapest offer. */
-async function glyphsNeeded(diffs, { dbAll, server, level }) {
+function glyphsNeeded(diffs, options) {
     // Gear saved before the addon recorded enchantments has none at all, which says nothing.
     const recorded = diffs.some(diff => clean(diff.equipped_item?.enchantment_description));
+    return glyphsFor(diffs.filter(diff => diff.status === 'matched')
+        .map(diff => ({ slot_id: diff.slot_id, needed: neededEnchantment(diff.target_item, diff.equipped_item, recorded) })), options);
+}
+
+/** The glyphs for pieces still to get. Listings don't say what a piece is enchanted with, so each one counts. */
+function glyphsToAdd(pieces, options) {
+    return glyphsFor(pieces.map(({ target_item: target }) => ({ slot_id: target.slot_id, needed: neededEnchantment(target, {}, true) })), options);
+}
+
+function glyphsFor(pieces, { dbAll, server, level }) {
     const glyphs = new Map();
-    for (const diff of diffs) {
-        const needed = diff.status === 'matched' && neededEnchantment(diff.target_item, diff.equipped_item, recorded);
+    for (const { slot_id, needed } of pieces) {
         if (!needed) continue;
         const name = needed.glyph ? `${level >= 50 ? 'Truly Superb ' : ''}${needed.glyph}` : needed.wanted;
         const glyph = glyphs.get(name) || { name, wanted: needed.wanted, slots: [], offer: null };
-        glyph.slots.push(diff.slot_id);
+        glyph.slots.push(slot_id);
         glyphs.set(name, glyph);
     }
     return addOffers([...glyphs.values()], { dbAll, server });
@@ -106,4 +115,4 @@ async function addOffers(entries, { dbAll, server }) {
     return entries;
 }
 
-module.exports = { addOffers, glyphsNeeded, kindOf, neededEnchantment };
+module.exports = { addOffers, glyphsNeeded, glyphsToAdd, kindOf, neededEnchantment };

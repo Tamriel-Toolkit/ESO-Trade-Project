@@ -109,6 +109,18 @@ describe('build page', () => {
     expect(screen.queryByRole('button', { name: 'Delete build' })).not.toBeInTheDocument();
   });
 
+  it('lists the glyphs for pieces still to get, without the ones left out', async () => {
+    mocks.fetchBuildDeals.mockResolvedValue({ success: true, deals_by_slot: [needed({}, offer()), needed({ slot_id: 10, slot_name: 'Ring 2' }, offer({ id: 2 }))],
+      glyphs: [{ name: 'Glyph of Magicka Recovery', slots: [9, 10], offer: { game_item_id: 44, price: 700, location: 'Mournhold', guild_name: 'Glyph Guild' } }] });
+    open();
+    const list = (await screen.findByRole('heading', { name: 'Glyphs to add' })).closest('section');
+    expect(list.querySelector('li')).toHaveTextContent('Glyph of Magicka RecoveryRing 1, Ring 2Mournhold, Glyph Guildfrom 700g each');
+    await userEvent.click(screen.getByRole('button', { name: /^Leave out .*Ring 2/ }));
+    expect(list.querySelector('li')).toHaveTextContent('Glyph of Magicka RecoveryRing 1Mournhold, Glyph Guildfrom 700g');
+    await userEvent.click(screen.getByRole('button', { name: /^Leave out .*Ring 1/ }));
+    expect(list).not.toBeInTheDocument();
+  });
+
   it('says once when a trader was seen, unless its pieces differ', async () => {
     const day = days => Date.now() / 1000 - days * 86400;
     deals(needed({}, offer()), needed({ slot_id: 10, slot_name: 'Ring 2' }, offer({ id: 2 })),

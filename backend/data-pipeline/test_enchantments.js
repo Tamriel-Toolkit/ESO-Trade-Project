@@ -73,6 +73,10 @@ test('a build page names the glyphs a character needs, with the cheapest one for
         { name: 'Dreugh Wax', slots: [0, 2], offer: { game_item_id: 710004, price: 4500, location: 'City', guild_name: 'Guild' } }]);
     assert.equal((await call('GET', `${path}?server=EU`)).body.glyphs[0].offer, null);
     assert.equal((await call('GET', `${path}?server=XX`)).status, 400);
+    // Pieces still to get need theirs too, but one worn with another trait keeps what it has.
+    const deals = async query => (await call('GET', `/api/builds/${build.id}/deals?${query}`)).body.glyphs.map(({ name, slots, offer }) => [name, slots, offer?.price]);
+    assert.deepEqual(await deals(`character_id=${character_id}`), [['Truly Superb Glyph of Magicka', [16], 700]]);
+    assert.deepEqual(await deals('server=NA'), [['Truly Superb Glyph of Magicka', [0, 2, 3, 6, 16], 700]]);
     await query(sandbox.dbPath, 'UPDATE characters SET level = 20 WHERE id = ?', [character_id]);
     assert.deepEqual((await call('GET', path)).body.glyphs[0], { name: 'Glyph of Magicka', wanted: 'Max Magicka', slots: [2, 3], offer: null }, 'a glyph this strong needs level 50');
 });
