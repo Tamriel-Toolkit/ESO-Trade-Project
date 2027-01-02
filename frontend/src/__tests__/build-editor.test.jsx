@@ -13,7 +13,8 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/components/ui/navbar', () => ({ default: () => <nav /> }));
 
 const set = (name, changes) => ({ name, category: 'Crafted / Overland', is_tradeable: 1, source: 'Crafted', bonuses: ['(5 items) Adds Health'], allowed_weights: ['Light', 'Medium', 'Heavy'], icon_url: 'x.png', ...changes });
-const SETS = [set("Order's Wrath"), set('Deadly Strike', { allowed_weights: ['Medium'] }), set('Zaan', { category: 'Monster', is_tradeable: 0, source: 'Undaunted' })];
+const SETS = [set("Order's Wrath"), set('Deadly Strike', { allowed_weights: ['Medium'] }), set('Zaan', { category: 'Monster', is_tradeable: 0, source: 'Undaunted', only: { slots: ['head', 'shoulders'], weapons: [] } }),
+  set('Long Shot', { category: 'Arena / Special', is_tradeable: 0, source: 'Arena', only: { slots: [], weapons: ['Bow'] } }), set('Pale Ring', { category: 'Mythic', is_tradeable: 0, source: 'Antiquities', only: { slots: ['ring'], weapons: [] } })];
 const Address = () => { const { pathname, search } = useLocation(); return <output aria-label="Address">{pathname + search}</output>; };
 const open = (path = '/builds/new') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/builds/new" element={<BuildEditor />} /><Route path="/builds/:buildId/edit" element={<BuildEditor />} /><Route path="*" element={<p>Elsewhere</p>} /></Routes><Address /></MemoryRouter>);
 async function choose(slot, name) {
@@ -218,4 +219,31 @@ it('asks before replacing an unfinished build', async () => {
   open('/builds/new?from=8');
   await waitFor(() => expect(window.confirm).toHaveBeenCalled());
   expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('Mine');
+});
+
+it('only offers a slot the sets that have a piece for it', async () => {
+  const offered = async slot => {
+    await userEvent.click(screen.getByRole('button', { name: `Choose a set for ${slot}` }));
+    await within(screen.getByRole('dialog')).findByRole('button', { name: /Deadly Strike/ });
+    const names = within(screen.getByRole('dialog')).getAllByRole('listitem').map(row => row.querySelector('b').textContent);
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    return names.filter(name => !["Order's Wrath", 'Deadly Strike'].includes(name));
+  };
+  open();
+  expect([await offered('Head'), await offered('Feet'), await offered('Necklace'), await offered('Ring 2'), await offered('Front bar'), await offered('Front bar, off hand')])
+    .toEqual([['Zaan'], [], [], ['Pale Ring'], ['Long Shot'], []]);
+  await userEvent.click(screen.getByRole('button', { name: 'Choose a set for Feet' }));
+  expect([...field('Kind').options].map(option => option.textContent)).toEqual(['Any', 'Can be bought', 'Crafted or overland']);
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await choose('Back bar', 'Long Shot');
+  expect([...field('Back bar weapon').options].map(option => option.value)).toEqual(['Bow']);
+});
+
+it('points out a piece an older build has that doesn’t exist', async () => {
+  const old = saved();
+  old.items[1].set_name = 'Zaan';
+  mocks.fetchBuildById.mockResolvedValue({ success: true, build: old });
+  open('/builds/8/edit');
+  expect(await screen.findByText('This set has no piece here')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Change set for Chest, now Zaan' })).toHaveTextContent('This set has no piece here');
 });

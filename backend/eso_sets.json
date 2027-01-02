@@ -434,9 +434,9 @@
   {
     "id": 120,
     "name": "Arms of Infernace",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(3 items) Adds 3-129 Weapon and Spell Damage"
@@ -461,9 +461,9 @@
   {
     "id": 121,
     "name": "Arms of the Ancestors",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(3 items) Adds 34-1487 Offensive Penetration"
@@ -1149,9 +1149,9 @@
   {
     "id": 381,
     "name": "Broken Soul",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Adds 28-1206 Maximum Health"
@@ -1252,9 +1252,9 @@
   {
     "id": 316,
     "name": "Caustic Arrow",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Increases your Weapon and Spell Damage by |cffffff7-330|r against targets affected by your Poison Arrow."
@@ -1280,9 +1280,9 @@
   {
     "id": 365,
     "name": "Chaotic Whirlwind",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you cast Whirlwind while in combat, you gain a stack of Chaotic Whirlwind for |cffffff5|r seconds, granting you |cffffff5|r% Movement Speed per stack, up to a maximum of |cffffff5|r times. While Chaotic Whirlwind is active, you gain |cffffff6|r Weapon and Spell Damage for every |cffffff1|r% bonus Movement Speed you have, up to a maximum of |cffffff450|r.  \n\nAt 5 stacks, the duration doubles but cannot be refreshed."
@@ -1423,9 +1423,9 @@
   {
     "id": 367,
     "name": "Concentrated Force",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Every second cast of Force Shock will always apply the Burning, Concussion, and Chilled status effects. The Force Shock casts must be made within |cffffff5|r seconds of each other for this effect to occur."
@@ -1571,9 +1571,9 @@
   {
     "id": 371,
     "name": "Cruel Flurry",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you deal damage with Flurry, your single target damage over time abilities used within |cffffff5|r seconds gain |cffffff39-1690|r Weapon and Spell Damage."
@@ -1598,9 +1598,9 @@
   {
     "id": 373,
     "name": "Crushing Wall",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Increases the damage Wall of Elements deals by |cffffff29-1250|r."
@@ -1877,9 +1877,9 @@
   {
     "id": 364,
     "name": "Defensive Position",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you reflect or absorb a spell projectile with Defensive Posture, you restore |cffffff51-2200|r Magicka. If Defensive Posture expires without reflecting or absorbing a spell projectile, you restore |cffffff153-6600|r Magicka instead."
@@ -1919,9 +1919,9 @@
   {
     "id": 317,
     "name": "Destructive Impact",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Reduces the cost of Destructive Touch by |cffffff10|r% and increases your Weapon and Spell Damage by |cffffff13-600|r for |cffffff4|r seconds after activating it."
@@ -1961,9 +1961,9 @@
   {
     "id": 363,
     "name": "Disciplined Slash",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you deal damage with Reverse Slash, you generate up to |cffffff12|r Ultimate based on how much execute bonus damage it dealt."
@@ -2475,9 +2475,9 @@
   {
     "id": 557,
     "name": "Executioner's Blade",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Hidden Blade deals up to |cffffff250|r% more damage to targets under |cffffff100|r% Health when you are standing behind them.\n\nRestores |cffffff1890|r Stamina if the target was below |cffffff50|r% Health."
@@ -2709,9 +2709,9 @@
   {
     "id": 562,
     "name": "Force Overflow",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Casting Force Siphon on a target within |cffffff15|r meters of you causes a surge of magical energy to tether between you for |cffffff10|r seconds. While the tether persists and you remain in range, you and allies in the tether restore |cffffff4-175|r Magicka and Stamina every |cffffff1|r second. This effect can occur once every |cffffff10|r seconds."
@@ -2736,9 +2736,9 @@
   {
     "id": 559,
     "name": "Frenzied Momentum",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) While Momentum is active, casting Stamina abilities while in combat generates a stack of Frenzied Momentum for |cffffff20|r seconds, increasing your Weapon and Spell Damage by |cffffff0-30|r up to |cffffff10|r times.  After 5 or more stacks, your next Heavy Attack consumes all stacks and releases a violent explosion of energy around you, dealing |cffffff1084|r Physical Damage to all enemies within |cffffff8|r meters, scaling off the higher of your Weapon or Spell Damage."
@@ -2808,9 +2808,9 @@
   {
     "id": 411,
     "name": "Gallant Charge",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Reduces the cost of Shield Charge by |cffffff25|r% and reduces the cost of your next non-Shield Charge One Handed and Shield ability cast within |cffffff3|r seconds by |cffffff100|r%."
@@ -2977,9 +2977,9 @@
   {
     "id": 318,
     "name": "Grand Rejuvenation",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) The initial heal of Grand Healing invigorates you and group members affected for |cffffff6|r seconds, restoring |cffffff5-224|r Magicka and Stamina every |cffffff2|r seconds."
@@ -4609,9 +4609,9 @@
   {
     "id": 416,
     "name": "Mender's Ward",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Steadfast Ward applies Major Vitality to your target for |cffffff4|r seconds, increasing their healing received and damage shield strength by |cffffff12|r%."
@@ -4621,9 +4621,9 @@
   {
     "id": 369,
     "name": "Merciless Charge",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Activating Critical Charge stirs up a barbarous lust for battle within you for |cffffff18|r seconds, increasing your damage done with direct damage attacks by |cffffff1|r%, up to a maximum of |cffffff12|r%. This effect scales off the higher of your Weapon or Spell Damage."
@@ -6401,9 +6401,9 @@
   {
     "id": 366,
     "name": "Piercing Spray",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you deal damage with Arrow Spray, you cause enemies hit to have |cffffff153-6600|r less Armor against Bow attacks for |cffffff10|r seconds."
@@ -6501,9 +6501,9 @@
   {
     "id": 560,
     "name": "Point-Blank Snipe",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Increases your damage done with Snipe based on how close you are to your target.  \n\nMax Damage:  |cffffff33|r% at |cffffff3|r meters.\nMinimum Damage: |cffffff5|r% at |cffffff18.5|r meters."
@@ -6558,9 +6558,9 @@
   {
     "id": 374,
     "name": "Precise Regeneration",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When your Regeneration critically strikes, you restore |cffffff12-558|r Magicka. This effect cannot occur from simultaneous critical strikes."
@@ -6622,9 +6622,9 @@
   {
     "id": 314,
     "name": "Puncturing Remedy",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you deal damage with Puncture, you heal for |cffffff2230|r Health and gain Spell and Physical Resistance equal to the amount of healing or over healing done for |cffffff5|r seconds. The healing scales off your Max Health."
@@ -6679,9 +6679,9 @@
   {
     "id": 412,
     "name": "Radial Uppercut",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Uppercut deals |cffffff45|r% of its damage to all enemies near your primary target."
@@ -6748,9 +6748,9 @@
   {
     "id": 370,
     "name": "Rampaging Slash",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you deal damage with Low Slash, your next fully-charged Heavy Attack used within |cffffff5|r seconds restores |cffffff885|r Magicka and Stamina."
@@ -7942,9 +7942,9 @@
   {
     "id": 413,
     "name": "Spectral Cloak",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Activating Blade Cloak while in combat allows you to gain Spectral Cloak whenever Blade Cloak deals damage for |cffffff2|r seconds, reducing your damage taken and increasing your damage done by |cffffff6|r%."
@@ -8162,9 +8162,9 @@
   {
     "id": 315,
     "name": "Stinging Slashes",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Twin Slashes deals |cffffff209|r more damage for each hit of the initial attack and bleed. This effect scales off the higher of your Weapon or Spell Damage."
@@ -8305,9 +8305,9 @@
   {
     "id": 675,
     "name": "Stormweaver's Cavort",
-    "category": "Arena / Special",
+    "category": "Mythic",
     "is_tradeable": 0,
-    "source": "Arena or special reward",
+    "source": "Antiquities",
     "num_bonuses": 2,
     "bonuses": [
       "(1 item) Adds 300 Magicka Recovery",
@@ -8671,9 +8671,9 @@
   {
     "id": 116,
     "name": "The Destruction Suite",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(3 items) Adds 34-1487 Armor"
@@ -8893,9 +8893,9 @@
   {
     "id": 372,
     "name": "Thunderous Volley",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Increases the damage Volley deals by |cffffff10-430|r each tick. This bonus increases by |cffffff4-191|r every time Volley ticks, up to a maximum of |cffffff8|r times."
@@ -8933,9 +8933,9 @@
   {
     "id": 368,
     "name": "Timeless Blessing",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you cast Blessing of Protection, the cost of your Magicka and Stamina healing abilities are reduced by |cffffff21|r% for |cffffff3|r seconds."
@@ -8960,9 +8960,9 @@
   {
     "id": 313,
     "name": "Titanic Cleave",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Increases the direct damage Cleave deals by |cffffff36-1550|r for each enemy in its cone."
@@ -9133,9 +9133,9 @@
   {
     "id": 118,
     "name": "Treasures of the Earthforge",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(3 items) Adds 34-1487 Armor"
@@ -9596,9 +9596,9 @@
   {
     "id": 694,
     "name": "Velothi Ur-Mage's Amulet",
-    "category": "Arena / Special",
+    "category": "Mythic",
     "is_tradeable": 0,
-    "source": "Arena or special reward",
+    "source": "Antiquities",
     "num_bonuses": 2,
     "bonuses": [
       "(1 item) Adds 1650 Offensive Penetration",
@@ -9744,9 +9744,9 @@
   {
     "id": 414,
     "name": "Virulent Shot",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Scatter Shot applies a damage over time effect that deals |cffffff65|r% of your initial attack as Poison Damage every |cffffff2|r seconds for |cffffff4|r seconds. The duration increases if you are farther away from your target to a maximum of |cffffff12|r seconds."
@@ -9771,9 +9771,9 @@
   {
     "id": 558,
     "name": "Void Bash",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) When you deal damage with Power Bash, you apply Call of the Void to yourself for |cffffff2|r seconds. Enemies within |cffffff12|r meters are immediately pulled to you.\n\nAfter Call of the Void ends, you apply Major Maim to enemies in the area for |cffffff10|r seconds, reducing their damage done by |cffffff10|r%.  This effect can occur once every |cffffff13|r seconds."
@@ -10024,9 +10024,9 @@
   {
     "id": 415,
     "name": "Wild Impulse",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Reduce the cost of Impulse by |cffffff10|r%. Impulse places lingering elemental damage on your targets, dealing |cffffff605|r Flame, |cffffff605|r Shock, and |cffffff605|r Frost Damage over |cffffff8|r seconds. Each element ticks once over the duration and its damage scales off the higher of your Weapon or Spell Damage."
@@ -10186,9 +10186,9 @@
   {
     "id": 561,
     "name": "Wrath of Elements",
-    "category": "Mythic",
+    "category": "Arena / Special",
     "is_tradeable": 0,
-    "source": "Antiquities",
+    "source": "Arena or special reward",
     "num_bonuses": 1,
     "bonuses": [
       "(2 items) Casting Weakness to Elements on a target within |cffffff15|r meters of you causes a surge of elemental energy to tether between you for |cffffff10|r seconds.  While the tether persists, enemies touching the tether take |cffffff331|r Flame Damage, |cffffff331|r Shock Damage, or |cffffff331|r Frost Damage every |cffffff1|r second, which increases by |cffffff1|r% each time it deals damage, up to |cffffff20|r%. This effect can occur once every |cffffff10|r seconds, and scales off the higher of your Weapon or Spell Damage."

@@ -36,15 +36,16 @@ export const EMPTY_DRAFT = { title: "", description: "", class: "Arcanist", role
 /** An off hand can't be used beside a two-handed weapon. */
 export const isBlocked = (slot, pieces) => slot.pairedWith !== undefined && TWO_HANDED.includes(pieces[slot.pairedWith]?.weapon_type);
 
-export const weaponsFor = slot => (slot.pairedWith === undefined ? WEAPONS.filter(name => name !== "Shield") : WEAPONS.slice(0, 5));
+/** The weapons a slot can hold, and that the set has when one is given. */
+export const weaponsFor = (slot, set) => (slot.pairedWith === undefined ? WEAPONS.filter(name => name !== "Shield") : WEAPONS.slice(0, 5)).filter(name => !set?.only || set.only.weapons.includes(name));
 
 /** Other slots a set can go in at the same time: empty ones, and those with the set that is being replaced. */
 export const moreSlots = (slot, pieces) => SLOTS.filter(other => other.slot_id !== slot.slot_id && !isBlocked(other, pieces)
   && (!pieces[other.slot_id] || pieces[other.slot_id].set_name === pieces[slot.slot_id]?.set_name));
 
-const MONSTER_SLOTS = [0, 3];
-/** Monster sets are only a head and shoulders, and only one mythic can be worn. */
-export const setFits = (set, slot) => set.category !== "Monster" || MONSTER_SLOTS.includes(slot.slot_id);
+/** Whether a set has a piece for a slot. `only` lists what it has, and is left out when that is everything or unknown. */
+export const setFits = (set, slot) => !set.only || (slot.kind === "weapon" ? weaponsFor(slot, set).length > 0 : set.only.slots.includes(slot.worn.replace(/\d$/, "")));
+/** The slots a set goes in when several are chosen. Only one mythic can be worn. */
 export const slotsForSet = (set, slot, more) => [slot, ...(set.category === "Mythic" ? [] : more.filter(other => setFits(set, other)))];
 
 /** A new piece of a set, with the trait and enchantment of the last similar piece. */
@@ -58,7 +59,7 @@ export function newPiece(slot, set, pieces) {
     set_name: set.name, is_tradeable: set.is_tradeable, source_location: set.source, item_name: "", item_icon: set.icon_url, quality: old.quality || 4,
     trait_name: old.trait_name || like.trait_name || TRAITS[slot.kind][0], enchantment: old.enchantment ?? like.enchantment ?? ENCHANTMENTS[slot.kind][0],
     ...(slot.kind === "armor" ? { armor_weight: weight } : {}),
-    ...(slot.kind === "weapon" ? { weapon_type: old.weapon_type || "Dagger" } : {}),
+    ...(slot.kind === "weapon" ? { weapon_type: weaponsFor(slot, set).includes(old.weapon_type) ? old.weapon_type : weaponsFor(slot, set)[0] || "Dagger" } : {}),
   };
 }
 
