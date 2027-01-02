@@ -87,13 +87,13 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
   .market-links a { font-size: 18px; }
 }
 
-/* Sharing: the steps, numbered like a recipe, and what leaves your PC. */
+/* Setup steps, numbered like a recipe, and what leaves your PC. */
 .text-page.share-page > .share-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: clamp(28px, 6vw, 80px); max-width: none; margin-top: 24px; }
-.share-page ol { padding: 0; list-style: none; counter-reset: step; }
-.share-page li { counter-increment: step; display: grid; grid-template-columns: 56px minmax(0, 1fr); margin: 0; padding-block: 16px; border-top: 1px solid var(--border); }
-.share-page li::before { content: counter(step); grid-row: 1 / 3; font: 400 46px/1 var(--title); color: var(--primary); }
-.share-page li h2 { font-size: 23px; }
-.share-page li p { margin: 2px 0 0; color: var(--muted-foreground); }
+ol.steps { padding: 0; list-style: none; counter-reset: step; }
+.steps > li { counter-increment: step; display: grid; grid-template-columns: 56px minmax(0, 1fr); margin: 0; padding-block: 16px; border-top: 1px solid var(--border); }
+.steps > li::before { content: counter(step); grid-row: 1 / 3; font: 400 46px/1 var(--title); color: var(--primary); }
+.steps :is(h2, h3) { font: 400 23px/1.25 var(--title); }
+.steps > li > p { margin: 2px 0 0; color: var(--muted-foreground); }
 .share-page aside { padding: 20px; background: var(--card); border: 1px solid var(--border-accent); }
 .share-page aside h2 { margin-bottom: 10px; font-size: 24px; }
 .share-page dt { font-weight: 600; }

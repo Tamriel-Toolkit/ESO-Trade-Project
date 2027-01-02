@@ -4,8 +4,8 @@ import { changeGameAccount, fetchGameAccounts, restoreCharacter } from '@/api/ap
 const people = count => `${count} ${count === 1 ? 'character' : 'characters'}`;
 const SERVERS = { NA: 'North America', EU: 'Europe' };
 
-/** ESO accounts the uploader found, around the character list. Nothing from one appears on the site until its owner adds it here. */
-export function GameAccounts({ version, onChange, children }) {
+/** ESO accounts the uploader found, around the character list. `setup` shows when there is nothing to list or confirm. Nothing from one appears on the site until its owner adds it here. */
+export function GameAccounts({ version, onChange, setup, children }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,8 @@ export function GameAccounts({ version, onChange, children }) {
     else setError(result.error);
     setBusy(false);
   };
-  if (!data) return <>{error && <p role="alert" className="game-account-error">{error}</p>}{children}</>;
+  if (!data) return <>{error && <p role="alert" className="game-account-error">{error}</p>}{setup || children}</>;
+  const waiting = data.accounts.some(account => account.status === 'waiting');
   const linked = data.accounts.filter(account => account.status === 'linked');
   const name = account => `${account.account_name} (${SERVERS[account.server]})`;
   const connect = account => run(() => changeGameAccount(account.id, 'connect'));
@@ -44,7 +45,7 @@ export function GameAccounts({ version, onChange, children }) {
       <div><button type="button" className="market-secondary" disabled={busy} onClick={() => connect(account)}>Yes, add {people(account.characters.length)}</button>
         {button('Not mine', account.account_name, () => run(() => changeGameAccount(account.id, 'ignore')))}</div>
     </section>)}
-    {children}
+    {setup ? !waiting && setup : children}
     {list('ESO accounts', data.accounts.filter(account => account.status !== 'waiting').map(account => <li key={account.id}>
       <span>{name(account)}<small>{account.status === 'linked' ? `Character list from ${new Date(account.roster_at * 1000).toLocaleDateString()}` : 'Not connected'}</small></span>
       {account.status === 'linked'

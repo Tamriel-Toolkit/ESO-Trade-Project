@@ -8,6 +8,7 @@ import { deleteCharacter, fetchCharacters } from "@/api/api";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
+import AddCharacters from "@/components/character/AddCharacters";
 import { GameAccounts } from "@/components/character/GameAccounts";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { ALLIANCES, CLASSES, characterFacts, utcDate } from "@/lib/characters";
@@ -44,6 +45,12 @@ export default function CharacterManager() {
   }, [user?.id, load]);
 
   const changed = () => { load(); setVersion(current => current + 1); };
+  // A failed look says nothing, so the steps and a key made there stay on screen.
+  const look = useCallback(async () => {
+    const result = await fetchCharacters();
+    if (result?.success) setCharacters(result.characters);
+    setVersion(current => current + 1);
+  }, []);
   const remove = async character => {
     if (!window.confirm(`Remove ${character.name}? This also removes its gear and research from the site.`)) return;
     const result = await deleteCharacter(character.id);
@@ -63,7 +70,7 @@ export default function CharacterManager() {
         {user && <Link to="/traits" className="market-link">Trait research</Link>}
       </div>
       {!user ? <SignInFirst title="Sign in to see your characters">They come from the game, with their gear and trait research.</SignInFirst> : <>
-        <GameAccounts version={version} onChange={changed}>
+        <GameAccounts version={version} onChange={changed} setup={characters && !characters.length && !error && <AddCharacters onReturn={look} />}>
         {characters?.length > 1 && <section className="market-controls character-filters" aria-label="Filter characters">
           <MarketSelect label="Class" empty="Any" value={filters.class} options={CLASSES} onChange={value => setFilters({ ...filters, class: value })} />
           <MarketSelect label="Alliance" empty="Any" value={filters.alliance} options={ALLIANCES} onChange={alliance => setFilters({ ...filters, alliance })} />
@@ -82,8 +89,8 @@ export default function CharacterManager() {
             {character.research?.known > 0 ? <><span aria-hidden="true"><i style={{ width: `${100 * character.research.known / character.research.total}%` }} /></span>{character.research.known} of {character.research.total} traits</> : "Trait research"}</Link>
           <div className="character-sync"><small>{character.last_sync_at ? `Last sync ${utcDate(character.last_sync_at)?.toLocaleDateString()}` : "Never synced"}</small>
             <button type="button" className="market-link" aria-label={`Remove ${character.name}`} onClick={() => remove(character)}>Remove</button></div>
-        </li>)}</ul> : !error && <div className="market-message"><h2>{filtered ? "No matching characters" : "No characters yet"}</h2>
-          <p>{filtered ? "Remove a filter to see the rest." : "Play with the ESOTrade addon on and keep the scan uploader running. Your characters show up here after you log out or type /reloadui."}</p></div>)}
+        </li>)}</ul> : !error && <div className="market-message"><h2>No matching characters</h2>
+          <p>Remove a filter to see the rest.</p></div>)}
         </GameAccounts>
       </>}
     </main>

@@ -84,6 +84,18 @@ it('lets a signed-in person continue or start from a character', async () => {
   expect(screen.getByRole('link', { name: /Continue.*Most to buy.*for First Hero/ })).toHaveAttribute('href', '/builds/2?character=7');
 });
 
+it('tells a signed-in person without characters how to add them, but not when they couldn’t be loaded', async () => {
+  auth.user = { id: 1 };
+  fetchCharacters.mockResolvedValue({ success: true, characters: [] });
+  const view = render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(await screen.findByRole('link', { name: 'Add your characters' })).toHaveAttribute('href', '/characters');
+  view.unmount();
+  fetchCharacters.mockResolvedValue({ success: false, characters: [] });
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  await screen.findByText('Most to buy');
+  expect(screen.queryByRole('link', { name: 'Add your characters' })).toBeNull();
+});
+
 it('still works when builds can’t be loaded', async () => {
   fetchBuilds.mockRejectedValue(new Error('offline'));
   render(<MemoryRouter><Home /></MemoryRouter>);

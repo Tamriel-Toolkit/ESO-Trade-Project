@@ -138,6 +138,7 @@ a.row-open { display: inline-flex; align-items: center; }
 .settings-row select { min-height: 42px; min-width: 0; padding: 6px 8px; border: 1px solid var(--input); background: var(--recess); color: var(--foreground); }
 .market-dialog > .settings-status { font-size: 15px; margin-top: 14px; }
 .upload-keys { margin-block: 16px 12px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 16px; }
+.upload-keys.is-plain { margin-block: 2px 0; padding-top: 0; border-top: 0; }
 .upload-keys h3 { font-weight: 600; }
 .upload-keys p { margin-block: 4px 10px; font-size: 15px; color: var(--muted-foreground); }
 .upload-keys p[role="alert"] { color: var(--foreground); }

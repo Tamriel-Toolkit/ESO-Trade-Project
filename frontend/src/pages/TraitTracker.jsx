@@ -96,8 +96,8 @@ export function TraitTracker() {
       {!user ? <SignInFirst title="Sign in to see your research">The ESOTrade addon adds what each character knows.</SignInFirst>
         : error ? <div role="alert" className="market-message"><h2>Couldn’t load your research</h2><p>{error}</p>
           <button className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
-          : characters && !characters.length ? <div className="market-message"><h2>No characters yet</h2><p>Add a character, or sync with the ESOTrade addon.</p>
-            <Link to="/characters" className="market-secondary character-sign-in">Characters</Link></div>
+          : characters && !characters.length ? <div className="market-message"><h2>No characters yet</h2><p>Research comes from the game, together with your characters.</p>
+            <Link to="/characters" className="market-secondary character-sign-in">Add your characters</Link></div>
             : !research ? <p role="status" className="market-status">Loading research…</p> : <>
               <section className="market-controls character-filters" aria-label="Character and server">
                 <MarketSelect label="Character" value={String(selected.id)} options={Object.fromEntries(characters.map(character => [character.id, character.name]))} onChange={character => update({ character })} />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -13,6 +13,7 @@ import TraitTracker from '../pages/TraitTracker';
 
 const mocks = vi.hoisted(() => ({
   user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), fetchClosestBuilds: vi.fn(), deleteCharacter: vi.fn(),
+  fetchUploadKeys: vi.fn(), createUploadKey: vi.fn(),
   fetchGameAccounts: vi.fn(), changeGameAccount: vi.fn(), restoreCharacter: vi.fn(),
   fetchCharacterTraits: vi.fn(), fetchTraitMarketMatches: vi.fn(),
 }));
@@ -48,6 +49,8 @@ beforeEach(() => {
   mocks.fetchCharacterProfile.mockReset().mockResolvedValue({ success: true, character: CHARACTERS[0], slots: SLOTS });
   mocks.fetchClosestBuilds.mockReset().mockResolvedValue({ success: true, total: 7, builds: [{ id: 3, title: 'Radiant Healer', role: 'Healer', worn: 2, total: 13, can_buy: 4 }] });
   mocks.fetchGameAccounts.mockReset().mockResolvedValue({ success: true, eso_handle: '@Ann', accounts: [], removed: [] });
+  mocks.fetchUploadKeys.mockReset().mockResolvedValue({ success: true, keys: [] });
+  mocks.createUploadKey.mockReset().mockResolvedValue({ success: true, secret: 'upload_first' });
   mocks.changeGameAccount.mockReset().mockResolvedValue({ success: true });
   mocks.restoreCharacter.mockReset().mockResolvedValue({ success: true });
   mocks.deleteCharacter.mockReset().mockResolvedValue({ success: true });
@@ -185,10 +188,50 @@ describe('characters', () => {
     mocks.fetchCharacters.mockResolvedValueOnce({ success: false, characters: [] });
     open('/characters');
     expect(await screen.findByRole('alert')).toBeVisible();
-    expect(screen.queryByText('No characters yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add your characters')).not.toBeInTheDocument();
     mocks.fetchCharacters.mockResolvedValueOnce({ success: true, characters: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No characters yet')).toBeVisible();
+    expect(await screen.findByText('Add your characters')).toBeVisible();
+  });
+});
+
+describe('a player without characters', () => {
+  const back = async () => { await act(async () => { window.dispatchEvent(new Event('focus')); }); };
+  beforeEach(() => mocks.fetchCharacters.mockResolvedValue({ success: true, characters: [] }));
+
+  it('sees every step, makes a key there, and keeps it on screen when looking again fails', async () => {
+    open('/characters');
+    const steps = within(await screen.findByRole('region', { name: 'Add your characters' }));
+    expect(steps.getAllByRole('heading', { level: 3 }).map(step => step.textContent)).toEqual(['Install the addon', 'Make an upload key', 'Start the uploader', 'Play a character']);
+    expect(steps.getByRole('link', { name: 'pick a build' })).toHaveAttribute('href', '/builds');
+    await waitFor(() => expect(steps.getByRole('button', { name: 'New key' })).toBeEnabled());
+    await userEvent.click(steps.getByRole('button', { name: 'New key' }));
+    mocks.fetchCharacters.mockResolvedValue({ success: false });
+    await back();
+    expect(screen.getByDisplayValue('upload_first')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sees characters or an account to confirm on coming back, without the steps', async () => {
+    const view = open('/characters');
+    await screen.findByText('Add your characters');
+    mocks.fetchCharacters.mockResolvedValue({ success: true, characters: CHARACTERS });
+    await back();
+    expect(await screen.findByText('First Hero')).toBeVisible();
+    expect(screen.queryByText('Add your characters')).toBeNull();
+    view.unmount();
+    mocks.fetchCharacters.mockResolvedValue({ success: true, characters: [] });
+    open('/characters');
+    await screen.findByText('Add your characters');
+    mocks.fetchGameAccounts.mockResolvedValue({ success: true, eso_handle: '@Ann', removed: [], accounts: [{ id: 4, account_name: '@Ann', server: 'NA', status: 'waiting', characters: ['New One'], existing: [] }] });
+    await back();
+    expect(await screen.findByRole('button', { name: 'Yes, add 1 character' })).toBeVisible();
+    expect(screen.queryByText('Add your characters')).toBeNull();
+  });
+
+  it('is sent there from trait research', async () => {
+    open('/traits');
+    expect(await screen.findByRole('link', { name: 'Add your characters' })).toHaveAttribute('href', '/characters');
   });
 });
 
