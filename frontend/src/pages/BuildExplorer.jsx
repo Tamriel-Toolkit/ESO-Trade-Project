@@ -32,7 +32,7 @@ function BuildRow({ build, cost, search, onOpen }) {
       <Link id={id} className="row-open" to={`/builds/${build.id}`} state={{ fromBuilds: search }} onClick={() => onOpen(id)}>{build.title}</Link>
       <GearStrip pieces={build.pieces} />
     </td>
-    <td role="cell" className="cell-class">{build.class === "All" ? "Any class" : build.class}</td>
+    <td role="cell" className="cell-class"><ClassEmblem name={build.class} />{build.class === "All" ? "Any class" : build.class}</td>
     <td role="cell" className="cell-role">{build.role}</td>
     <td role="cell" className="cell-sets">{build.sets?.join(", ") || "–"}</td>
     <td role="cell" className="cell-cost">{!total ? "–" : cost ? <BuildCost cost={cost} /> : `${build.tradeable_items} of ${total} can be bought`}</td>

@@ -40,7 +40,7 @@
 .gear-piece dt { color: var(--muted-foreground); }
 .gear-piece .market-link { display: inline-flex; margin-left: 74px; }
 
-.item-slot { width: 56px; height: 56px; display: grid; place-items: center; flex-shrink: 0; background: radial-gradient(circle at 50% 35%, var(--surface-elevated), var(--recess) 75%); border: 1px solid var(--border-accent); box-shadow: inset 0 0 0 1px var(--recess); }
+.item-slot { width: 56px; height: 56px; display: grid; place-items: center; flex-shrink: 0; background: var(--slot-wash), radial-gradient(circle at 50% 35%, var(--surface-elevated), var(--recess) 75%); border: 1px solid var(--border-accent); box-shadow: inset 0 0 0 1px var(--recess); }
 .item-slot img { width: 50px; height: 50px; object-fit: contain; }
 .item-slot.is-small { width: 40px; height: 40px; }
 .item-slot.is-small img { width: 36px; height: 36px; }

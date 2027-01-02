@@ -31,7 +31,7 @@ The site should read like a tool made by a player and look like it belongs next 
 The reference is ESO's own inventory, guild store and item tooltips.
 
 - Titles (`h1`, `h2`) use Goudy Bookletter 1911. Everything else, including item names and prices, uses Sofia Sans Semi Condensed. Both are served from our own site under the SIL Open Font License; the license texts are in `frontend/public/licenses`.
-- Item icons sit in a square slot. The slot's edge takes the item's quality color. Quality always has a text label too.
+- Item icons sit in a square slot. The slot's edge takes the item's quality color, which also rises faintly from the bottom of the slot (`--slot-wash`). Quality always has a text label too.
 - Prices use the `Gold` component, which shows a coin. Screen readers and copied text get "744g".
 - Categories are a row of item art, dimmed until hovered or chosen, like the tabs in the game's inventory.
 - Item details are laid out like an item tooltip: centered icon, name in its quality color, trait, set bonuses, then the price.

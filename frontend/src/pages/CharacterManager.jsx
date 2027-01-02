@@ -11,7 +11,7 @@ import { useReturnPosition } from "@/hooks/useReturnPosition";
 import AddCharacters from "@/components/character/AddCharacters";
 import { GameAccounts } from "@/components/character/GameAccounts";
 import { ItemSlot } from "@/components/builds/GearSheet";
-import { ALLIANCES, CLASSES, characterFacts, utcDate } from "@/lib/characters";
+import { ALLIANCES, CLASSES, characterFacts, classColor, utcDate } from "@/lib/characters";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/build-page.css";
@@ -81,7 +81,7 @@ export default function CharacterManager() {
         </div>
         {error && <div role="alert" className="market-message"><h2>{characters ? "That didn’t work" : "Couldn’t load your characters"}</h2><p>{error}</p>
           <button className="market-secondary" onClick={load}>Try again</button></div>}
-        {characters && (shown.length ? <ul className="character-list" aria-label="Characters">{shown.map(character => <li key={character.id}>
+        {characters && (shown.length ? <ul className="character-list" aria-label="Characters">{shown.map(character => <li key={character.id} style={{ "--class": classColor(character.class) && `var(--${classColor(character.class)})` }}>
           <ClassEmblem name={character.class} /><div className="character-name"><Link id={`character-${character.id}`} to={`/characters/${character.id}`} onClick={() => remember(`character-${character.id}`)}>{character.name}</Link>
             <small>{characterFacts(character).join(", ")}</small></div>
           <Worn gear={character.gear} />

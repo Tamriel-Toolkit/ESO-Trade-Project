@@ -35,7 +35,10 @@
 .category-tabs :is(a, button) { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px 8px; font-size: 16px; color: var(--muted-foreground); transition: color .15s, background-color .15s; }
 .category-tabs button:first-child { justify-content: center; }
 .category-tabs img { width: 40px; height: 40px; object-fit: contain; filter: saturate(.5) brightness(.95); transition: filter .15s; }
+/* The quality color rises from the bottom of a slot, as it does in the game. Without a quality there is none. */
+:is(.item-slot, .market-art) { --slot-wash: linear-gradient(to top, color-mix(in srgb, var(--edge, transparent) 34%, transparent), transparent 70%); }
 .class-emblem { flex-shrink: 0; width: 40px; height: 40px; fill: var(--class); transition: fill .2s, transform .2s ease-out; }
+:is(.cell-class, .home-builds small) .class-emblem { display: inline-block; width: 1.2em; height: 1.2em; margin-right: .4em; vertical-align: -.25em; }
 .category-tabs .class-emblem { width: 36px; height: 36px; margin-block: 2px; fill: color-mix(in srgb, var(--class) 30%, var(--muted-foreground)); }
 .category-tabs :is(:hover, [aria-pressed=true]) > .class-emblem { fill: var(--class); }
 .category-tabs :is(a, button):hover, .category-tabs [aria-pressed=true] { color: var(--foreground); background: var(--secondary); }
@@ -69,7 +72,7 @@ a.row-open { display: inline-flex; align-items: center; }
 .quality-4 { color: var(--quality-epic); }
 .quality-5 { color: var(--quality-legendary); }
 .market-detail-item { display: grid; justify-items: center; text-align: center; gap: 12px; min-width: 0; }
-.market-art { width: 42px; height: 42px; color: var(--muted-foreground); display: grid; place-items: center; flex-shrink: 0; background: var(--background); border: 1px solid var(--edge, var(--border-accent)); box-shadow: inset 0 0 0 1px var(--recess); }
+.market-art { width: 42px; height: 42px; color: var(--muted-foreground); display: grid; place-items: center; flex-shrink: 0; background: var(--slot-wash), var(--background); border: 1px solid var(--edge, var(--border-accent)); box-shadow: inset 0 0 0 1px var(--recess); }
 .market-art img { width: 38px; height: 38px; object-fit: contain; }
 :is(tr, .market-dialog, .request-item):has(.quality-2) { --edge: var(--quality-fine); }
 :is(tr, .market-dialog, .request-item):has(.quality-3) { --edge: var(--quality-superior); }
