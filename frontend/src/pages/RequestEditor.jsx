@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { apiFetch, createTradeRequest, fetchCraftableSets, fetchItemMarket } from "@/api/api";
+import { apiFetch, createTradeRequest, fetchCraftableSets } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import Gold from "@/components/Gold";
 import { MarketSelect } from "@/components/MarketSelect";
+import MarketNow from "@/components/requests/MarketNow";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { TRAITS } from "@/lib/buildDraft";
-import { itemUrl } from "@/lib/marketplaceFilters";
 import { LEVELS, STYLES, groupItems, itemId, requestPayload, startingChoices } from "@/lib/requestForm";
 import { QUALITY, TYPE, requestSpecs } from "@/lib/requests";
 import "@/styles/marketplace.css";
@@ -46,21 +46,6 @@ function ItemSearch({ inputRef, error, onPick }) {
       <ItemSlot item={{ item_icon: item.icon_url, quality: item.rarity }} size="small" />
       <span><b className={`quality-${item.rarity || 1}`}>{item.name}</b><small>{[item.subcategory || item.category, item.set].filter(Boolean).join(", ")}</small></span></button></li>)}</ul>}
   </div>;
-}
-
-/** What this item is listed for now, so the offer isn't a guess. */
-function MarketPrice({ item, choices, server }) {
-  const [market, setMarket] = useState(null);
-  const id = itemId(item, choices);
-  useEffect(() => {
-    let active = true;
-    setMarket(null);
-    fetchItemMarket(id, new URLSearchParams({ server, quality: choices.quality })).then(result => { if (active && result?.success) setMarket(result); });
-    return () => { active = false; };
-  }, [id, server, choices.quality]);
-  const { chosen, listings = [] } = market || {};
-  if (!chosen) return market && <p className="market-detail-note">No prices known for this one yet.</p>;
-  return <p className="request-market">{listings[0] && <>Cheapest now <Gold value={listings[0].price} />. </>}Usually <Gold value={Math.round(chosen.typical_price)} /> each. <Link to={itemUrl(chosen, server)} target="_blank">See prices<span className="sr-only"> (opens in a new tab)</span></Link></p>;
 }
 
 export default function RequestEditor() {
@@ -143,7 +128,7 @@ export default function RequestEditor() {
             <div className="order-offer">
               {text("offer", "Gold offer per item", { value: offer, inputMode: "numeric", maxLength: 10 }, setOffer)}
               <MarketSelect label="Server" value={server} options={SERVERS} onChange={setServer} />
-              {item && <MarketPrice item={item} choices={choices} server={server} />}
+              {item && <MarketNow id={itemId(item, choices)} quality={choices.quality} server={server} newTab />}
             </div>
             <div className="order-offer">
               {text("handle", "ESO account name", { value: handle, maxLength: 60, placeholder: "@name" }, setHandle)}
