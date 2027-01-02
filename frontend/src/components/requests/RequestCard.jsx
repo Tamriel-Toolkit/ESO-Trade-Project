@@ -104,7 +104,7 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
       {!isOwner && <button className="market-link" onClick={() => copy(note, "note")}>{copied === "note" ? "Copied" : "Copy C.O.D. note"}</button>}
     </div>
     </div>
-    <aside className="request-offer" aria-label="Offer">
+    <aside className="request-offer" aria-label={`Offer for ${title}`}>
       <span>{isOwner ? "You offer" : "Offer"}</span>
       <strong><Gold value={totalOffer(request)} /></strong>
       {request.quantity > 1 && <span><Gold value={request.offered_gold_price || 0} /> each</span>}

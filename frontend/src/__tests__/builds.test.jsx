@@ -74,7 +74,7 @@ describe('build presentation and workflow parity', () => {
     expect(mocks.fetchBuilds.mock.lastCall[0].offset).toBe(25);
     fireEvent.change(screen.getByRole('combobox', { name: 'From' }), { target: { value: 'players' } });
     await waitFor(() => expect(mocks.fetchBuilds.mock.lastCall[0]).toMatchObject({ is_curated: 0, offset: 0 }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove from filter' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^From: .*remove filter$/ }));
     await waitFor(() => expect(mocks.fetchBuilds.mock.lastCall[0].is_curated).toBeUndefined());
   });
 

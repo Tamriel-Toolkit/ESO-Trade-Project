@@ -27,8 +27,8 @@ function PieceRow({ slot, piece, set, weights, blocked, onPick, onChange, onClea
   if (blocked) return <li className="editor-row is-blocked"><ItemSlot size="tile-small" /><p><small>{slot.label}</small>Not used with a two-handed weapon</p></li>;
   return <li className={piece ? "editor-row" : "editor-row is-empty"}>
     <ItemSlot item={piece} size="tile-small" />
-    <button type="button" id={`slot-${slot.slot_id}`} className="editor-set" onClick={onPick} aria-label={piece ? `Change set for ${slot.label}, now ${piece.set_name}` : `Choose a set for ${slot.label}`}>
-      <small>{slot.label}</small><span className={piece && `quality-${piece.quality}`}>{piece ? piece.set_name : "Choose a set"}</span>{piece && set && !setFits(set, slot) ? <small className="editor-error">This set has no piece here</small> : piece?.is_tradeable === 0 && <small>Can’t be bought</small>}</button>
+    <button type="button" id={`slot-${slot.slot_id}`} className="editor-set" onClick={onPick} aria-label={piece ? undefined : `Choose a set for ${slot.label}`}>
+      <small>{slot.label}{piece && <span className="sr-only">, </span>}</small><span className={piece && `quality-${piece.quality}`}>{piece ? piece.set_name : "Choose a set"}</span>{piece && set && !setFits(set, slot) ? <small className="editor-error">This set has no piece here</small> : piece?.is_tradeable === 0 && <small>Can’t be bought</small>}{piece && <span className="sr-only">, change set</span>}</button>
     {piece && <>
       {slot.kind === "armor" ? select("weight", "armor_weight", weights) : slot.kind === "weapon" ? select("weapon", "weapon_type", weaponsFor(slot, set)) : <span className="editor-gap" />}
       {select("trait", "trait_name", TRAITS[kind])}

@@ -118,8 +118,8 @@ export function BuildExplorer() {
       <div className="market-bar">
         <p className="market-status" role="status">{builds ? `${total.toLocaleString()} ${total === 1 ? "build" : "builds"}` : error ? "" : "Loading builds…"}</p>
         {active.length > 0 && <div className="market-chips" aria-label="Active filters">
-          {active.map(key => <button key={key} type="button" aria-label={`Remove ${LABELS[key].toLowerCase()} filter`} onClick={() => update({ [key]: "" })}>
-            {LABELS[key]}: {key === "from" ? SOURCES[filters.from] : filters[key]}<X size={12} /></button>)}
+          {active.map(key => <button key={key} type="button" onClick={() => update({ [key]: "" })}>
+            {LABELS[key]}: {key === "from" ? SOURCES[filters.from] : filters[key]}<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>)}
           <button type="button" className="market-link" onClick={clear}>Clear filters</button>
         </div>}
       </div>

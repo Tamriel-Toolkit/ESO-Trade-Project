@@ -155,7 +155,7 @@ describe('request workflow parity', () => {
     await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].offset).toBe(25));
     fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'EU' } });
     await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ server: 'EU', offset: 0 }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove status filter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Status: .*remove filter$/ }));
     await waitFor(() => expect(mocks.fetchTradeRequests.mock.lastCall[0].status).toBe('OPEN'));
     expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/my-orders');
   });

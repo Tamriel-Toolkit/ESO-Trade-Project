@@ -18,7 +18,7 @@ const SETS = [set("Order's Wrath"), set('Deadly Strike', { allowed_weights: ['Me
 const Address = () => { const { pathname, search } = useLocation(); return <output aria-label="Address">{pathname + search}</output>; };
 const open = (path = '/builds/new') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/builds/new" element={<BuildEditor />} /><Route path="/builds/:buildId/edit" element={<BuildEditor />} /><Route path="*" element={<p>Elsewhere</p>} /></Routes><Address /></MemoryRouter>);
 async function choose(slot, name) {
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}(, now|$)`) }));
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}$|^${slot},(?! ?off hand).*change set$`) }));
   await userEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: new RegExp(name) }));
 }
 const field = name => screen.getByRole('combobox', { name });
@@ -94,7 +94,7 @@ it('keeps the draft through leaving, a failed save and signing in, until it is d
   const second = open();
   expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('Kept');
   expect(screen.getByRole('link', { name: 'Sign in to save' })).toHaveAttribute('href', '/login');
-  expect(screen.getByRole('button', { name: 'Change set for Waist, now Deadly Strike' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Waist, ?Deadly Strike.*change set$/ })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
   expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('');
   second.unmount();
@@ -139,7 +139,7 @@ it('can try again when the sets do not load', async () => {
 it('puts one set in several slots, and swaps it everywhere it is used', async () => {
   const user = userEvent.setup();
   const more = async (slot, slots) => {
-    await user.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}(, now|$)`) }));
+    await user.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}$|^${slot},(?! ?off hand).*change set$`) }));
     await user.click(screen.getByRole('button', { name: 'More slots' }));
     for (const name of slots) await user.click(screen.getByRole('button', { name, exact: true }));
     return within(screen.getByRole('dialog'));
@@ -245,7 +245,7 @@ it('points out a piece an older build has that doesn’t exist', async () => {
   mocks.fetchBuildById.mockResolvedValue({ success: true, build: old });
   open('/builds/8/edit');
   expect(await screen.findByText('This set has no piece here')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Change set for Chest, now Zaan' })).toHaveTextContent('This set has no piece here');
+  expect(screen.getByRole('button', { name: /^Chest, ?Zaan ?This set has no piece here.*change set$/ })).toHaveTextContent('This set has no piece here');
 });
 
 it('gives a shield the traits and enchantments of armor', async () => {

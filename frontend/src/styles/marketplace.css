@@ -98,8 +98,8 @@ a.row-open { display: inline-flex; align-items: center; }
 .market-detail-item h2 { font: 700 23px/1.2 var(--sans); text-transform: uppercase; }
 .tooltip-rule { height: 1px; margin-block: 14px; background: var(--rule); }
 .tooltip-text { text-align: center; }
-.tooltip-text > :is(h3, ul) + h3, .tooltip-text > p + h3 { margin-top: 14px; }
-.tooltip-text h3 { color: var(--foreground); font-size: 17px; font-weight: 650; }
+.tooltip-text > :is(h3, ul, p) + :is(h3, .tooltip-heading) { margin-top: 14px; }
+.tooltip-text :is(h3, .tooltip-heading) { color: var(--foreground); font-size: 17px; font-weight: 650; }
 .tooltip-text a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted-foreground); }
 .tooltip-text a:hover { color: var(--primary); }
 .tooltip-text :is(p, li) { color: var(--muted-foreground); }

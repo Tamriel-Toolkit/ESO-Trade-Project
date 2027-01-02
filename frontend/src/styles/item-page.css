@@ -10,7 +10,7 @@
 .item-slot.is-large img { width: 96px; height: 96px; }
 .item-card > p { font-size: 16px; color: var(--muted-foreground); }
 .item-card h1 { margin-block: 4px; font: 700 25px/1.2 var(--sans); text-transform: uppercase; }
-.item-card .tooltip-text h3 { font: 650 17px/1.4 var(--sans); }
+.item-card .tooltip-text .tooltip-heading { font: 650 17px/1.4 var(--sans); }
 .item-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; max-width: 680px; margin-top: 10px; }
 .item-prices h3 { margin-block: 22px 8px; }
 .item-offers, .item-builds { grid-column: 1 / -1; min-width: 0; }

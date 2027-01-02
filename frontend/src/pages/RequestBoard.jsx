@@ -92,7 +92,7 @@ export function RequestBoard() {
       <div className="market-bar">
         <p className="market-status" role="status">{loading ? "Loading requests…" : error ? "" : `${totalCount.toLocaleString()} ${totalCount === 1 ? "request" : "requests"}`}</p>
         {chips.length > 0 && <div className="market-chips" aria-label="Active filters">
-          {chips.map(([key, label, empty]) => <button key={key} type="button" aria-label={`Remove ${key} filter`} onClick={() => update({ [key]: empty })}>{label}<X size={12} /></button>)}
+          {chips.map(([key, label, empty]) => <button key={key} type="button" onClick={() => update({ [key]: empty })}>{label}<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>)}
           <button type="button" className="market-link" onClick={() => update({ search: "", type: "ALL", category: "", status: "OPEN" })}>Clear filters</button>
         </div>}
       </div>

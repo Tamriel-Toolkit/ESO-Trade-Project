@@ -54,7 +54,7 @@ describe('bookmark and history synchronization', () => {
     expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Last seen' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('');
-    expect(screen.queryByLabelText('Remove set filter')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Set.*remove filter$/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
     expect(api.fetchMarketListings).toHaveBeenLastCalledWith({ ...original, offset: 20 });
     expect(screen.getByRole('combobox', { name: 'Quality' })).toHaveValue('4');
@@ -101,7 +101,7 @@ describe('bookmark and history synchronization', () => {
     await user.click(screen.getByRole('button', { name: 'Save search' }));
     expect(api.createSavedSearch).toHaveBeenCalledWith('Copy', expect.objectContaining(stored));
     await user.click(screen.getByRole('button', { name: 'Close saved searches' }));
-    await user.click(screen.getByLabelText('Remove weapon filter'));
+    await user.click(screen.getByRole('button', { name: /^Weapon: .*remove filter$/ }));
     expect(currentParams().has('weapon')).toBe(false);
     expect(api.fetchMarketListings.mock.lastCall[0]).not.toHaveProperty('weapon');
     await user.click(screen.getByRole('button', { name: 'Back', exact: true }));
@@ -318,7 +318,7 @@ describe('marketplace presentation parity', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Weapons' }));
     expect(shown()).toEqual(['Trait', 'Slot', 'Weapon']);
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Weapon' }), 'Inferno staff');
-    expect(screen.getByRole('button', { name: 'Remove weapon filter' })).toHaveTextContent('Weapon: Inferno staff');
+    expect(screen.getByRole('button', { name: /^Weapon: Inferno staff ?, remove filter$/ })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Materials' }));
     expect(shown()).toEqual([]);
     expect(screen.queryByRole('textbox', { name: 'Set name' })).toBeNull();

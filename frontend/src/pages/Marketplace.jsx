@@ -200,8 +200,8 @@ export default function Marketplace() {
       <div className="market-bar">
         <p className="market-status" role="status">{!supported ? "" : result ? `${result.total.toLocaleString()} ${result.total === 1 ? "listing" : "listings"}` : error ? "" : "Loading listings…"}</p>
         {(filterChips.length > 0 || filters.deals || filters.sort !== "newest") && <div className="market-chips" aria-label="Active filters">
-          {filterChips.map(([key, label]) => <button key={key} type="button" onClick={() => clearField(key)} aria-label={`Remove ${key} filter`}>{label}: {key === "rarity" ? QUALITY[filters[key]] : key === "max_age" ? AGE[filters[key]] : ["slot", "weight", "weapon"].includes(key) ? filterLabel(filters[key]) : filters[key]}<X size={12} /></button>)}
-          {filters.deals && <button type="button" onClick={() => updateFilters({ deals: false })}>Deals only<X size={12} /></button>}
+          {filterChips.map(([key, label]) => <button key={key} type="button" onClick={() => clearField(key)}>{label}: {key === "rarity" ? QUALITY[filters[key]] : key === "max_age" ? AGE[filters[key]] : ["slot", "weight", "weapon"].includes(key) ? filterLabel(filters[key]) : filters[key]}<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>)}
+          {filters.deals && <button type="button" onClick={() => updateFilters({ deals: false })}>Deals only<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>}
           <button type="button" className="market-link" onClick={reset}>Clear filters</button>
         </div>}
         <div className="market-save-actions">
