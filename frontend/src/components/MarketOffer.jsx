@@ -109,8 +109,8 @@ export function ItemText({ item }) {
   const bonuses = Array.isArray(meta.set?.bonuses) ? meta.set.bonuses.slice(0, 5) : [];
   return <div className="tooltip-text">
     {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
-    {trait && <><h3>{trait}</h3>{traitText && <p>{renderEsoFormattedText(traitText)}</p>}</>}
-    {meta.set?.name && <h3>Set: <Link to={setUrl(cleanEsoText(meta.set.name))}>{cleanEsoText(meta.set.name)}</Link></h3>}
+    {trait && <><p className="tooltip-heading">{trait}</p>{traitText && <p>{renderEsoFormattedText(traitText)}</p>}</>}
+    {meta.set?.name && <p className="tooltip-heading">Set: <Link to={setUrl(cleanEsoText(meta.set.name))}>{cleanEsoText(meta.set.name)}</Link></p>}
     {bonuses.length > 0 && <ul>{bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
   </div>;
 }
