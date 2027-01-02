@@ -6,7 +6,7 @@ import Tabs from "@/components/Tabs";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
 import { changeSoon, mayHaveMoved } from "@/lib/traders";
-import { bySource, glyphsFor, planShopping, shoppingText } from "@/lib/shopping";
+import { bySource, glyphsFor, parseGold, planShopping, shoppingText, withinGold } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
 import { sendArt } from "@/lib/artFlight";
@@ -37,13 +37,22 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   const leftOut = slots.filter(slot => skipped.has(slot.slot_id));
   const retrait = wanted.filter(slot => slot.status === "trait_mismatch");
   const wrongTrait = known => retrait.filter(slot => (slot.knows_trait ?? null) === known).map(slot => slot.slot_name).join(", ");
-  const plan = useMemo(() => planShopping(wanted, mode), [wanted, mode]);
+  const [typed, setTyped] = useState("");
+  const [gold, setGold] = useState(null);
+  const plan = useMemo(() => withinGold(planShopping(wanted, mode), gold, bought), [wanted, mode, gold, bought]);
   const itemAt = new Map(items.map(item => [item.slot_id, item]));
   const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(wanted, key) }));
   const pieces = plan.stops.flatMap(stop => stop.pieces);
   const left = pieces.filter(({ slot }) => !bought.has(slot.slot_id)).reduce((sum, { listing }) => sum + listing.price, 0);
   const counting = useCounting(left);
   const [ledger, remember] = useRegroup();
+  // Waits until the typing stops, so the list doesn't empty at the first digit.
+  useEffect(() => {
+    const amount = parseGold(typed);
+    if (amount === gold) return;
+    const timer = setTimeout(() => { remember(); setGold(amount); }, 400);
+    return () => clearTimeout(timer);
+  }, [typed, gold, remember]);
   const closing = changeSoon(server);
   const moved = stop => mayHaveMoved(Math.max(...stop.pieces.map(({ listing }) => listing.seen_at * 1000 || 0)), server);
   const otherTraits = pieces.filter(({ listing }) => !listing.trait_matches).length;
@@ -74,10 +83,13 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     {wrongTrait(true) && <p className="shopping-note">Already worn with another trait: {wrongTrait(true)}. This character knows the right one, so a Transmute Station can change it.</p>}
     {wrongTrait(false) && <p className="shopping-note">Already worn with another trait: {wrongTrait(false)}. To change it at a Transmute Station, this character has to <Link to={`/traits?character=${characterId}`}>research the trait</Link> first.</p>}
     {wrongTrait(null) && <p className="shopping-note">Already worn with another trait: {wrongTrait(null)}. A Transmute Station can change it if the character knows the trait.</p>}
-    {plan.stops.length > 0 ? <>
+    {choices[0].stops.length > 0 ? <>
       {choices[0].stops.length !== choices[1].stops.length && <Tabs className="shopping-modes" label="Plan the trip by" value={mode} onChange={key => { remember(); setMode(key); }}
         options={choices.map(({ key, label, stops, total }) => [key, <>{label}
           <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></>])} />}
+      <label className="gold-limit"><span>Gold to spend</span>
+        <input className="market-input" inputMode="text" autoComplete="off" placeholder="No limit" value={typed} onChange={event => setTyped(event.target.value)} /></label>
+      {!plan.stops.length && <p className="shopping-note">Nothing on this list costs that little.</p>}
       <ol className="ledger" ref={ledger}>
         {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), moved: moved(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
           <h3 data-row={`${stop.key}:name`}>{stop.location || "Unknown location"}</h3>
@@ -107,6 +119,10 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     </> : wanted.length > 0 && (server === "EU" ? <div className="shopping-empty"><p>None of the missing pieces are for sale in Europe. Only PC/Mac North America has listings so far.</p>
       <button type="button" className="market-secondary" onClick={() => onServer("NA")}>Show North America</button></div>
       : <p className="shopping-empty">None of the missing pieces are for sale in North America right now.</p>)}
+    {plan.later.length > 0 && <section className="shopping-rest"><h3>Later</h3>
+      <p className="shopping-note">With <Gold value={plan.total + plan.later.reduce((sum, { listing }) => sum + listing.price, 0) - gold} /> more you can buy these too.</p>
+      <ul>{plan.later.map(({ slot, listing }) => <li key={slot.slot_id} className="has-action"><span>{listing.item_name}</span><small>{slot.slot_name}, {listing.location || "unknown location"}</small>
+        <span className="glyph-price"><Gold value={listing.price} /></span></li>)}</ul></section>}
     {leftOut.length > 0 && <section className="shopping-rest"><h3>Left out</h3>
       <ul>{leftOut.map(slot => <li key={slot.slot_id} className="has-action"><span>{slot.item_name}</span><small>{slot.slot_name}</small>
         <button type="button" className="market-link" aria-label={`Put back ${slot.item_name}, ${slot.slot_name}`} onClick={() => toggle("skipped", slot.slot_id)}>Put back</button></li>)}</ul></section>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bySource, materialsFor, pieceOffers, planShopping, shoppingText } from '../lib/shopping';
+import { bySource, materialsFor, parseGold, pieceOffers, planShopping, shoppingText, withinGold } from '../lib/shopping';
 
 const offer = (id, price, location, changes) => ({ id, price, location, guild_name: 'Guild', item_name: `Item ${id}`, trait_name: 'Divines', trait_matches: true, active_stacks: 1, ...changes });
 const slot = (slot_id, ...listings) => ({ slot_id, slot_name: `Slot ${slot_id}`, is_tradeable: 1, listings });
@@ -75,6 +75,21 @@ describe('planShopping', () => {
     const toAdd = [{ name: 'Grain Solvent', quality: 4, slots: [0, 1, 2, 3], offer: null }, { name: 'Tempering Alloy', quality: 5, slots: [0, 1, 2, 3], offer: null }, { name: 'Rosin', quality: 5, slots: [3], offer: null }];
     expect(materialsFor([{ name: 'Tempering Alloy', slots: [7], offer: null }], toAdd, picks))
       .toEqual([{ name: 'Tempering Alloy', slots: [7, 0, 1], offer: null }, { name: 'Grain Solvent', slots: [1], offer: null }]);
+  });
+
+  it('buys the most pieces a sum of gold allows, and keeps what is already bought', () => {
+    const plan = planShopping([slot(0, offer(1, 50, 'A')), slot(1, offer(2, 10, 'B')), slot(2, offer(3, 30, 'A')), slot(3, offer(4, 20, 'C'))]);
+    const first = withinGold(plan, 60);
+    expect(route(first)).toEqual([['A', [3], 30], ['C', [4], 20], ['B', [2], 10]]);
+    expect([first.total, first.later.map(({ listing }) => listing.id), [...first.picks.keys()].sort()]).toEqual([60, [1], [1, 2, 3]]);
+    expect(route(withinGold(plan, 60, new Set([0])))).toEqual([['A', [1], 50], ['B', [2], 10]]);
+    expect(withinGold(plan, 5).stops).toEqual([]);
+    expect(withinGold(plan, null)).toEqual({ ...plan, later: [] });
+  });
+
+  it('reads gold the way people type it', () => {
+    expect(['250000', '250,000', '250.000', '250 000', '250k', '1.5m', '1,5 M', '1,250,000', '2k'].map(parseGold)).toEqual([250000, 250000, 250000, 250000, 250000, 1500000, 1500000, 1250000, 2000]);
+    expect(['', 'abc', '0', '-5', '12x'].map(parseGold)).toEqual([null, null, null, null, null]);
   });
 
   it('copies what is still to be bought', () => {

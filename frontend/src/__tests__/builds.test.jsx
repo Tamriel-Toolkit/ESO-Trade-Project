@@ -261,6 +261,21 @@ describe('build page', () => {
     expect(screen.getByText(/Guilds can have another trader every Tuesday/)).toBeVisible();
   });
 
+  it('puts what does not fit in the gold to spend under Later', async () => {
+    const ring = (slot_id, id, price) => ({ slot_id, slot_name: `Ring ${id}`, item_name: `Ring ${id}`, is_tradeable: 1, status: 'missing', listings: [{ id, game_item_id: id, item_name: `Band ${id}`, price, quality: 4, guild_name: 'G', location: 'Mournhold', trait_matches: true, active_stacks: 1 }] });
+    deals(ring(9, 1, 300), ring(11, 2, 100));
+    open();
+    await userEvent.type(await screen.findByLabelText('Gold to spend'), '250');
+    const later = (await screen.findByRole('heading', { name: 'Later' })).closest('section');
+    expect(later).toHaveTextContent('With 150g more you can buy these too.');
+    expect(within(later).getByText('Band 1')).toBeVisible();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await userEvent.clear(screen.getByLabelText('Gold to spend'));
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
+    await userEvent.type(screen.getByLabelText('Gold to spend'), '5');
+    expect(await screen.findByText('Nothing on this list costs that little.')).toBeVisible();
+  });
+
   it('names the materials that raise a listing to the quality the build wants', async () => {
     const listing = { id: 1, game_item_id: 5, item_name: 'Deadly Ring', price: 100, quality: 4, guild_name: 'G', location: 'Mournhold', trait_matches: true, active_stacks: 1 };
     mocks.fetchBuildDeals.mockResolvedValue({ success: true, deals_by_slot: [{ slot_id: 9, slot_name: 'Ring 1', item_name: 'Deadly Ring', is_tradeable: 1, status: 'missing', listings: [listing] }],

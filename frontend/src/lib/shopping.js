@@ -137,6 +137,31 @@ export function planShopping(slots, mode = 'cheapest') {
   };
 }
 
+/** An amount as people type it: 250000, 250,000, 250k or 1.5m. Returns null when there is no amount. */
+export function parseGold(text) {
+  const [, number, unit] = text.trim().toLowerCase().match(/^(\d[\d.,\s]*)([km]?)$/) || [];
+  if (!number) return null;
+  const digits = number.replace(/[.,\s](?=\d{3}(\D|$))/g, '').replace(',', '.').replace(/[\s.]+$/, '');
+  const value = Math.floor(Number(digits) * ({ k: 1e3, m: 1e6 }[unit] || 1));
+  return value > 0 ? value : null;
+}
+
+/** The same trip with the most pieces that fit in `gold`. Bought pieces stay and count first. The others go to `later`, cheapest first. */
+export function withinGold(plan, gold, bought = new Set()) {
+  if (!gold) return { ...plan, later: [] };
+  const isBought = ({ slot }) => bought.has(slot.slot_id);
+  let left = gold;
+  const later = new Set();
+  for (const piece of plan.stops.flatMap(stop => stop.pieces).sort((a, b) => isBought(b) - isBought(a) || a.listing.price - b.listing.price)) {
+    if (isBought(piece) || piece.listing.price <= left) left -= piece.listing.price;
+    else later.add(piece);
+  }
+  const stops = plan.stops.map(stop => ({ ...stop, pieces: stop.pieces.filter(piece => !later.has(piece)) })).filter(stop => stop.pieces.length)
+    .map(stop => ({ ...stop, total: stop.pieces.reduce((sum, { listing }) => sum + listing.price, 0) }));
+  return { ...plan, stops, later: [...later], total: stops.reduce((sum, stop) => sum + stop.total, 0),
+    picks: new Map(stops.flatMap(stop => stop.pieces.map(({ slot, listing }) => [slot.slot_id, listing]))) };
+}
+
 /** What the gear list says about each piece still needed: its cheapest price, "None listed" or "Not sold". */
 export function pieceOffers(slots) {
   const { picks } = planShopping(slots);

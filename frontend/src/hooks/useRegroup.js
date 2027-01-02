@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 const rowsIn = list => [...(list?.querySelectorAll("[data-row]") || [])];
 
@@ -9,9 +9,9 @@ const rowsIn = list => [...(list?.querySelectorAll("[data-row]") || [])];
 export function useRegroup() {
   const list = useRef(null);
   const before = useRef(null);
-  const remember = () => {
+  const remember = useCallback(() => {
     before.current = new Map(rowsIn(list.current).map(row => [row.dataset.row, row.getBoundingClientRect().top]));
-  };
+  }, []);
   useLayoutEffect(() => {
     const old = before.current;
     before.current = null;
