@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import Marketplace from '../pages/Marketplace';
 import SavedSearchesCard from '../components/SavedSearchesCard';
 import * as api from '../api/api';
+import { saveLastShopping, saveMarkedSlots } from '../lib/shoppingMemory';
 import { SettingsProvider, useSettings } from '../context/SettingsContext';
 
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Test navigation" /> }));
@@ -19,7 +20,7 @@ vi.mock('../components/theme-provider', () => ({
   },
 }));
 // Keep the removed catalog helper as a mock-only tripwire: this page must never call it.
-vi.mock('../api/api', () => ({ fetchSearchSuggestions: vi.fn().mockResolvedValue({ success: true, sets: [], items: [] }), fetchTaxonomy: vi.fn(), fetchMarketListings: vi.fn(), fetchCatalogItems: vi.fn(), clearAllListings: vi.fn(), fetchSavedSearches: vi.fn(), createSavedSearch: vi.fn(), setSavedSearchPinned: vi.fn(), deleteSavedSearch: vi.fn() }));
+vi.mock('../api/api', () => ({ fetchSearchSuggestions: vi.fn().mockResolvedValue({ success: true, sets: [], items: [] }), fetchTaxonomy: vi.fn(), fetchMarketListings: vi.fn(), fetchCatalogItems: vi.fn(), clearAllListings: vi.fn(), fetchSavedSearches: vi.fn(), createSavedSearch: vi.fn(), setSavedSearchPinned: vi.fn(), deleteSavedSearch: vi.fn(), fetchBuildDeals: vi.fn() }));
 
 // Existing native observation read from the isolated SQLite copy on 7 September 2026.
 // No fabricated listings are inserted into the application or a database.
@@ -35,6 +36,42 @@ function HistoryControls() {
   return <><button onClick={() => navigate(-1)}>Back</button><button onClick={() => navigate(1)}>Forward</button><button onClick={() => navigate('/marketplace?server=NA')}>Bare search</button></>;
 }
 const currentParams = () => new URL(screen.getByLabelText('Current location').textContent, 'https://example.test').searchParams;
+
+describe('pieces a character needs', () => {
+  const needed = listing => ({ success: true, deals_by_slot: [{ slot_id: 9, listings: [{ id: ring.listing_id, trait_matches: true, ...listing }] }] });
+  afterEach(() => { auth.user = null; localStorage.clear(); });
+  const shop = () => { auth.user = { id: 5 }; saveLastShopping(5, { build: { id: 3, title: 'Tank' }, character: { id: 7, name: 'First Hero' } }); };
+  const loaded = () => screen.findByRole('button', { name: 'Details for Coup De Grâce Ring' });
+
+  it('marks a listing with a piece that is still to buy, and links to the shopping list', async () => {
+    shop();
+    api.fetchBuildDeals.mockResolvedValue(needed());
+    openMarket();
+    await loaded();
+    expect(await screen.findByRole('link', { name: 'First Hero needs this' })).toHaveAttribute('href', '/builds/3?character=7');
+    expect(api.fetchBuildDeals).toHaveBeenCalledWith(3, { server: 'NA', characterId: 7 });
+  });
+
+  it('marks nothing that is bought, has the wrong trait, or belongs to someone signed out', async () => {
+    shop();
+    api.fetchBuildDeals.mockResolvedValue(needed({ trait_matches: false }));
+    const wrongTrait = openMarket();
+    await loaded();
+    expect(screen.queryByText(/needs this/)).toBeNull();
+    wrongTrait.unmount();
+    api.fetchBuildDeals.mockResolvedValue(needed());
+    saveMarkedSlots('bought', 5, 3, 7, new Set([9]));
+    const bought = openMarket();
+    await loaded();
+    expect(screen.queryByText(/needs this/)).toBeNull();
+    bought.unmount();
+    api.fetchBuildDeals.mockClear();
+    auth.user = null;
+    openMarket();
+    await loaded();
+    expect(api.fetchBuildDeals).not.toHaveBeenCalled();
+  });
+});
 
 describe('bookmark and history synchronization', () => {
   it('restores every filter, removes absent parameters, and resets page offsets before fetching', async () => {
