@@ -27,7 +27,7 @@ function Progress({ status }) {
   const at = STEPS.indexOf(status);
   if (at < 0) return <p className="request-ended">{STATUS[status] || status}</p>;
   return <ol className="request-steps" aria-label="Progress">
-    {STEPS.map((step, index) => <li key={step} className={index <= at ? "is-reached" : undefined} aria-current={index === at ? "step" : undefined}>{STATUS[step]}</li>)}
+    {STEPS.map((step, index) => <li key={step} style={{ "--order": index }} className={index <= at ? "is-reached" : undefined} aria-current={index === at ? "step" : undefined}>{STATUS[step]}</li>)}
   </ol>;
 }
 
@@ -52,7 +52,8 @@ function Actions({ request, isOwner, isClaimer, currentUser, loginFrom, busy, on
   return null;
 }
 
-export function RequestCard({ request, currentUser, detailsFrom, loginFrom = detailsFrom, isClaiming = false, isCanceling = false, ...on }) {
+export function RequestCard({ request, currentUser, detailsFrom, loginFrom = detailsFrom, isClaiming = false, isCanceling = false, page = false, ...on }) {
+  const Title = page ? "h1" : "h2";
   const [copied, setCopied] = useState("");
   const [copyFallback, setCopyFallback] = useState("");
   if (!request) return null;
@@ -75,12 +76,12 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
   const note = `${amount}${request.set_name ? ` (${request.set_name})` : ""} - Requested on ESO Marketplace`;
   const claimer = request.claimed_by_handle;
 
-  return <article className="request-card" aria-label={`${request.item_name} request`}>
+  return <article className={page ? "request-card is-page" : "request-card"} aria-label={`${request.item_name} request`}>
     <div className="request-main">
     <div className="request-item">
       <span className="market-art">{request.icon_url && <img src={getEsoIconUrl(request.icon_url)} alt={request.item_name} onError={event => { event.target.style.display = "none"; }} />}</span>
       <div>
-        <h2 className={`quality-${request.quality || 1}`}>{detailsFrom ? <Link to={`/requests/${request.id}`} state={place(detailsFrom)}>{title}</Link> : title}</h2>
+        <Title className={`quality-${request.quality || 1}`}>{detailsFrom ? <Link to={`/requests/${request.id}`} state={place(detailsFrom)}>{title}</Link> : title}</Title>
         <ul className="request-specs">{requestSpecs(request).map(spec => <li key={spec}>{spec}</li>)}</ul>
       </div>
     </div>

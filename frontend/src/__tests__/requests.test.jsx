@@ -251,6 +251,9 @@ describe('request workflow parity', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     fireEvent.click(await screen.findByRole('link', { name: request.item_name }));
     await screen.findByRole('heading', { name: 'Request details' });
+    // The item's name is the page's heading once it is known.
+    expect(await screen.findByRole('heading', { level: 1, name: request.item_name })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Request details' })).toBeNull();
     expect(mocks.fetchTradeRequest).toHaveBeenCalledWith('1');
     expect(mocks.claimTradeRequest).not.toHaveBeenCalled();
   });
