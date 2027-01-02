@@ -100,6 +100,7 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 
 - Text and controls keep the contrast checked in `design-tokens.test.js`.
 - Everything works with a keyboard, and focus returns to where it was when a dialog closes.
+- When a pressed button disappears, `KeepFocus` moves to what now sits in its place, and a new page starts at its title. Nothing needs to be added per page, as long as the page has one `h1` inside `main`.
 - Check 375px and 1280px wide, plus loading, empty and error states. Nothing scrolls sideways.
 - Item icons go through `/api/icons/:filename`, never straight to another site.
 - Never add made-up listings to a real database to make a page look full.
