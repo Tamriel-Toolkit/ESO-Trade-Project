@@ -326,7 +326,7 @@ app.get("/api/taxonomy", (req, res) => {
             }
         }
 
-        res.json(taxonomy);
+        res.set("Cache-Control", "private, max-age=300").json(taxonomy);
     });
 });
 
