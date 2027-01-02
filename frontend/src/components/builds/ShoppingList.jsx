@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRegroup } from "@/hooks/useRegroup";
 import { X } from "lucide-react";
@@ -80,7 +80,8 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   }
   useEffect(() => { onBought(bought); }, [bought, onBought]);
   useEffect(() => { onSkipped(skipped); }, [skipped, onSkipped]);
-  useEffect(() => { onGone(gone); }, [gone, onGone]);
+  // Before anything is painted, so the prices in the gear never show a sold listing first.
+  useLayoutEffect(() => { onGone(gone); }, [gone, onGone]);
   useEffect(() => { onPicks(plan.picks); }, [plan, onPicks]);
   async function copy() {
     try {
