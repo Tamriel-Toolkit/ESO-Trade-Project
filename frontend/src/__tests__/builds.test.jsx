@@ -194,6 +194,15 @@ describe('build page', () => {
     expect(screen.getByText(/^Already worn with another trait: Chest\./)).toBeVisible();
   });
 
+  it('says whether the character knows the trait a worn piece needs', async () => {
+    deals(needed({ status: 'trait_mismatch', knows_trait: true }, offer()), needed({ slot_id: 2, slot_name: 'Chest', is_tradeable: 0, source_location: 'Trial', status: 'trait_mismatch', knows_trait: false }));
+    open();
+    expect(await screen.findByText(/^Already worn with another trait: Ring 1\. This character knows/)).toBeVisible();
+    expect(screen.getByText(/^Already worn with another trait: Chest\. To change it/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'research the trait' })).toHaveAttribute('href', expect.stringMatching(/^\/traits\?character=/));
+    expect(screen.queryByText(/if the character knows/)).toBeNull();
+  });
+
   it('says which worn pieces need another enchantment, and what the glyph costs', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
     mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', status: 'matched', equipped_item: { item_name: 'Deadly Ring', enchantment_description: 'Adds 169 |cffffffMagicka|r Recovery.' } }],

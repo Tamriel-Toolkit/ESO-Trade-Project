@@ -5,7 +5,7 @@ const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLik
 const { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchingItems, setToFind, traitIds, traitName } = require('./build_gear');
 const { addItemMarketRoutes, addSuggestionRoutes, addSetMarketRoutes } = require('./item_market');
 const { addSharePages } = require('./share_pages');
-const { dropUnmentionedRows, ensureResearchRows, findResearchListings } = require('./trait_research');
+const { dropUnmentionedRows, ensureResearchRows, findResearchListings, transmuteCheck } = require('./trait_research');
 
 const isTestSandboxChild = Boolean(
     process.env.ESO_TEST_SERVER && path.resolve(process.env.ESO_TEST_SERVER) === __filename
@@ -2602,6 +2602,8 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             const owned = await dbGet("SELECT id FROM characters WHERE id = ? AND user_id = ?", [charId, viewer]);
             if (!owned) return res.status(404).json({ error: "Character not found." });
             piecesToBuy = compareGear(buildItems, await dbAll(CHARACTER_GEAR_SQL, [charId])).filter(piece => piece.status !== "matched");
+            const canTransmute = await transmuteCheck(charId, dbAll);
+            for (const piece of piecesToBuy) if (piece.status === "trait_mismatch") piece.knows_trait = canTransmute(piece);
         }
 
         const dealsBySlot = [];
@@ -2609,7 +2611,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
         let differentTraitCount = 0;
         const stacksUsed = {}; // Two rings need two listings, not the same one twice.
 
-        for (const { target_item: item, status } of piecesToBuy) {
+        for (const { target_item: item, status, knows_trait } of piecesToBuy) {
             if (!item.is_tradeable) {
                 dealsBySlot.push({
                     slot_id: item.slot_id,
@@ -2618,6 +2620,8 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                     set_name: item.set_name,
                     is_tradeable: 0,
                     source_location: item.source_location,
+                    status,
+                    knows_trait,
                     warning: "Bind on Pickup (Cannot be purchased on Guild Traders)",
                     listings: []
                 });
@@ -2694,6 +2698,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                 is_tradeable: 1,
                 source_location: item.source_location,
                 status,
+                knows_trait,
                 wanted_trait: item.trait_name || null,
                 cheapest_price: pick ? pick.price : null,
                 cheapest_trait: pick ? pick.trait_name : null,
