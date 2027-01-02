@@ -7,7 +7,7 @@ const MAX_WAITERS = 32;
 
 function busyError() {
     metrics.count('database_busy_total');
-    return Object.assign(new Error('Database writer is busy. Retry later.'), { status: 503 });
+    return Object.assign(new Error('The site is busy. Try again in a few seconds.'), { status: 503 });
 }
 
 // One active writer per API process. Waiters hold neither SQLite connections nor worker threads.

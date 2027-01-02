@@ -2451,14 +2451,14 @@ app.delete("/api/builds/:id", async (req, res) => {
         }
 
         if (build.is_curated) {
-            return res.status(403).json({ error: "Curated meta presets cannot be deleted." });
+            return res.status(403).json({ error: "Example builds can’t be deleted." });
         }
 
         const user = await dbGet(`SELECT role FROM users WHERE id = ?;`, [userId]);
         const isAdmin = user && user.role === "admin";
 
         if (build.user_id !== userId && !isAdmin) {
-            return res.status(403).json({ error: "Forbidden: You do not have permission to delete this build." });
+            return res.status(403).json({ error: "You can only delete your own builds." });
         }
 
         await withTransaction(dbPath, async run => {
@@ -3154,12 +3154,12 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
-        if (!row) return res.status(404).json({ error: "Trade request not found." });
+        if (!row) return res.status(404).json({ error: "Request not found." });
         if (row.user_id === userId) {
-            return res.status(400).json({ error: "You cannot claim your own trade request." });
+            return res.status(400).json({ error: "You can’t claim your own request." });
         }
         if (row.status !== 'OPEN') {
-            return res.status(409).json({ error: `Cannot claim request with status '${row.status}'.` });
+            return res.status(409).json({ error: "Somebody else has claimed this request, or it was cancelled." });
         }
 
         db.get("SELECT username, eso_handle FROM users WHERE id = ?", [userId], (err, crafter) => {
@@ -3174,7 +3174,7 @@ app.patch("/api/requests/:id/claim", async (req, res) => {
             `, [userId, crafterHandle, claimExpiresAt, requestId], function(err) {
                 if (err) return res.status(err.status || 500).json({ error: err.message });
                 if (this.changes === 0) {
-                    return res.status(409).json({ error: "This request was just claimed by another user." });
+                    return res.status(409).json({ error: "Somebody else has just claimed this request, or it has expired." });
                 }
                 res.json({ 
                     success: true, 
@@ -3198,16 +3198,16 @@ app.patch("/api/requests/:id/unclaim", async (req, res) => {
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
-        if (!row) return res.status(404).json({ error: "Trade request not found." });
+        if (!row) return res.status(404).json({ error: "Request not found." });
         if (row.status !== 'IN_PROGRESS' && row.status !== 'COMPLETED') {
-            return res.status(400).json({ error: "Request is not currently claimed or in progress." });
+            return res.status(400).json({ error: "Nobody has claimed this request." });
         }
 
         const isClaimer = row.claimed_by_user_id === userId;
         const isBuyer = row.user_id === userId;
 
         if (!isClaimer && !isBuyer) {
-            return res.status(403).json({ error: "Only the claiming crafter or the requester can unassign this claim." });
+            return res.status(403).json({ error: "Only the buyer or the player who claimed this request can release it." });
         }
 
         queuedRun(`
@@ -3235,12 +3235,12 @@ app.patch("/api/requests/:id/complete", async (req, res) => {
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
-        if (!row) return res.status(404).json({ error: "Trade request not found." });
+        if (!row) return res.status(404).json({ error: "Request not found." });
         if (row.status !== 'IN_PROGRESS') {
-            return res.status(400).json({ error: `Cannot mark as completed. Current status is ${row.status}.` });
+            return res.status(400).json({ error: "This request has changed. Check its current status." });
         }
         if (row.claimed_by_user_id !== userId) {
-            return res.status(403).json({ error: "Only the crafter who claimed this order can mark it as completed." });
+            return res.status(403).json({ error: "Only the player who claimed this request can mark it as sent." });
         }
 
         queuedRun(`
@@ -3268,12 +3268,12 @@ app.patch("/api/requests/:id/fulfill", async (req, res) => {
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
-        if (!row) return res.status(404).json({ error: "Trade request not found." });
+        if (!row) return res.status(404).json({ error: "Request not found." });
         if (!['IN_PROGRESS','COMPLETED'].includes(row.status)) {
-            return res.status(409).json({ error: "This order must be claimed before delivery can be confirmed." });
+            return res.status(409).json({ error: "Nobody has claimed this request yet." });
         }
         if (row.user_id !== userId) {
-            return res.status(403).json({ error: "Only the buyer who posted this request can confirm delivery and close it." });
+            return res.status(403).json({ error: "Only the buyer can confirm that the item arrived." });
         }
 
         queuedRun(`
@@ -3301,9 +3301,9 @@ app.delete("/api/requests/:id", async (req, res) => {
 
     db.get("SELECT * FROM trade_requests WHERE id = ?", [requestId], (err, row) => {
         if (err) return res.status(err.status || 500).json({ error: err.message });
-        if (!row) return res.status(404).json({ error: "Trade request not found." });
+        if (!row) return res.status(404).json({ error: "Request not found." });
         if (row.user_id !== userId) {
-            return res.status(403).json({ error: "You can only cancel your own trade requests." });
+            return res.status(403).json({ error: "You can only cancel your own requests." });
         }
         if (row.status !== 'OPEN') {
             return res.status(409).json({ error: "Only open requests can be cancelled." });
