@@ -13,6 +13,7 @@ const Contribute = lazy(() => import('./pages/Contribute.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const CharacterManager = lazy(() => import('./pages/CharacterManager.jsx'));
 const BuildExplorer = lazy(() => import('./pages/BuildExplorer.jsx'));
+const ItemPage = lazy(() => import('./pages/ItemPage.jsx'));
 const CharacterPage = lazy(() => import('./pages/CharacterPage.jsx'));
 const BuildPage = lazy(() => import('./pages/BuildPage.jsx'));
 const TraitTracker = lazy(() => import('./pages/TraitTracker.jsx'));
@@ -45,6 +46,7 @@ function AppRoutes() {
         <Route path="/my-orders" element={<MyOrders />} />
         <Route path="/requests/my-orders" element={<MyOrders />} />
         <Route path="/builds" element={<BuildExplorer />} />
+        <Route path="/items/:itemId" element={<ItemPage />} />
         <Route path="/builds/:buildId" element={<BuildPage />} />
         <Route path="/traits" element={<TraitTracker />} />
         <Route path="/characters" element={<CharacterManager />} />

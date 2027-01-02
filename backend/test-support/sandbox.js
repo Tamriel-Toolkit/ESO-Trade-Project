@@ -37,6 +37,7 @@ const SANDBOX_FILES = [
     'curated_builds.js',
     'build_gear.js',
     'trait_research.js',
+    'item_market.js',
     'eso_sets.json',
     'set_weights.json',
 ];

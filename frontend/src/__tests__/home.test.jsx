@@ -46,9 +46,9 @@ it('keeps search available when category lookup fails', async () => {
 
 it('lists the newest listings and links each one to its search', async () => {
   fetchCategories.mockResolvedValue({ Weapons: [] });
-  fetchMarketListings.mockResolvedValue({ total: 1, listings: [{ listing_id: 1, item_name: 'Lockpicks', price: 3.72, quantity: 200, total_price: 744, quality: 1 }] });
+  fetchMarketListings.mockResolvedValue({ total: 1, listings: [{ listing_id: 1, item_name: 'Lockpicks', game_item_id: 30357, server: 'NA', price: 3.72, quantity: 200, total_price: 744, quality: 1 }] });
   render(<MemoryRouter><Home /></MemoryRouter>);
-  expect(await screen.findByRole('link', { name: 'Lockpicks' })).toHaveAttribute('href', '/marketplace?platform=PC&server=NA&search=Lockpicks');
+  expect(await screen.findByRole('link', { name: 'Lockpicks' })).toHaveAttribute('href', '/items/30357?server=NA&quality=1');
   expect(screen.getByRole('table', { name: 'Newest listings' })).toHaveTextContent('744g');
 });
 

@@ -1,0 +1,54 @@
+/* One item, shown as the game shows it, beside what it costs. */
+.item-page { padding-block: 12px 48px; }
+.item-columns { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); align-items: start; gap: 32px 40px; margin-top: 10px; }
+.item-columns[aria-busy=true] > :not(.item-card) { opacity: .5; transition: opacity .15s .15s; }
+.item-page h2 { font-size: 28px; }
+.item-page h3 { font: 400 21px/1.3 var(--title); }
+/* The art sits across the top edge, like an item tooltip in the game. */
+.item-card { position: relative; margin-top: 52px; padding: 66px 24px 26px; text-align: center; background: linear-gradient(var(--card), var(--recess) 65%); border: 1px solid var(--border-accent); box-shadow: 0 0 0 3px var(--recess); overflow-wrap: anywhere; }
+.item-slot.is-large { position: absolute; top: -52px; left: 50%; width: 104px; height: 104px; translate: -50%; border-width: 2px; }
+.item-slot.is-large img { width: 96px; height: 96px; }
+.item-card > p { font-size: 16px; color: var(--muted-foreground); }
+.item-card h1 { margin-block: 4px; font: 700 25px/1.2 var(--sans); text-transform: uppercase; }
+.item-card .tooltip-text h3 { font: 650 17px/1.4 var(--sans); }
+.item-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; max-width: 680px; margin-top: 10px; }
+.item-prices h3 { margin-block: 22px 8px; }
+.item-offers, .item-builds { grid-column: 1 / -1; min-width: 0; }
+.item-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 8px; }
+.item-builds ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 28px; margin-top: 8px; border-top: 1px solid var(--border-accent); }
+.item-builds li { position: relative; padding: 11px 6px 13px; border-bottom: 1px solid var(--border); }
+.item-builds a { font: 400 21px/1.25 var(--title); }
+.item-builds a::after { content: ''; position: absolute; inset: 0; }
+.item-builds li:hover { background: linear-gradient(to right, var(--surface-elevated), transparent); }
+.item-builds li:hover a { color: var(--primary); }
+.item-builds small { display: block; font-size: 16px; color: var(--muted-foreground); }
+
+.price-graph .is-average { --line: var(--price-average); }
+.price-graph .is-lowest { --line: var(--price-lowest); }
+.price-graph .is-highest { --line: var(--price-highest); }
+.price-switches { display: flex; flex-wrap: wrap; gap: 8px; }
+.price-switches button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding-inline: 14px; font-size: 16px; color: var(--muted-foreground); background: var(--recess); border: 1px solid var(--input); }
+.price-graph i { display: inline-block; width: 18px; height: 3px; background: var(--line); }
+.price-switches button[aria-checked=false] i { background: none; box-shadow: inset 0 0 0 1px var(--muted-foreground); }
+.price-switches button[aria-checked=true] { color: var(--foreground); background: var(--surface-elevated); border-color: var(--border-accent); }
+.price-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; min-height: 28px; margin-top: 14px; font-size: 16px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.price-readout b { min-width: 96px; font-weight: 550; color: var(--foreground); }
+.price-readout span { display: inline-flex; align-items: center; gap: 7px; }
+.price-readout .gold { gap: 3px; font-weight: 600; color: var(--foreground); }
+.price-plot { margin-block: 6px 10px; touch-action: pan-y; cursor: crosshair; }
+.price-plot svg { display: block; }
+.price-plot text { font-size: 14px; fill: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.price-grid { stroke: var(--border); }
+.price-cursor { stroke: var(--muted-foreground); }
+.price-line path { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.price-line circle { fill: var(--line); }
+.price-line .price-dot { stroke: var(--background); stroke-width: 2; }
+.price-empty { display: grid; place-items: center; min-height: 160px; margin-block: 14px; border-block: 1px solid var(--border); color: var(--muted-foreground); }
+.price-numbers { margin-top: 10px; font-size: 16px; }
+.price-numbers summary { width: fit-content; padding-block: 6px; color: var(--primary); cursor: pointer; }
+.price-numbers > div { max-height: 320px; overflow: auto; }
+.price-numbers table { width: 100%; font-variant-numeric: tabular-nums; }
+.price-numbers :is(th, td) { padding: 5px 10px 5px 0; text-align: right; font-weight: 400; border-bottom: 1px solid var(--border); }
+.price-numbers :is(th:first-child) { text-align: left; }
+.price-numbers thead th { position: sticky; top: 0; background: var(--background); color: var(--muted-foreground); }
+@media (max-width: 900px) { .item-columns { grid-template-columns: minmax(0, 1fr); } }

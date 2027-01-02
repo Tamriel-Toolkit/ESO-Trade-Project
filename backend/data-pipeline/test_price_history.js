@@ -108,3 +108,44 @@ test('build deals use the same typical price', async t => {
     assert.deepEqual([deal.price, deal.typical_price, deal.discount_percent], [80, 100, 20]);
     assert.equal((await market('&sort=price_asc'))[0].typical_price, deal.typical_price);
 });
+
+test('an item page gives daily prices for one quality, trait and level only', async t => {
+    const { sandbox, base, listing, send } = await fixture(t);
+    const midday = Math.floor(now() / DAY) * DAY - DAY / 2;
+    const seen = (price, daysAgo, extra) => listing(price, { observed_at: midday - daysAgo * DAY, time_remaining: 29 * DAY, ...extra });
+    await send([seen(100, 5), seen(300, 5), seen(200, 5), seen(250, 3), seen(150, 2), seen(900000, 2),
+        seen(7, 5, { quality: 5 }), seen(8, 5, { trait_id: 4 }), seen(9, 5, { level: 10 })]);
+    const get = async query => {
+        const response = await fetch(`${base}/api/items/123456/market?${query}`);
+        return { status: response.status, body: await response.json() };
+    };
+    const { body } = await get('server=NA');
+    const date = days => new Date((midday - days * DAY) * 1000).toISOString().slice(0, 10);
+    assert.deepEqual(body.history, [
+        { date: date(5), lowest: 100, highest: 300, listings: 3, average: 200 },
+        { date: date(3), lowest: 250, highest: 250, listings: 1, average: 250 },
+        { date: date(2), lowest: 150, highest: 150, listings: 1, average: 150 },
+    ]);
+    assert.equal(body.ignored, 1);
+    assert.equal(body.variants.length, 4);
+    assert.deepEqual([body.chosen.quality, body.chosen.trait_id, body.chosen.level, body.chosen.trait_name], [4, 3, 50, 'Precise']);
+    assert.ok(body.listings.length === 6 && body.listings.every(row => row.quality === 4 && row.level === 50 && row.trait_id === 3));
+    assert.ok(body.listings.every((row, index) => !index || row.price >= body.listings[index - 1].price));
+    assert.ok(!JSON.stringify(body).includes('@Seller'), 'no seller names');
+    assert.deepEqual((await get('server=NA&quality=5')).body.history.map(day => day.average), [7]);
+    assert.deepEqual((await get('server=NA&trait=3&level=10')).body.history.map(day => day.average), [9]);
+    const missing = (await get('server=NA&quality=1')).body;
+    assert.deepEqual([missing.chosen, missing.history, missing.variants.length], [null, [], 4]);
+    assert.deepEqual((await get('server=EU')).body.variants, []);
+    assert.equal((await get('server=XX')).status, 400);
+    assert.equal((await get('quality=four')).status, 400);
+    assert.equal((await fetch(`${base}/api/items/999999999/market`)).status, 404);
+
+    // The same name with another trait belongs on the same page. Another set does not.
+    await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata) VALUES
+        (123457, 'Price Test Sword', 'Weapons', 'Sword', 4, '{"trait_id":7}'), (123458, 'Price Test Sword', 'Weapons', 'Sword', 4, '{"set":{"name":"Other"}}')`);
+    await send([seen(70, 4, { game_item_id: 123457, trait_id: 0 }), seen(80, 4, { game_item_id: 123458 })]);
+    const family = (await get('server=NA')).body.variants.map(row => row.game_item_id);
+    assert.ok(family.includes(123457) && !family.includes(123458));
+    assert.equal((await fetch(`${base}/api/items/123457/market`).then(r => r.json())).chosen.trait_name, 'Sharpened');
+});

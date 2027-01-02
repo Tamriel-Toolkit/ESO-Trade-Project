@@ -5,8 +5,9 @@ import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "@/lib/utils
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
 import Gold from "@/components/Gold";
+import { itemUrl } from "@/lib/marketplaceFilters";
 
-const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
+export const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
 const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "long" });
 const sqlTime = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?$/;
 
@@ -83,7 +84,7 @@ export function MarketTable({ items, sort, onSort, compact, label, ...rowProps }
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-function TypicalPrice({ item, unit }) {
+export function TypicalPrice({ item, unit }) {
   const count = item.price_sample_count || 0;
   if (!item.typical_price) return <p className="market-detail-note">Not enough data for a typical price yet. {count === 1 ? "1 listing" : `${count} listings`} seen.</p>;
   const difference = unit > 0 ? Math.round((1 - unit / item.typical_price) * 100) : 0;
@@ -97,13 +98,25 @@ function TypicalPrice({ item, unit }) {
   </section>;
 }
 
-export function MarketOfferDetails({ item, changed, onClose }) {
+/** What an item does: its description, trait and set bonuses. */
+export function ItemText({ item }) {
+  const { trait } = offerFacts(item);
+  const meta = item.item_metadata || {};
+  const traitText = item.trait_description || meta.trait_description || traitEffect(trait);
+  const bonuses = Array.isArray(meta.set?.bonuses) ? meta.set.bonuses.slice(0, 5) : [];
+  return <div className="tooltip-text">
+    {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
+    {trait && <><h3>{trait}</h3>{traitText && <p>{renderEsoFormattedText(traitText)}</p>}</>}
+    {meta.set?.name && <h3>Set: {cleanEsoText(meta.set.name)}</h3>}
+    {bonuses.length > 0 && <ul>{bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
+  </div>;
+}
+
+export function MarketOfferDetails({ item, changed, onItemPage, onClose }) {
   const ref = useDialogFocus(true, onClose);
   const [copyState, setCopyState] = useState("");
   const { name, trait, quality, total, unit, time } = offerFacts(item);
   const meta = item.item_metadata || {};
-  const traitText = item.trait_description || meta.trait_description || traitEffect(trait);
-  const bonuses = Array.isArray(meta.set?.bonuses) ? meta.set.bonuses.slice(0, 5) : [];
   async function copyName() {
     try {
       await navigator.clipboard.writeText(name);
@@ -118,13 +131,8 @@ export function MarketOfferDetails({ item, changed, onClose }) {
         <button type="button" className="market-icon-button" aria-label="Close listing" onClick={onClose}><X size={20} /></button></div>
       <div className="market-detail-item"><ItemArt item={item} /><div><h2 id="market-detail-name" className={`quality-${item.quality || item.item_rarity}`}>{name}</h2>
         <p>{[quality, item.level > 0 && `Item level ${item.level}`].filter(Boolean).join(" · ")}</p></div></div>
-      {(meta.description || trait || bonuses.length > 0) && <div className="tooltip-rule" />}
-      <div className="tooltip-text">
-        {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
-        {trait && <><h3>{trait}</h3>{traitText && <p>{renderEsoFormattedText(traitText)}</p>}</>}
-        {meta.set?.name && <h3>Set: {cleanEsoText(meta.set.name)}</h3>}
-        {bonuses.length > 0 && <ul>{bonuses.map((bonus, index) => <li key={index}>{renderEsoFormattedText(bonus)}</li>)}</ul>}
-      </div>
+      {(meta.description || trait || meta.set?.name) && <div className="tooltip-rule" />}
+      <ItemText item={item} />
       {changed && <p role="status">This listing is no longer in the results.</p>}
       <dl className="market-facts">
         <div><dt>Price each</dt><dd><Gold value={unit} /></dd></div>
@@ -136,7 +144,8 @@ export function MarketOfferDetails({ item, changed, onClose }) {
       </dl>
       <TypicalPrice item={item} unit={unit} />
       <p className="market-detail-note">It may have sold since it was last seen.</p>
-      <button type="button" className="market-secondary" onClick={copyName}>Copy item name</button>
+      <div className="market-actions">{!onItemPage && item.game_item_id && <Link className="market-secondary" to={itemUrl(item, item.server)}>Price history</Link>}
+        <button type="button" className="market-secondary" onClick={copyName}>Copy item name</button></div>
       <p role="status">{copyState}</p>
       {copyState.startsWith("Select") && <input aria-label="Item name to copy" className="market-input" readOnly value={name} onFocus={event => event.target.select()} />}
     </section>

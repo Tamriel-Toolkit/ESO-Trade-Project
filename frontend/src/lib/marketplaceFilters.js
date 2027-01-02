@@ -99,3 +99,11 @@ export function dealLabel(threshold) {
   const percent = Math.round((1 - 1 / Number(threshold)) * 100);
   return percent > 0 ? `${percent}% below typical or better` : 'Typical price or better';
 }
+
+/** The page for an item in one trait, quality and level. Takes a listing or a variant. */
+export function itemUrl(item, server = 'NA', lines = null) {
+  const params = new URLSearchParams({ server });
+  for (const [key, value] of Object.entries({ quality: item.quality, trait: item.trait_id, level: item.level })) if (value != null) params.set(key, value);
+  if (lines) params.set('lines', lines);
+  return `/items/${item.game_item_id}?${params}`;
+}

@@ -304,6 +304,7 @@ export async function deleteCharacter(id) {
     }
 }
 
+export const fetchItemMarket = (id, query) => characterRequest(`/api/items/${id}/market?${query}`);
 export const fetchClosestBuilds = id => characterRequest(`/api/characters/${id}/builds`);
 
 export async function fetchCharacterProfile(id) {
