@@ -1,3 +1,6 @@
+/* The color of the background light and haze. Registered as a color so that it can fade from one to the next. */
+@property --tint { syntax: '<color>'; inherits: true; initial-value: #d8bf86; }
+
 :root {
   /* Core Surfaces */
   --background: #131010;
@@ -49,6 +52,19 @@
   --quality-superior: #4f9dff;
   --quality-epic: #bd72fb;
   --quality-legendary: #eeca2a;
+
+  /* One color per class, for emblems and the background */
+  --class-arcanist: #b9d86a;
+  --class-dragonknight: #f08a4b;
+  --class-necromancer: #b096ee;
+  --class-nightblade: #ee7186;
+  --class-sorcerer: #7fb0fa;
+  --class-templar: #f0d27c;
+  --class-warden: #6fd3a8;
+  /* How strong the background light and its two layers of haze are. Text contrast is tested with all three. */
+  --light: 9%;
+  --haze-near: .07;
+  --haze-far: .05;
 
   /* ESO Alliance Accents */
   --alliance-ad: #e6c15a;

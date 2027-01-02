@@ -33,6 +33,8 @@ export default function SettingsModal({ onClose, syncStatus, onOpenDevModal }) {
           options={[['PC', 'PC/Mac'], ['Xbox', 'Xbox'], ['PlayStation', 'PlayStation']]} />
         <Choice label="Row height" value={settings.layoutMode} onChange={settings.setLayoutMode}
           options={[['grid', 'Normal'], ['compact', 'Compact']]} />
+        <Choice label="Moving background" value={settings.backgroundMotion} onChange={settings.setBackgroundMotion}
+          options={[['on', 'On'], ['off', 'Off']]} />
         <Choice label="Results per page" value={settings.itemsPerPage} onChange={settings.setItemsPerPage}
           options={[['20', '20'], ['50', '50'], ['100', '100']]} />
         <Choice label="Refresh results" value={settings.autoRefreshInterval} onChange={settings.setAutoRefreshInterval}

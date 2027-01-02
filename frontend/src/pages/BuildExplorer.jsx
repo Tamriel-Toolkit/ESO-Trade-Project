@@ -3,13 +3,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
 import Navbar from "@/components/ui/navbar";
+import { useTint } from "@/components/Backdrop";
 import CategoryTabs from "@/components/CategoryTabs";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { GearStrip } from "@/components/builds/PieceCount";
 import { Pager } from "@/components/Pager";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
-import { CLASSES } from "@/lib/characters";
+import { CLASSES, classColor } from "@/lib/characters";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/build-page.css";
@@ -43,6 +44,7 @@ export function BuildExplorer() {
     search: params.get("search") || "", class: pick("class", CLASSES), role: pick("role", ROLES), from: pick("from", Object.keys(SOURCES)),
   };
   const sort = pick("sort", Object.keys(SORTS)) || "newest";
+  useTint(classColor(filters.class));
   const rawPage = Number(params.get("page"));
   const page = Number.isSafeInteger(rawPage * PAGE_SIZE) && rawPage > 0 ? rawPage : 1;
   const [draft, setDraft] = useState(filters.search);

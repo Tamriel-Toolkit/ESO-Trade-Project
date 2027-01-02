@@ -29,12 +29,15 @@ export function SettingsProvider({ children }) {
   const [itemsPerPage, setItemsPerPage] = useStoredSetting('eso-setting-items-per-page', '20', ['20', '50', '100']);
   const [layoutMode, setLayoutMode] = useStoredSetting('eso-setting-layout-mode', 'grid', ['grid', 'compact']);
 
+  const [backgroundMotion, setBackgroundMotion] = useStoredSetting('eso-setting-background-motion', 'on', ['on', 'off']);
+
   return (
     <SettingsContext.Provider value={{
       autoRefreshInterval, setAutoRefreshInterval,
       defaultMinDealScore, setDefaultMinDealScore,
       itemsPerPage, setItemsPerPage,
       layoutMode, setLayoutMode,
+      backgroundMotion, setBackgroundMotion,
     }}>
       {children}
     </SettingsContext.Provider>

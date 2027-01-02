@@ -107,3 +107,7 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 ## Item tooltips
 
 Pointing at item art with a mouse shows the item as the game does. Put `ref={tipFor(item)}` from `lib/itemTip.js` on new item art; `ItemSlot` and the listing art already do. The tooltip is hidden from screen readers and never appears on touch, so everything in it must also be on the page that the item links to.
+
+## Background and color
+
+A light from above and two layers of slow haze sit behind every page (`components/Backdrop.jsx`). They take the color in `--tint`: gold by default, the class color on builds and characters, and the quality color on item pages. Call `useTint("class-warden")` to set it for as long as a page shows something. A tint always means something; don't pick one for looks. Tests check text contrast in the brightest spot for every tint. People can stop the movement in Settings, and it stays still when their device asks for less motion. The texture is made by `docs/design/drifting-haze/haze.py`.

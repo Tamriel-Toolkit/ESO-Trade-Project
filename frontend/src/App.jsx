@@ -4,6 +4,7 @@ import { ThemeProvider } from './components/theme-provider.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import Navbar from './components/ui/navbar.jsx';
+import Backdrop from './components/Backdrop.jsx';
 import ItemTooltip from './components/ItemTooltip.jsx';
 import Footer from './components/ui/footer.jsx';
 import RecoveryBoundary from './components/RecoveryBoundary.jsx';
@@ -69,7 +70,7 @@ export default function App() {
   return <RecoveryBoundary>
     <ThemeProvider defaultTheme="dark">
       <AuthProvider><SettingsProvider><BrowserRouter>
-        <AppRoutes /><Footer /><ItemTooltip />
+        <Backdrop /><AppRoutes /><Footer /><ItemTooltip />
       </BrowserRouter></SettingsProvider></AuthProvider>
     </ThemeProvider>
   </RecoveryBoundary>;

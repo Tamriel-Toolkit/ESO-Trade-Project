@@ -1,3 +1,5 @@
+import { classColor } from "@/lib/characters";
+
 // Original drawings on a 48 by 48 grid. Shapes inside a shape are cut out of it.
 const SHAPES = {
   Arcanist: "M24 13C19 9 12 8 4 9V37C12 36 19 37 24 41C29 37 36 36 44 37V9C36 8 29 9 24 13ZM23 17H25V36H23ZM9 15C13 15 16 16 19 17V20C16 19 13 18 9 18ZM9 22C13 22 16 23 19 24V27C16 26 13 25 9 25ZM34 15L39 22L34 29L29 22Z",
@@ -11,5 +13,5 @@ const SHAPES = {
 
 /** A class's mark. Always write the class name next to it. */
 export default function ClassEmblem({ name }) {
-  return SHAPES[name] ? <svg className="class-emblem" viewBox="0 0 48 48" aria-hidden="true"><path fillRule="evenodd" d={SHAPES[name]} /></svg> : null;
+  return SHAPES[name] ? <svg className="class-emblem" style={{ "--class": `var(--${classColor(name)})` }} viewBox="0 0 48 48" aria-hidden="true"><path fillRule="evenodd" d={SHAPES[name]} /></svg> : null;
 }

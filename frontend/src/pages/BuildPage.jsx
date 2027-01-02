@@ -4,6 +4,8 @@ import { fetchBuildById, fetchBuildDeals, fetchBuildGearDiff, fetchCharacters, d
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import { useTint } from "@/components/Backdrop";
+import { classColor } from "@/lib/characters";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { setUrl } from "@/lib/marketplaceFilters";
@@ -87,6 +89,7 @@ export default function BuildPage() {
   const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
   const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, diff])), [shopping.diffs]);
   const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
+  useTint(classColor(build?.class));
   const back = { pathname: "/builds", search: location.state?.fromBuilds || "" };
   const canDelete = build && user && !build.is_curated && (build.user_id === user.id || user.role === "admin");
 

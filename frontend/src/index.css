@@ -6,9 +6,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root { font: 17px/1.45 var(--sans); color-scheme: dark; color: var(--foreground); background: var(--background); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+:root { transition: --tint 1.2s ease-out; font: 17px/1.45 var(--sans); color-scheme: dark; color: var(--foreground); background: var(--background); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--sans); }
-#root { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
+#root { isolation: isolate; width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, h4 { line-height: 1.25; }
 h1, h2 { font-family: var(--title); font-weight: 400; }

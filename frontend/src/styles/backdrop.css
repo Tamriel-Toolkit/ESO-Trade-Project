@@ -1,0 +1,11 @@
+/* A light from above and haze drifting through it. Both take the page's --tint.
+   Only transforms move, so the browser draws the haze once and then slides it. */
+.backdrop { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse 75% 460px at 50% -60px, color-mix(in srgb, var(--tint) var(--light), transparent), transparent), linear-gradient(color-mix(in srgb, var(--surface-elevated) 45%, var(--background)), var(--background) 420px) var(--background); }
+.backdrop i { position: absolute; inset: 0 auto 0 0; width: calc(100% + var(--length)); opacity: var(--strength); background: var(--tint); mask: url('../assets/haze.webp') 0 0 / var(--length) 100%; will-change: transform; animation: haze var(--time) linear infinite; }
+.backdrop i:first-child { --length: 1900px; --strength: var(--haze-near); --time: 150s; }
+.backdrop i:last-child { --length: 2700px; --strength: var(--haze-far); --time: 260s; animation-direction: reverse; mask-position: 0 40%; mask-size: var(--length) 150%; }
+.backdrop.is-still i { animation: none; }
+@keyframes haze { to { transform: translateX(calc(-1 * var(--length))); } }
+@media (prefers-reduced-motion: reduce) { .backdrop i { animation: none; } }
+@media print { .backdrop { display: none; } }
