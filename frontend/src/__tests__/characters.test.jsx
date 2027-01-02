@@ -196,7 +196,8 @@ describe('characters', () => {
 });
 
 describe('a player without characters', () => {
-  const back = async () => { await act(async () => { window.dispatchEvent(new Event('focus')); }); };
+  // The first act lets the page start listening.
+  const back = async () => { await act(async () => {}); await act(async () => { window.dispatchEvent(new Event('focus')); }); };
   beforeEach(() => mocks.fetchCharacters.mockResolvedValue({ success: true, characters: [] }));
 
   it('sees every step, makes a key there, and keeps it on screen when looking again fails', async () => {
