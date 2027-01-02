@@ -15,6 +15,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useMarketplaceFilters } from "@/hooks/useMarketplaceFilters";
+import { useNeeded } from "@/hooks/useNeeded";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { MARKET_CATEGORIES, filterLabel, gearOptions, isGearCategory, normalizeMarketFilters, savedMarketFilters, hasMarketCriteria, dealLabel } from "@/lib/marketplaceFilters";
 import { fetchTaxonomy, fetchMarketListings, fetchSavedSearches, createSavedSearch, setSavedSearchPinned, deleteSavedSearch } from "@/api/api";
@@ -109,6 +110,7 @@ export default function Marketplace() {
   const shown = result || (loading && last?.total ? last : null);
   const totalPages = shown ? Math.max(1, Math.ceil(shown.total / size)) : 1;
   const userId = user?.id;
+  const needed = useNeeded(supported ? userId : null, filters.server);
   useEffect(() => {
     let active = true;
     fetchTaxonomy().then(data => { if (active && data) setTaxonomy(data); }).catch(() => {});
@@ -218,7 +220,7 @@ export default function Marketplace() {
         {loading && !shown && <PlaceholderRows />}
         {shown && (shown.total ? <>
           <Results loading={loading}><MarketTable label="Listings" items={shown.listings} compact={layoutMode === "compact"} sort={filters.sort} onSort={sort => updateFilters({ sort })}
-            onOpen={item => setSelection({ item, query })} /></Results>
+            needed={needed} onOpen={item => setSelection({ item, query })} /></Results>
           {totalPages > 1 && <nav className="market-pager" aria-label="Result pages">
             <button disabled={filters.page <= 1} aria-label="Go to previous page" onClick={event => { updateFilters({ page: filters.page - 1 }); showListTop(event); }}>Previous</button>
             <span>Page {filters.page} of {totalPages}</span>

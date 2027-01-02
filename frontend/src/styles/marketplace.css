@@ -65,6 +65,9 @@
 .row-open { text-align: left; font-weight: 550; min-height: 32px; line-height: 1.25; }
 a.row-open { display: inline-flex; align-items: center; }
 .row-open::after { content: ''; position: absolute; inset: 0; }
+/* A listing with a piece from the build someone shopped for last. */
+.row-needed { position: relative; z-index: 1; display: block; width: fit-content; margin-top: -3px; padding-bottom: 5px; font-size: 15px; line-height: 1.3; color: var(--primary); }
+.row-needed:hover { text-decoration: underline; text-underline-offset: 3px; }
 .row-open:focus-visible { outline: none; }
 .row-open:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
 .quality-2 { color: var(--quality-fine); }

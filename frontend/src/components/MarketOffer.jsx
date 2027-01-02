@@ -57,7 +57,7 @@ const COLUMNS = [
 ];
 const isDescending = sort => sort === "newest" || sort.endsWith("_desc");
 
-function MarketRow({ item, onOpen, linkFor, onPoint }) {
+function MarketRow({ item, onOpen, linkFor, onPoint, needed }) {
   const { name, trait, quality, total, unit, time } = offerFacts(item);
   // The name's click area covers the whole row. Explicit roles keep the table
   // readable by screen readers when the phone layout changes how rows display.
@@ -66,7 +66,8 @@ function MarketRow({ item, onOpen, linkFor, onPoint }) {
   return <tr role="row" {...point} className={[item.quantity === 1 && "is-one", detail && "has-trait"].filter(Boolean).join(" ") || undefined}>
     <td role="cell" className="cell-item"><ItemArt item={item} />
       {linkFor ? <Link className={`row-open quality-${item.quality || item.item_rarity}`} to={linkFor(item, name)}>{name}</Link>
-        : <button type="button" className={`row-open quality-${item.quality || item.item_rarity}`} aria-label={`Details for ${name}`} onClick={() => onOpen(item)}>{name}</button>}</td>
+        : <button type="button" className={`row-open quality-${item.quality || item.item_rarity}`} aria-label={`Details for ${name}`} onClick={() => onOpen(item)}>{name}</button>}
+      {needed?.ids.has(item.listing_id) && <Link className="row-needed" title={needed.build} to={needed.url}>{needed.name} needs this</Link>}</td>
     <td role="cell" className="cell-trait">{detail || "–"}</td>
     <td role="cell" className="cell-quality">{quality || "–"}</td>
     <td role="cell" className="cell-unit"><Gold value={unit} /></td>
