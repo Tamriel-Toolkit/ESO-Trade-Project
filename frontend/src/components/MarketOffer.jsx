@@ -21,7 +21,7 @@ function seenAt(value) {
   return Number.isFinite(time.getTime()) && time.getTime() <= Date.now() ? time : null;
 }
 
-function seenLabel(time) {
+export function seenLabel(time) {
   if (!time) return "Unknown";
   const minutes = Math.floor((Date.now() - time.getTime()) / 60000);
   if (minutes < 1) return "Just now";

@@ -68,6 +68,7 @@ describe('characters', () => {
     expect(within(first).getByRole('link', { name: 'Trait research for First Hero' })).toHaveAttribute('href', '/traits?character=1');
     expect(second).toHaveTextContent(/Second Hero.*No gear yet/);
     expect(second).not.toHaveTextContent('Updated');
+    expect(first).toHaveTextContent(/Updated (\d+ (min|hr|days?) ago|just now)/);
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'Warden' } });
     expect(screen.queryByText('First Hero')).not.toBeInTheDocument();
     expect(screen.getByText('1 character')).toBeVisible();
@@ -145,7 +146,7 @@ describe('characters', () => {
     mocks.fetchCharacterProfile.mockResolvedValue({ success: true, character: { ...CHARACTERS[1], last_sync_at: '2027-01-01 10:00:00' }, slots: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/No gear yet/)).toBeVisible();
-    expect(screen.queryByText(/Gear from/)).toBeNull();
+    expect(screen.queryByText(/Gear updated/)).toBeNull();
   });
 
   it('asks signed-out visitors to sign in and comes back afterwards', () => {

@@ -11,7 +11,7 @@ import '@/styles/marketplace.css';
 import '@/styles/requests-builds.css';
 
 const ACTIONS = { keep: 'Kept', remove: 'Removed', suspend: 'Suspended', restore: 'Restored', 'add-moderator': 'Made moderator:', 'remove-moderator': 'No longer moderator:' };
-const when = seconds => new Date(seconds * 1000).toLocaleString();
+const when = seconds => new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function Reported({ item, busy, decide }) {
   const noteId = useId();

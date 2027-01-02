@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createUploadKey, fetchUploadKeys, removeUploadKey, replaceUploadKey } from '@/api/api';
 
-const day = seconds => new Date(seconds * 1000).toLocaleDateString();
+const day = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
 /** `plain` leaves out the heading where the page around it already has one. */
 export default function UploadKeys({ plain = false }) {

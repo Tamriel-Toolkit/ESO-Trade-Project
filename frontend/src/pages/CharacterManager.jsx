@@ -13,6 +13,7 @@ import AddCharacters from "@/components/character/AddCharacters";
 import { GameAccounts } from "@/components/character/GameAccounts";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { ALLIANCES, CLASSES, characterFacts, classColor, utcDate } from "@/lib/characters";
+import { seenLabel } from "@/components/MarketOffer";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/build-page.css";
@@ -89,7 +90,7 @@ export default function CharacterManager() {
           <Worn gear={character.gear} />
           <Link to={`/traits?character=${character.id}`} className="character-research" aria-label={`Trait research for ${character.name}`}>
             {character.research?.known > 0 ? <><span aria-hidden="true"><i style={{ width: `${100 * character.research.known / character.research.total}%` }} /></span>{character.research.known} of {character.research.total} traits</> : "Trait research"}</Link>
-          <div className="character-sync">{character.last_sync_at && <small>Updated {utcDate(character.last_sync_at)?.toLocaleDateString()}</small>}
+          <div className="character-sync">{character.last_sync_at && <small title={utcDate(character.last_sync_at)?.toLocaleString()}>Updated {seenLabel(utcDate(character.last_sync_at)).toLowerCase()}</small>}
             <button type="button" className="market-link" aria-label={`Remove ${character.name}`} onClick={() => remove(character)}>Remove</button></div>
         </li>)}</ul> : !error && <div className="market-message"><h2>No matching characters</h2>
           <p>Remove a filter to see the rest.</p></div>)}
