@@ -69,8 +69,11 @@ function matchingItems(target) {
     };
 }
 
+/** The level in an item link, |H1:item:id:subtype:level:..., or null. */
+const linkLevel = link => Number(/^\|H\d:item:\d+:\d+:(\d+)/.exec(link || '')?.[1]) || null;
+
 function pieceStatus(target, equipped) {
-    if (!equipped) return 'missing';
+    if (!equipped || equipped.outgrown) return 'missing';
     const [wantedSet, wornSet] = [plain(target.set_name), plain(equipped.set_name)];
     const sameItem = wantedSet && wornSet ? wantedSet === wornSet : plain(target.item_name) === plain(equipped.item_name);
     if (!sameItem) return 'missing';
@@ -117,7 +120,11 @@ const WEAPON_BARS = { main: 'front', off: 'front', 'back-main': 'back', 'back-of
 
 /** Compares each build piece with what the character wears, in the order that matches best. */
 function compareGear(buildItems, gear) {
-    const worn = wornBySlot(gear);
+    // At level 50, a piece from a lower level has to be replaced.
+    const worn = wornBySlot(gear.map(row => {
+        const level = linkLevel(row.item_link);
+        return row.character_level >= 50 && level && level < 50 ? { ...row, outgrown: level } : row;
+    }));
     const slotOf = target => BUILD_SLOTS[target.slot_id];
     const bestOrder = (orders, targets) => {
         let best = null, most = -1;
@@ -147,7 +154,7 @@ function usableLevel(level) {
 }
 
 const CHARACTER_GEAR_SQL = `
-    SELECT cg.*, COALESCE(NULLIF(cg.set_name, ''), i.set_name, json_extract(i.metadata, '$.set.name')) AS set_name,
+    SELECT cg.*, (SELECT level FROM characters WHERE id = cg.character_id) AS character_level, COALESCE(NULLIF(cg.set_name, ''), i.set_name, json_extract(i.metadata, '$.set.name')) AS set_name,
         CAST(json_extract(i.metadata, '$.raw.equip_type') AS INTEGER) AS equip_type,
         CAST(json_extract(i.metadata, '$.raw.armor_type') AS INTEGER) AS armor_type,
         CAST(json_extract(i.metadata, '$.raw.weapon_type') AS INTEGER) AS weapon_type
