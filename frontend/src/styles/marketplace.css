@@ -124,6 +124,7 @@ a.row-open { display: inline-flex; align-items: center; }
 .market-facts > div { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
 .market-facts dt { color: var(--muted-foreground); }
 .market-facts dd { text-align: right; font-variant-numeric: tabular-nums; }
+.market-facts small { display: block; font-size: 15px; color: var(--muted-foreground); }
 .market-extra { margin-block: 10px; font-size: 16px; }
 .market-extra summary { cursor: pointer; padding: 6px 0; color: var(--primary); }
 .market-extra li, .market-extra p { color: var(--muted-foreground); margin-block: 5px; }

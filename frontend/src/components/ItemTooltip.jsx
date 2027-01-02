@@ -50,7 +50,7 @@ function Tooltip({ art, item }) {
 
   const quality = gearQuality({ ...item, quality: item.quality || item.item_rarity });
   const trait = gearTrait(item);
-  const effect = item.trait_description || traitEffect(trait);
+  const effect = item.trait_description || traitEffect(trait, item.trait_id);
   // The same details are on the item's own page, so screen readers skip this copy.
   return <div ref={ref} className="item-tooltip tooltip-text" aria-hidden="true">
     <b className={`quality-${quality.value}`}>{cleanEsoText(item.item_name)}</b>
