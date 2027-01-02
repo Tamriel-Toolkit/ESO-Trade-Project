@@ -35,6 +35,17 @@ function fly(art, from, to, time, done) {
     .finished.catch(() => {}).then(() => { copy.remove(); done?.(); });
 }
 
+/** Sends a copy of `art` into `slot`, which lights up when it lands. Both stay where they are. */
+export function sendArt(art, slot) {
+  if (!slot?.animate || calm() || !pictureOf(art) || !pictureOf(slot)) return;
+  const [from, to] = [art.getBoundingClientRect(), slot.getBoundingClientRect()];
+  if (!onScreen(from) || !onScreen(to)) return;
+  fly(slot, from, to, 420, () => {
+    const edge = getComputedStyle(slot).borderTopColor;
+    slot.animate([{ boxShadow: `inset 0 0 0 28px ${edge}` }, { boxShadow: `inset 0 0 0 0 ${edge}` }], { duration: 450, easing: "ease-out" });
+  });
+}
+
 /** Put the returned ref on the picture of large art. With `back`, the art returns to its row when it closes. */
 export function useArtFlight(active, back) {
   const picture = useRef(null);

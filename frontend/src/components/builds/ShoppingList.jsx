@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import Gold from "@/components/Gold";
 import { bySource, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
+import { sendArt } from "@/lib/artFlight";
+import { useCounting } from "@/hooks/useCounting";
 import { markedSlots, saveMarkedSlots } from "@/lib/shoppingMemory";
 import { ItemSlot } from "./GearSheet";
 import { UpgradeList } from "./UpgradeList";
@@ -23,7 +25,7 @@ function seenTogether({ pieces }) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -39,6 +41,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(wanted, key) }));
   const pieces = plan.stops.flatMap(stop => stop.pieces);
   const left = pieces.filter(({ slot }) => !bought.has(slot.slot_id)).reduce((sum, { listing }) => sum + listing.price, 0);
+  const counting = useCounting(left);
   const otherTraits = pieces.filter(({ listing }) => !listing.trait_matches).length;
 
   function toggle(mark, slotId) {
@@ -47,6 +50,11 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     (mark === "bought" ? setBought : setSkipped)(next);
     saveMarkedSlots(mark, userId, buildId, characterId, next);
   }
+  function buy(event, slotId) {
+    if (event.target.checked) sendArt(event.target.closest("li").querySelector(".item-slot"), document.querySelector(`.gear-piece[data-slot="${slotId}"] .item-slot`));
+    toggle("bought", slotId);
+  }
+  useEffect(() => { onBought(bought); }, [bought, onBought]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(shoppingText(title, plan, bought, [["Glyphs to add", toAdd], ...extras]));
@@ -64,14 +72,14 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
         {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}
           <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></button>)}</div>}
       <ol className="ledger">
-        {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop) })).map(stop => <li key={stop.key}>
+        {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
           <h3>{stop.location || "Unknown location"}</h3>
-          <p>{stop.guild || "Unknown guild"}{stop.seen && `, ${stop.seen}`}</p>
+          <p>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : stop.seen && `, ${stop.seen}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
             const done = bought.has(slot.slot_id);
             return <li key={slot.slot_id} className={done ? "is-bought" : undefined}>
               <label>
-                <input type="checkbox" checked={done} onChange={() => toggle("bought", slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
+                <input type="checkbox" checked={done} onChange={event => buy(event, slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
                 <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />
                 <span className="ledger-item"><span className={`ledger-name quality-${listing.quality}`}>{listing.item_name}</span>
                   <small>{slot.slot_name}, {listing.trait_matches ? listing.trait_name || "no trait" : <b>{listing.trait_name || "no trait"} instead of {slot.wanted_trait}</b>}{!stop.seen && `, ${daysAgo(listing.seen_at)}`}</small></span>
@@ -83,7 +91,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
       </ol>
       <dl className="ledger-total">
         {left !== plan.total && <div><dt>Bought</dt><dd><Gold value={plan.total - left} /></dd></div>}
-        <div><dt>{left !== plan.total ? "Left to pay" : "Total"}</dt><dd><Gold value={left} /></dd></div>
+        <div><dt>{left !== plan.total ? "Left to pay" : "Total"}</dt><dd><Gold value={counting} /></dd></div>
       </dl>
       {otherTraits > 0 && <p className="shopping-note">{otherTraits === 1 ? "1 piece has" : `${otherTraits} pieces have`} a different trait because nobody sells the right one.</p>}
       <p className="shopping-note">Listings may have sold since they were last seen.</p>
