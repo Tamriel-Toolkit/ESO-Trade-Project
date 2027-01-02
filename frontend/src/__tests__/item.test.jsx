@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ItemPage from '../pages/ItemPage';
+import { MarketTable, TypicalPrice } from '../components/MarketOffer';
 import { dayRuns, linesFromParam, linesToParam, priceTicks } from '../lib/priceGraph';
 
 const api = vi.hoisted(() => ({ fetchItemMarket: vi.fn() }));
@@ -133,4 +134,22 @@ describe('price graph', () => {
     expect([linesFromParam(null), linesFromParam('none'), linesFromParam('highest,junk')]).toEqual([['average'], [], ['highest']]);
     expect([linesToParam(['average']), linesToParam([]), linesToParam(['highest', 'average'])]).toEqual([null, 'none', 'average,highest']);
   });
+});
+
+it('rounds a typical price to whole gold, except for very cheap items', () => {
+  const view = typical_price => render(<TypicalPrice item={{ typical_price, typical_low_price: typical_price, typical_high_price: typical_price, price_sample_count: 5, price_first_seen_at: 1, price_last_seen_at: 1 }} />);
+  const first = view(22395.5);
+  expect(first.container).toHaveTextContent('22,396g each');
+  first.unmount();
+  expect(view(2.5).container).toHaveTextContent('2.5g each');
+});
+
+it('marks single items, traits and stack sizes, so phones show each price once', () => {
+  const offer = changes => ({ game_item_id: 5, item_name: 'Test Wax', quality: 4, price: 10, total_price: 10, quantity: 1, guild_name: 'Shop Guild', location: 'Vivec City', ...changes });
+  render(<MarketTable label="Offers" linkFor={() => '/'} items={[offer({ listing_id: 1, trait_name: 'Divines' }), offer({ listing_id: 2, quantity: 20, total_price: 200 })]} />, { wrapper: MemoryRouter });
+  const [, one, stack] = screen.getAllByRole('row');
+  expect(one).toHaveClass('is-one', 'has-trait');
+  expect(one).toHaveTextContent(/Vivec City.*Shop Guild/);
+  expect(stack.className).toBe('');
+  expect(stack.querySelector('.cell-total')).toHaveAttribute('data-quantity', '20');
 });

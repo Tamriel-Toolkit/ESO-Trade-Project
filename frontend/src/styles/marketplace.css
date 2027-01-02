@@ -160,14 +160,23 @@ a.row-open { display: inline-flex; align-items: center; }
   .market-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; padding: 9px 8px 9px 62px; border-bottom: 1px solid var(--border); }
   .market-table.is-compact tbody tr { padding-block: 3px; }
   .market-table tbody td[class], .market-table.is-compact tbody td[class] { display: none; width: auto; height: auto; padding: 0; border: 0; }
-  .market-table tbody td[class]:is(.cell-item, .cell-unit, .cell-guild, .cell-total) { display: block; }
-  .market-table tbody .cell-guild { grid-row: 2; color: var(--muted-foreground); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .market-table tbody td[class]:is(.cell-item, .cell-unit, .cell-guild, .cell-total, .cell-seen) { display: block; }
+  /* Name and price, then the trait and a stack's total, then where it is and when it was seen. */
+  .market-table tbody .has-trait td.cell-trait { display: block; grid-row: 2; font-size: 15px; }
+  .market-table tbody .cell-guild { grid-row: 2 / span 2; color: var(--muted-foreground); font-size: 15px; }
+  .market-table tbody .has-trait .cell-guild { grid-row: 3; }
+  .market-table tbody .cell-seen { grid-area: 3 / 2; font-size: 15px; white-space: nowrap; text-align: right; }
+  .market-table tbody .is-one td.cell-total { display: none; }
+  .market-table tbody .is-one .cell-seen, .market-table tbody .is-one:not(.has-trait) .cell-guild { grid-row: 2; }
+  .market-table tbody .is-one.has-trait .cell-guild { grid-column: 1 / -1; }
   .market-table tbody .cell-guild small { display: inline; margin: 0; font-size: 15px; }
   .market-table tbody .cell-guild small::before { content: ', '; }
   .market-table tbody :is(.cell-unit, .cell-total) { white-space: nowrap; }
   .market-table tbody .cell-unit::after { content: ' each'; font-weight: 400; color: var(--muted-foreground); }
   .market-table tbody .cell-total { font-size: 15px; color: var(--muted-foreground); }
   .market-table tbody .cell-total::after { content: ' total'; }
+  .market-table tbody .cell-total[data-quantity]::after { content: ' for ' attr(data-quantity); }
+  .market-table tbody .is-one .cell-unit::after { content: none; }
   .row-open { min-height: 24px; }
 }
 @media (max-width: 760px) { .category-tabs { grid-template-columns: repeat(var(--tabs, 9), 96px); overflow-x: auto; scrollbar-width: none; } }

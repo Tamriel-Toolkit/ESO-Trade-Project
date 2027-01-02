@@ -48,7 +48,7 @@ function ItemArt({ item }) {
 const COLUMNS = [
   ["item", "Item"], ["trait", "Trait", "trait_asc", "trait_desc"], ["quality", "Quality", "rarity_desc", "rarity_asc"],
   ["unit", "Price each", "price_asc", "price_desc"], ["quantity", "Quantity"], ["total", "Total", "stack_asc", "stack_desc"],
-  ["guild", "Guild and location"], ["seen", "Last seen", "newest"],
+  ["guild", "Location and guild"], ["seen", "Last seen", "newest"],
 ];
 const isDescending = sort => sort === "newest" || sort.endsWith("_desc");
 
@@ -56,7 +56,7 @@ function MarketRow({ item, onOpen, linkFor }) {
   const { name, trait, quality, total, unit, time } = offerFacts(item);
   // The name's click area covers the whole row. Explicit roles keep the table
   // readable by screen readers when the phone layout changes how rows display.
-  return <tr role="row">
+  return <tr role="row" className={[item.quantity === 1 && "is-one", trait && "has-trait"].filter(Boolean).join(" ") || undefined}>
     <td role="cell" className="cell-item"><ItemArt item={item} />
       {linkFor ? <Link className={`row-open quality-${item.quality || item.item_rarity}`} to={linkFor(item, name)}>{name}</Link>
         : <button type="button" className={`row-open quality-${item.quality || item.item_rarity}`} aria-label={`Details for ${name}`} onClick={() => onOpen(item)}>{name}</button>}</td>
@@ -64,8 +64,8 @@ function MarketRow({ item, onOpen, linkFor }) {
     <td role="cell" className="cell-quality">{quality || "–"}</td>
     <td role="cell" className="cell-unit"><Gold value={unit} /></td>
     <td role="cell" className="cell-quantity">{item.quantity?.toLocaleString() ?? "–"}{item.active_stacks > 1 && <small> × {item.active_stacks} stacks</small>}</td>
-    <td role="cell" className="cell-total"><Gold value={total} /></td>
-    <td role="cell" className="cell-guild">{item.guild_name || "Unknown guild"}<small>{item.location || "Unknown location"}</small></td>
+    <td role="cell" className="cell-total" data-quantity={item.quantity}><Gold value={total} /></td>
+    <td role="cell" className="cell-guild">{item.location || "Unknown location"}<small>{item.guild_name || "Unknown guild"}</small></td>
     <td role="cell" className="cell-seen">{seenLabel(time)}</td>
   </tr>;
 }
@@ -83,6 +83,8 @@ export function MarketTable({ items, sort, onSort, compact, label, ...rowProps }
   </table>;
 }
 
+/** Half a gold says nothing about a typical price, except for very cheap items. */
+const typical = value => (value >= 100 ? Math.round(value) : value);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 export function TypicalPrice({ item, unit }) {
@@ -92,8 +94,8 @@ export function TypicalPrice({ item, unit }) {
   const [first, last] = [item.price_first_seen_at, item.price_last_seen_at].map(seconds => day.format(new Date(seconds * 1000)));
   return <section aria-label="Typical price">
     <dl className="market-facts">
-      <div><dt>Typical asking price</dt><dd><Gold value={item.typical_price} /> each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
-      <div><dt>Usual range</dt><dd><Gold value={item.typical_low_price} /> – <Gold value={item.typical_high_price} /></dd></div>
+      <div><dt>Typical asking price</dt><dd><Gold value={typical(item.typical_price)} /> each{difference !== 0 && ` (this is ${Math.abs(difference)}% ${difference > 0 ? "lower" : "higher"})`}</dd></div>
+      <div><dt>Usual range</dt><dd><Gold value={typical(item.typical_low_price)} /> – <Gold value={typical(item.typical_high_price)} /></dd></div>
     </dl>
     <p className="market-detail-note">From {count.toLocaleString()} listings seen {first === last ? `on ${first}` : `from ${first} to ${last}`}. Same quality, trait and level.</p>
   </section>;
