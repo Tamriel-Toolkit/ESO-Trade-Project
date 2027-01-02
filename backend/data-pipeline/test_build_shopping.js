@@ -168,6 +168,14 @@ test('weapons count as worn in either hand and on either bar', () => {
     assert.deepEqual(result([piece(4, 'Bow', 'Charged'), piece(0, 'Medium Armor', 'Charged')], [worn(4, 11, 'Charged')]), ['missing', 'missing'], 'another weapon type');
 });
 
+test('at level 50, gear from a lower level has to be replaced', () => {
+    const build = [{ slot_id: 0, slot_name: 'Head', set_name: 'Test Set', item_type: 'Medium Armor', trait_name: 'Divines', item_name: 'x' }];
+    const result = (character_level, item_link) => compareGear(build, [{ slot_id: 0, set_name: 'Test Set', trait_name: 'Divines', item_name: 'y', character_level, item_link }])[0];
+    const link = level => `|H1:item:43529:308:${level}:0:0:0:0|h|h`;
+    assert.deepEqual([result(50, link(42)).status, result(50, link(42)).equipped_item.outgrown], ['missing', 42]);
+    for (const [level, text] of [[50, link(50)], [42, link(30)], [null, link(30)], [50, ''], [50, '|H0:item:1|h|h']]) assert.equal(result(level, text).status, 'matched', `${level} ${text}`);
+});
+
 test('example builds credit nobody, including ones already saved', async t => {
     assert.ok(CURATED_BUILDS.every(build => !build.author && !build.source_url));
     const { sandbox } = await fixture(t);

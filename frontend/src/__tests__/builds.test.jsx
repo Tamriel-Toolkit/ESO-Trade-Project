@@ -243,6 +243,14 @@ describe('build page', () => {
     expect(await screen.findByText('Only gear Newcomer can wear at level 30 is listed.')).toBeVisible();
   });
 
+  it('says the level of a worn piece that has to be replaced', async () => {
+    mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
+    mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', status: 'missing', equipped_item: { item_name: 'Small Ring', trait_name: 'Infused', outgrown: 42 } }], glyphs: [], materials: [] });
+    deals();
+    open();
+    expect(await screen.findByText('Small Ring, Infused, level 42')).toBeInTheDocument();
+  });
+
   it('says when a weapon is on the other bar', async () => {
     mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
     mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Front bar', status: 'matched', other_bar: true, equipped_item: { item_name: 'Deadly Ring' } }], glyphs: [], materials: [] });

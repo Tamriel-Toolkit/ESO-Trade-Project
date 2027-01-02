@@ -31,7 +31,7 @@ function SheetRow({ slot, name, item, comparison, offer, bought, link, aside, pi
   const quality = gearQuality(item);
   const facts = [["Quality", quality.name], ...gearFacts(item),
     offer && item.is_tradeable === 0 && ["Comes from", item.source_location],
-    worn && status !== "matched" && ["Wearing now", [cleanEsoText(worn.item_name), gearTrait(worn)].filter(Boolean).join(", ")],
+    worn && status !== "matched" && ["Wearing now", [cleanEsoText(worn.item_name), gearTrait(worn), worn.outgrown && `level ${worn.outgrown}`].filter(Boolean).join(", ")],
     lowerQuality && ["Quality now", gearQuality(worn).name],
     glyph && ["Enchantment now", worn.enchantment_description ? renderEsoFormattedText(worn.enchantment_description) : "None"]].filter(fact => fact?.[1]);
   return <li data-slot={slot} className={`gear-piece${bought ? " is-matched" : status ? ` is-${status}` : ""}${aside ? " is-aside" : ""}${picked ? " is-picked" : ""}`}>
