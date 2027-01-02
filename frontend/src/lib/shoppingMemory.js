@@ -1,3 +1,5 @@
+import { EMPTY_DRAFT, saveDraft } from '@/lib/buildDraft';
+
 // Shopping choices kept in this browser, separately for each account.
 const KEY = 'eso-shopping';
 const LISTS_KEPT = 20;
@@ -39,4 +41,5 @@ export function saveLastShopping(userId, last) {
 export function forgetShopping(userId) {
   const { [owner(userId)]: _, ...others } = readAll();
   save(others);
+  saveDraft(EMPTY_DRAFT);
 }

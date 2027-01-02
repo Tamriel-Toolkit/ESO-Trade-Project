@@ -78,27 +78,7 @@
 .rb-catalog-results img { width: 36px; height: 36px; flex: none; }
 .rb-form-section { padding: 16px 0; border-block: 1px solid var(--border); display: grid; gap: 16px; }
 .rb-form-section > div:first-child { border: 0; }
-.rb-build-creator { max-width: 1050px; }
-.rb-slot-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.rb-slot-heading h3 { font-size: 20px; font-weight: 400; }
-.rb-slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.rb-slot-card { background: var(--recess); border: 1px solid var(--border); padding: 16px; display: grid; gap: 12px; }
-.rb-slot-card > div { min-width: 0; }
-.rb-slot-card > div:first-child { flex-wrap: wrap; }
-.rb-slot-card > div:first-child > button { min-height: 36px; margin-left: auto; }
-.rb-slot-card h4 { font-size: 15px; }
-.rb-slot-card button { min-height: 36px; }
-.rb-slot-card > div:nth-child(2) { flex-wrap: wrap; }
-.rb-set-picker { max-width: 720px; padding: 20px; gap: 16px; }
-.rb-set-picker > div { min-width: 0; }
-.rb-set-picker h3 { font-size: 22px; font-weight: 400; }
-.rb-set-categories { display: flex; flex-wrap: wrap; gap: 6px; }
-.rb-set-categories button { min-height: 36px; font-size: 14px; }
-.rb-set-list { overflow: auto; min-height: 0; display: grid; gap: 8px; }
-.rb-set-list > button > div:first-child { flex-wrap: wrap; }
-.rb-set-list > button > div:first-child > div { min-width: 0; }
 @media (max-width: 800px) {
-  .rb-slot-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .rb-modal-body { padding: 16px; }
@@ -110,8 +90,6 @@
   .rb-form-section { padding-block: 14px; }
   .rb-selected-item { padding: 12px; }
   .rb-selected-item > div { flex-basis: 100%; }
-  .rb-set-picker { padding: 16px; }
-  .rb-slot-card { padding: 12px; }
 }
 /* Reports */
 .report-form { display: grid; gap: 6px; max-width: 480px; margin-top: 10px; }

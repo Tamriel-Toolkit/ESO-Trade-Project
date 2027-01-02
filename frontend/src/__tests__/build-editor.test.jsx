@@ -1,0 +1,136 @@
+import React from 'react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import BuildEditor from '../pages/BuildEditor';
+import { loadDraft } from '../lib/buildDraft';
+import { forgetShopping } from '../lib/shoppingMemory';
+
+const mocks = vi.hoisted(() => ({ auth: { user: { id: 1 } }, createCustomBuild: vi.fn(), fetchCharacterProfile: vi.fn(), fetchCharacters: vi.fn(), fetchSets: vi.fn(), resolveSetItem: vi.fn() }));
+vi.mock('../api/api', () => mocks);
+vi.mock('../context/AuthContext', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@/components/ui/navbar', () => ({ default: () => <nav /> }));
+
+const set = (name, changes) => ({ name, category: 'Crafted / Overland', is_tradeable: 1, source: 'Crafted', bonuses: ['(5 items) Adds Health'], allowed_weights: ['Light', 'Medium', 'Heavy'], icon_url: 'x.png', ...changes });
+const SETS = [set("Order's Wrath"), set('Deadly Strike', { allowed_weights: ['Medium'] }), set('Zaan', { category: 'Monster', is_tradeable: 0, source: 'Undaunted' })];
+const Address = () => { const { pathname, search } = useLocation(); return <output aria-label="Address">{pathname + search}</output>; };
+const open = (path = '/builds/new') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/builds/new" element={<BuildEditor />} /><Route path="*" element={<p>Elsewhere</p>} /></Routes><Address /></MemoryRouter>);
+async function choose(slot, name) {
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}(, now|$)`) }));
+  await userEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: new RegExp(name) }));
+}
+const field = name => screen.getByRole('combobox', { name });
+
+beforeEach(() => {
+  localStorage.clear();
+  mocks.auth.user = { id: 1 };
+  mocks.fetchSets.mockReset().mockResolvedValue({ success: true, sets: SETS });
+  mocks.fetchCharacters.mockReset().mockResolvedValue({ characters: [{ id: 7, name: 'First Hero', class: 'Templar' }] });
+  mocks.resolveSetItem.mockReset().mockImplementation(async ({ set: name, weight }) => ({ success: true, item_name: `${name} piece`, item_icon: 'y.png', game_item_id: 55, effective_weight: weight }));
+  mocks.createCustomBuild.mockReset().mockResolvedValue({ success: true, build_id: 8 });
+  mocks.fetchCharacterProfile.mockReset().mockResolvedValue({ success: true, slots: [
+    { slot: 'head', item: { item_name: 'Zaan Mask', set_name: 'Zaan', trait_name: 'Infused', quality: 5, enchantment_description: 'Adds 868 Maximum Magicka', item_metadata: { raw: { armor_type: 1 } } } },
+    { slot: 'main', item: { item_name: 'Order Bow', set_name: "Perfected Order's Wrath", trait_id: 3, weapon_type: 8, quality: 4 } },
+    { slot: 'neck', item: { item_name: 'Plain Necklace', set_name: '' } }, { slot: 'legs', item: null }] });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+
+it('says what is missing beside the field and moves to it', async () => {
+  open();
+  await userEvent.click(screen.getByRole('button', { name: 'Save build' }));
+  const title = screen.getByRole('textbox', { name: /Title/ });
+  expect(title).toHaveFocus();
+  expect(title).toHaveAccessibleDescription('Enter a title.');
+  expect(screen.getByText('Choose a set for at least one slot.')).toBeVisible();
+  await userEvent.type(title, 'A');
+  expect(screen.queryByText('Enter a title.')).not.toBeInTheDocument();
+  expect(mocks.createCustomBuild).not.toHaveBeenCalled();
+});
+
+it('saves the chosen pieces, repeats the last trait and enchantment, and opens the build', async () => {
+  open();
+  await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), '  My build  ');
+  fireEvent.change(field('Class'), { target: { value: 'Necromancer' } });
+  await choose('Head', "Order's Wrath");
+  fireEvent.change(field('Head trait'), { target: { value: 'Infused' } });
+  fireEvent.change(field('Head weight'), { target: { value: 'Heavy' } });
+  fireEvent.change(screen.getByLabelText('Head enchantment'), { target: { value: 'Max Health' } });
+  await choose('Chest', 'Deadly Strike');
+  expect([field('Chest trait').value, field('Chest weight').value, screen.getByLabelText('Chest enchantment').value]).toEqual(['Infused', 'Medium', 'Max Health']);
+  await waitFor(() => expect(loadDraft().pieces[2].game_item_id).toBe(55));
+  await userEvent.click(screen.getByRole('button', { name: 'Save build' }));
+  const payload = mocks.createCustomBuild.mock.lastCall[0];
+  expect(payload).toMatchObject({ title: 'My build', class: 'Necromancer', role: 'Magicka DPS' });
+  expect(payload).not.toHaveProperty('author');
+  expect(payload.items.map(item => [item.slot_id, item.slot_name, item.set_name, item.item_type, item.trait_name, item.enchantment, item.is_tradeable])).toEqual([
+    [0, 'Head', "Order's Wrath", 'Heavy Armor', 'Infused', 'Max Health', 1], [2, 'Chest', 'Deadly Strike', 'Medium Armor', 'Infused', 'Max Health', 1]]);
+  expect(await screen.findByLabelText('Address')).toHaveTextContent('/builds/8');
+  expect(localStorage.getItem('eso-build-draft')).toBeNull();
+});
+
+it('hides the off hand beside a two-handed weapon and leaves it out', async () => {
+  open();
+  await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), 'Bow');
+  await choose('Front bar, off hand', 'Deadly Strike');
+  await choose('Front bar', 'Deadly Strike');
+  fireEvent.change(field('Front bar weapon'), { target: { value: 'Bow' } });
+  expect(screen.getByText('Not used with a two-handed weapon')).toBeVisible();
+  expect(screen.getByText('1 of 13 pieces')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save build' }));
+  expect(mocks.createCustomBuild.mock.lastCall[0].items.map(item => item.slot_id)).toEqual([4]);
+});
+
+it('keeps the draft through leaving, a failed save and signing in, until it is discarded', async () => {
+  mocks.createCustomBuild.mockResolvedValue({ success: false, error: 'Try later.' });
+  const first = open();
+  await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), 'Kept');
+  await choose('Waist', 'Deadly Strike');
+  await userEvent.click(screen.getByRole('button', { name: 'Save build' }));
+  expect(await screen.findByText('Try later.')).toBeVisible();
+  first.unmount();
+  mocks.auth.user = null;
+  const second = open();
+  expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('Kept');
+  expect(screen.getByRole('link', { name: 'Sign in to save' })).toHaveAttribute('href', '/login');
+  expect(screen.getByRole('button', { name: 'Change set for Waist, now Deadly Strike' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('');
+  second.unmount();
+  localStorage.setItem('eso-build-draft', JSON.stringify({ title: 'Mine', pieces: {} }));
+  forgetShopping(1);
+  expect(loadDraft().title).toBe('');
+});
+
+it('starts from what a character wears, also from a link', async () => {
+  open('/builds/new?character=7');
+  expect(await screen.findByText('Copied 2 pieces from First Hero. 1 without a set was left out.')).toBeVisible();
+  expect(field('Class')).toHaveValue('Templar');
+  await waitFor(() => expect(screen.getByLabelText('Address')).toHaveTextContent(/^\/builds\/new$/));
+  expect([field('Head trait').value, field('Head weight').value, field('Front bar weapon').value, field('Front bar trait').value]).toEqual(['Infused', 'Light', 'Bow', 'Precise']);
+  window.confirm.mockReturnValue(false);
+  fireEvent.change(field('Copy gear from'), { target: { value: '7' } });
+  expect(mocks.fetchCharacterProfile).toHaveBeenCalledTimes(1);
+});
+
+it('finds sets by word, offers monster sets only where they fit, and returns to the slot on Escape', async () => {
+  open();
+  const head = screen.getByRole('button', { name: 'Choose a set for Head' });
+  await userEvent.click(head);
+  const names = () => within(screen.getByRole('dialog')).getAllByRole('listitem').map(row => row.querySelector('b').textContent);
+  await waitFor(() => expect(names()).toEqual(['Deadly Strike', "Order's Wrath", 'Zaan']));
+  await userEvent.type(screen.getByRole('searchbox'), 'orders wra');
+  expect(names()).toEqual(["Order's Wrath"]);
+  await userEvent.keyboard('{Escape}');
+  expect(head).toHaveFocus();
+  await userEvent.click(screen.getByRole('button', { name: 'Choose a set for Legs' }));
+  expect(names()).not.toContain('Zaan');
+});
+
+it('can try again when the sets do not load', async () => {
+  mocks.fetchSets.mockResolvedValueOnce({ success: false });
+  open();
+  await userEvent.click(screen.getByRole('button', { name: 'Choose a set for Head' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('Zaan')).toBeVisible();
+});

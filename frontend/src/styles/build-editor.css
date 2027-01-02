@@ -1,0 +1,55 @@
+/* Making a build: one line per slot, like a list of what to put on. */
+.build-editor { padding-block: 12px 24px; }
+.build-editor h1 { margin-bottom: 16px; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; }
+.editor-about { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr; gap: 12px 16px; }
+.editor-notes { grid-column: 1 / -1; }
+.editor-notes textarea { display: block; resize: vertical; }
+.build-editor .market-input[aria-invalid=true] { border-color: var(--destructive); }
+.build-editor .editor-error { display: block; margin-top: 5px; font-size: 16px; color: var(--destructive); }
+.editor-gear-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 20px; margin-top: 28px; }
+.editor-gear-heading h2 { font-size: 28px; }
+.editor-gear-heading .market-field { width: min(100%, 260px); }
+.editor-group { margin-top: 16px; }
+.editor-group h3 { padding-bottom: 5px; font: 400 19px/1.3 var(--title); color: var(--primary); border-bottom: 1px solid var(--border-accent); }
+.editor-row { display: grid; grid-template-columns: 52px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 40px; align-items: center; gap: 12px; min-height: 68px; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+.editor-row:is(.is-empty, .is-blocked) { grid-template-columns: 52px minmax(0, 1fr); }
+.item-slot.is-tile-small { width: 52px; height: 52px; }
+.item-slot.is-tile-small img { width: 46px; height: 46px; }
+.is-empty .item-slot, .is-blocked .item-slot { border-style: dashed; border-color: var(--border); }
+.editor-set, .editor-row p { display: grid; align-content: center; min-height: 52px; text-align: left; line-height: 1.3; overflow-wrap: anywhere; }
+.editor-set > span { font-size: 18px; font-weight: 550; }
+.editor-set:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.editor-row small { font-size: 15px; color: var(--muted-foreground); }
+.is-empty .editor-set > span { color: var(--primary); }
+.editor-row.is-blocked p { color: var(--muted-foreground); }
+.editor-save { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 12px 16px; background: var(--card); border: 1px solid var(--border-accent); }
+.editor-save > div { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+.editor-save small { font-size: 15px; color: var(--muted-foreground); }
+.editor-submit { display: grid; place-items: center; min-height: 44px; padding-inline: 22px; font-weight: 600; white-space: nowrap; color: var(--primary-foreground); background: var(--primary); }
+.editor-submit:hover { background: var(--primary-hover); }
+.editor-submit:disabled { opacity: .6; }
+.market-dialog.set-picker { display: flex; flex-direction: column; width: min(100%, 620px); height: 88dvh; }
+.set-picker h2 { font-size: 25px; color: var(--foreground); }
+.set-picker-search { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; margin-bottom: 10px; }
+.set-picker ul { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border-accent); }
+.set-picker li button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; width: 100%; padding: 9px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+.set-picker li button:is(:hover, :focus-visible) { background: var(--surface-elevated); }
+.set-picker li b { font-size: 18px; font-weight: 550; }
+.set-picker li em { margin-left: 10px; font-size: 15px; font-style: normal; color: var(--primary); }
+.set-picker li small { display: block; font-size: 15px; color: var(--muted-foreground); }
+.set-picker li .line-clamp-2 { display: -webkit-box; color: var(--foreground); opacity: .85; }
+@media (max-width: 800px) {
+  .editor-about { grid-template-columns: 1fr 1fr; }
+  .editor-title { grid-column: 1 / -1; }
+  .editor-row { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; padding-block: 12px; }
+  .editor-row .editor-set { grid-column: 2 / 4; }
+  .editor-row .market-icon-button { grid-area: 1 / 4; }
+  .editor-row > select { grid-row: 2; }
+  .editor-row .editor-gap { display: none; }
+  .editor-row > select:first-of-type { grid-column: 1 / 3; }
+  .editor-row > select:last-of-type { grid-column: 3 / 5; }
+  .editor-row .editor-gap + select { grid-column: 1 / 5; }
+  .editor-row > input { grid-column: 1 / 5; }
+  .editor-save { margin-inline: -16px; border-inline: 0; }
+  .editor-submit { padding-inline: 16px; }
+}

@@ -1,0 +1,99 @@
+import { cleanEsoText } from "@/lib/utils";
+import { gearTrait } from "@/lib/gear";
+
+const KEY = "eso-build-draft";
+
+export const CLASSES = ["Arcanist", "Dragonknight", "Necromancer", "Nightblade", "Sorcerer", "Templar", "Warden", "All"];
+export const ROLES = ["Magicka DPS", "Stamina DPS", "Tank", "Healer", "Solo / Arena", "PvP"];
+export const WEIGHTS = ["Light", "Medium", "Heavy"];
+export const WEAPONS = ["Dagger", "Sword", "Axe", "Mace", "Shield", "Greatsword", "Battleaxe", "Maul", "Bow", "Inferno Staff", "Lightning Staff", "Ice Staff", "Restoration Staff"];
+export const TRAITS = {
+  armor: ["Divines", "Infused", "Impenetrable", "Reinforced", "Sturdy", "Well-Fitted", "Invigorating", "Training", "Nirnhoned"],
+  weapon: ["Precise", "Nirnhoned", "Charged", "Infused", "Sharpened", "Decisive", "Powered", "Defending", "Training"],
+  jewelry: ["Bloodthirsty", "Infused", "Arcane", "Healthy", "Robust", "Triune", "Harmony", "Swift", "Protective"],
+};
+export const ENCHANTMENTS = {
+  armor: ["Max Magicka", "Max Stamina", "Max Health", "Prismatic Defense"],
+  weapon: ["Flame Damage", "Poison Damage", "Shock Damage", "Frost Damage", "Disease Damage", "Weapon Damage", "Absorb Magicka", "Absorb Stamina", "Crusher", "Weakening"],
+  jewelry: ["Weapon Damage", "Spell Damage", "Magicka Recovery", "Stamina Recovery", "Health Recovery", "Reduce Cost"],
+};
+const TWO_HANDED = WEAPONS.slice(5);
+
+// slot_name is what gets saved. `worn` is the same slot on a character.
+export const SLOTS = [
+  [0, "Head", "head", "armor"], [3, "Shoulders", "shoulders", "armor"], [2, "Chest", "chest", "armor"], [16, "Hands", "hands", "armor"],
+  [6, "Waist", "waist", "armor"], [7, "Legs", "legs", "armor"], [8, "Feet", "feet", "armor"],
+  [1, "Neck", "neck", "jewelry"], [9, "Ring 1", "ring1", "jewelry"], [11, "Ring 2", "ring2", "jewelry"],
+  [4, "Main Hand 1", "main", "weapon", "Front bar"], [5, "Off Hand 1", "off", "weapon", "Front bar, off hand"],
+  [12, "Main Hand 2", "back-main", "weapon", "Back bar"], [13, "Off Hand 2", "back-off", "weapon", "Back bar, off hand"],
+].map(([slot_id, slot_name, worn, kind, label = slot_name]) => ({ slot_id, slot_name, worn, kind, label, pairedWith: { 5: 4, 13: 12 }[slot_id] }));
+
+export const EMPTY_DRAFT = { title: "", description: "", class: "Arcanist", role: "Magicka DPS", pieces: {} };
+
+/** An off hand can't be used beside a two-handed weapon. */
+export const isBlocked = (slot, pieces) => slot.pairedWith !== undefined && TWO_HANDED.includes(pieces[slot.pairedWith]?.weapon_type);
+
+export const weaponsFor = slot => (slot.pairedWith === undefined ? WEAPONS.filter(name => name !== "Shield") : WEAPONS.slice(0, 5));
+
+/** A new piece of a set, with the trait and enchantment of the last similar piece. */
+export function newPiece(slot, set, pieces) {
+  const similar = [...SLOTS].reverse().find(other => other.kind === slot.kind && other.slot_id !== slot.slot_id && pieces[other.slot_id]);
+  const old = pieces[slot.slot_id] || {};
+  const like = similar ? pieces[similar.slot_id] : {};
+  const weights = set.allowed_weights?.length ? set.allowed_weights : WEIGHTS;
+  const weight = [old.armor_weight, like.armor_weight].find(value => weights.includes(value)) || weights[0];
+  return {
+    set_name: set.name, is_tradeable: set.is_tradeable, source_location: set.source, item_name: "", item_icon: set.icon_url, quality: old.quality || 4,
+    trait_name: old.trait_name || like.trait_name || TRAITS[slot.kind][0], enchantment: old.enchantment ?? like.enchantment ?? ENCHANTMENTS[slot.kind][0],
+    ...(slot.kind === "armor" ? { armor_weight: weight } : {}),
+    ...(slot.kind === "weapon" ? { weapon_type: old.weapon_type || "Dagger" } : {}),
+  };
+}
+
+/** The pieces a character wears. Pieces without a set can't be part of a build and are counted instead. */
+export function piecesFromCharacter(gear, sets) {
+  const known = new Map(sets.map(set => [set.name.toLowerCase(), set]));
+  const pieces = {};
+  let left = 0;
+  for (const slot of SLOTS) {
+    const item = gear.find(row => row.slot === slot.worn)?.item;
+    if (!item) continue;
+    const set = known.get(cleanEsoText(item.set_name || "").replace(/^Perfected /, "").toLowerCase());
+    if (!set) { left += 1; continue; }
+    const weapon = { 1: "Axe", 2: "Mace", 3: "Sword", 4: "Greatsword", 5: "Battleaxe", 6: "Maul", 8: "Bow", 9: "Restoration Staff", 11: "Dagger", 12: "Inferno Staff", 13: "Ice Staff", 14: "Shield", 15: "Lightning Staff" }[item.weapon_type];
+    const piece = newPiece(slot, set, {});
+    pieces[slot.slot_id] = { ...piece, item_name: cleanEsoText(item.item_name), item_icon: item.item_icon || piece.item_icon, game_item_id: item.game_item_id, quality: item.quality || 4,
+      trait_name: gearTrait(item) || piece.trait_name, enchantment: cleanEsoText(item.enchantment_description || "").slice(0, 120),
+      ...(slot.kind === "armor" ? { armor_weight: WEIGHTS[item.item_metadata?.raw?.armor_type - 1] || piece.armor_weight } : {}),
+      ...(slot.kind === "weapon" ? { weapon_type: weapon || piece.weapon_type } : {}) };
+  }
+  return { pieces, left };
+}
+
+/** What the server stores. */
+export function buildPayload(draft) {
+  return {
+    title: draft.title.trim(), description: draft.description.trim(), class: draft.class, role: draft.role,
+    items: SLOTS.filter(slot => draft.pieces[slot.slot_id] && !isBlocked(slot, draft.pieces)).map(slot => {
+      const piece = draft.pieces[slot.slot_id];
+      return { slot_id: slot.slot_id, slot_name: slot.slot_name, ...piece, enchantment: piece.enchantment.trim() || "None",
+        item_type: slot.kind === "armor" ? `${piece.armor_weight} Armor` : slot.kind === "weapon" ? piece.weapon_type : slot.slot_id === 1 ? "Necklace" : "Ring" };
+    }),
+  };
+}
+
+export const isEmpty = draft => !draft.title && !draft.description && !Object.keys(draft.pieces).length;
+
+export function loadDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(KEY));
+    if (!draft || typeof draft.pieces !== "object" || !draft.pieces) return EMPTY_DRAFT;
+    return { ...EMPTY_DRAFT, ...draft };
+  } catch { return EMPTY_DRAFT; }
+}
+export function saveDraft(draft) {
+  try {
+    if (isEmpty(draft)) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, JSON.stringify(draft));
+  } catch { /* Storage can be blocked. */ }
+}

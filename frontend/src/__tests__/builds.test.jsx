@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BuildExplorer } from '../pages/BuildExplorer';
-import { BuildCreatorModal } from '../components/builds/BuildCreatorModal';
 import BuildPage from '../pages/BuildPage';
 
 const mocks = vi.hoisted(() => ({
@@ -46,7 +45,7 @@ describe('build presentation and workflow parity', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }));
     await waitFor(() => expect(mocks.fetchBuilds).toHaveBeenLastCalledWith({ search: 'Arcanist', sort: 'newest', limit: 25, offset: 0 }));
     expect(await screen.findByText('No matching builds')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Sign in to create a build' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'New build' })).toHaveAttribute('href', '/builds/new');
   });
 
   it('lists builds as rows, pages through them and restarts at page 1 when a filter changes', async () => {
@@ -72,50 +71,6 @@ describe('build presentation and workflow parity', () => {
     expect(await screen.findByText('No builds yet')).toBeVisible();
   });
 
-  it('preserves creator validation, all thirteen slots and the exact save contract', async () => {
-    const onClose = vi.fn(), onBuildCreated = vi.fn();
-    render(<MemoryRouter><BuildCreatorModal onClose={onClose} onBuildCreated={onBuildCreated} /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Save build' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a title.');
-    expect(mocks.createCustomBuild).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '  My equipment plan  ' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Build class' }), { target: { value: 'Necromancer' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Build role' }), { target: { value: 'Magicka DPS' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: '  Rotation notes  ' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Head trait' }), { target: { value: 'Infused' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Head enchantment' }), { target: { value: 'Max Magicka' } });
-    expect(screen.getAllByRole('button', { name: /^Change set for / })).toHaveLength(13);
-    fireEvent.click(screen.getByRole('button', { name: 'Save build' }));
-    await waitFor(() => expect(mocks.createCustomBuild).toHaveBeenCalledOnce());
-    const payload = mocks.createCustomBuild.mock.lastCall[0];
-    expect(payload).toMatchObject({ title: 'My equipment plan', description: 'Rotation notes', class: 'Necromancer', role: 'Magicka DPS' });
-    expect(payload).not.toHaveProperty('author');
-    expect(payload.items).toHaveLength(13);
-    expect(payload.items[0]).toMatchObject({ slot_id: 0, set_name: 'Stormfist', trait_name: 'Infused', enchantment: 'Max Magicka', is_tradeable: 0 });
-    expect(onBuildCreated).toHaveBeenCalledExactlyOnceWith(8);
-    expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it('traps the nested set picker, restores its opener, and keeps selected-set resolution', async () => {
-    const user = userEvent.setup(), onClose = vi.fn();
-    render(<MemoryRouter><BuildCreatorModal onClose={onClose} /></MemoryRouter>);
-    await waitFor(() => expect(mocks.fetchSets).toHaveBeenCalledWith({ limit: 1000 }));
-    const opener = screen.getByRole('button', { name: 'Change set for Head' });
-    await user.click(opener);
-    expect(screen.getAllByRole('dialog')).toHaveLength(2);
-    const picker = screen.getByRole('dialog', { name: 'Set for Head' });
-    expect(picker).toContainElement(document.activeElement);
-    await user.keyboard('{Escape}');
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(opener).toHaveFocus();
-    expect(document.body.style.overflow).toBe('hidden');
-    await user.click(opener);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Set for Head' })).getByRole('button', { name: /Order's Wrath/ }));
-    await waitFor(() => expect(mocks.resolveSetItem).toHaveBeenCalledExactlyOnceWith({ set: "Order's Wrath", slot_id: 0, slot_name: 'Head', weight: 'Medium', weapon: 'Dagger' }));
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(await screen.findByText("Order's Wrath Hat")).toBeVisible();
-  });
 });
 
 describe('build page', () => {
