@@ -6,9 +6,12 @@
 .home-search { max-width: 680px; }
 .exchange-home .home-categories { margin-top: 26px; }
 .home-continue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 14px; padding: 12px 16px; background: linear-gradient(to right, var(--surface-elevated), var(--card) 70%); border: 1px solid var(--border-accent); border-left: 3px solid var(--primary); }
-.home-continue span { font: 400 23px/1.25 var(--title); }
+.home-continue > span { font: 400 23px/1.25 var(--title); }
 .home-continue small { font-size: 16px; color: var(--muted-foreground); }
-.home-continue:hover span { color: var(--primary); }
+.home-left { margin-left: auto; }
+.home-left b { color: var(--foreground); font-weight: 600; }
+@media (max-width: 600px) { .home-left { flex-basis: 100%; margin-left: 0; } }
+.home-continue:hover > span { color: var(--primary); }
 .exchange-home .home-characters { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 17px; }
 .home-characters a { color: var(--primary); }
 .exchange-home section > p:not([class]) a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }

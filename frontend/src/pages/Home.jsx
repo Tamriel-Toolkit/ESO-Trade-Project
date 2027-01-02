@@ -18,6 +18,14 @@ import '../styles/marketplace.css';
 import '../styles/build-page.css';
 import '../styles/home.css';
 
+/** Back to the build this person shopped for last, with what is left to buy. */
+function Continue({ last: { build, character } }) {
+  const cost = useBuildCosts([build], character.id)[build.id];
+  return <Link className="home-continue" to={`/builds/${build.id}?character=${character.id}`}>
+    <small>Continue</small><span>{build.title}</span><small>for {character.name}</small>
+    <small className="home-left">{!cost ? "\u00a0" : cost.needed ? <BuildCost cost={cost} left /> : "Every piece is worn"}</small></Link>;
+}
+
 function GearShopping() {
   const { user } = useAuth();
   const [builds, setBuilds] = useState([]);
@@ -44,8 +52,7 @@ function GearShopping() {
   return <section aria-labelledby="gear-shopping-title">
     <div className="home-heading"><h2 id="gear-shopping-title">Shop for a build</h2><Link to="/builds">All builds</Link></div>
     <p>{none ? <>See what a build costs and who sells it. <Link to="/characters">Add your characters</Link> to leave out what they already wear.</> : user ? 'See what a character is missing, what it costs and who sells it.' : 'See what a build costs and which traders sell it. No account needed.'}</p>
-    {last && <Link className="home-continue" to={`/builds/${last.build.id}?character=${last.character.id}`}>
-      <small>Continue</small><span>{last.build.title}</span><small>for {last.character.name}</small></Link>}
+    {last && <Continue last={last} />}
     {characters.length > 0 && <p className="home-characters">Start with {characters.slice(0, 6).map(({ id, name }) => <Link key={id} to={`/characters/${id}`}>{name}</Link>)}</p>}
     <ul className="home-builds">{builds.map(build => <li key={build.id}>
       <Link to={`/builds/${build.id}`}>{build.title}</Link>
