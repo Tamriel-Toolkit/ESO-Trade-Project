@@ -5,6 +5,8 @@ import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } fr
 import { useAuth } from '../context/AuthContext';
 import { lastShopping } from '../lib/shoppingMemory';
 import { itemUrl } from '../lib/marketplaceFilters';
+import Gold from '../components/Gold';
+import { ItemSlot } from '../components/builds/GearSheet';
 import { GearStrip } from '../components/builds/PieceCount';
 import { MarketTable } from '../components/MarketOffer';
 import ItemSearch from '../components/ItemSearch';
@@ -44,6 +46,38 @@ function GearShopping() {
       <Link to={`/builds/${build.id}`}>{build.title}</Link>
       <small>{[build.class === 'All' ? 'Any class' : build.class, build.role, `${build.tradeable_items} of ${build.total_items} pieces can be bought`].join(', ')}</small>
       <GearStrip pieces={build.pieces} />
+    </li>)}</ul>
+  </section>;
+}
+
+/** One listing per item, the most gold saved first. */
+function bestDeals(listings) {
+  const best = new Map();
+  const saved = item => item.typical_price - item.price;
+  for (const item of listings) {
+    if (item.typical_price && !(saved(best.get(item.item_name) || { typical_price: 0, price: 0 }) >= saved(item))) best.set(item.item_name, item);
+  }
+  return [...best.values()].sort((a, b) => saved(b) - saved(a)).slice(0, 6);
+}
+
+function GoodDeals() {
+  const [deals, setDeals] = useState([]);
+  useEffect(() => {
+    let active = true;
+    fetchMarketListings({ limit: 50, offset: 0, server: 'NA', platform: 'PC', sort: 'value_index', deals_only: true, min_value_index: 1.25 })
+      .then(result => { if (active && Array.isArray(result?.listings)) setDeals(bestDeals(result.listings)); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  if (deals.length < 3) return null;
+  return <section aria-labelledby="deals-title">
+    <div className="home-heading"><h2 id="deals-title">Good deals</h2>
+      <Link to="/marketplace?server=NA&platform=PC&deals=1&min_value_index=1.25&sort=value_index">All deals</Link></div>
+    <ul className="home-deals">{deals.map(item => <li key={item.listing_id}>
+      <ItemSlot item={item} size="tile" />
+      <Link className={`quality-${item.quality}`} to={itemUrl(item, item.server)}>{item.item_name}</Link>
+      <b><Gold value={item.price} /></b>
+      <small>{Math.round((1 - item.price / item.typical_price) * 100)}% below usual</small>
+      <small>{item.location || 'Unknown location'}</small>
     </li>)}</ul>
   </section>;
 }
@@ -93,6 +127,7 @@ export default function Home() {
         {categories?.length ? <CategoryTabs categories={categories} linkFor={category => `/marketplace?${new URLSearchParams({ ...market, category })}`} /> : <p role="status">{categories === null ? 'Loading…' : 'Couldn’t load categories. You can still search.'}</p>}
       </section>
       <GearShopping />
+      {hasListings && <GoodDeals />}
       {recent.length > 0 && <section aria-labelledby="recent-title">
         <div className="home-heading"><h2 id="recent-title">Newest listings</h2>
           <Link to={`/marketplace?${new URLSearchParams(market)}`}>See all</Link></div>

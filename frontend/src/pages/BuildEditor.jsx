@@ -4,6 +4,8 @@ import { X } from "lucide-react";
 import { createCustomBuild, fetchCharacterProfile, fetchCharacters, fetchSets, resolveSetItem } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
+import { useTint } from "@/components/Backdrop";
+import { classColor } from "@/lib/characters";
 import { MarketSelect } from "@/components/MarketSelect";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { SetPicker } from "@/components/builds/SetPicker";
@@ -47,6 +49,7 @@ export default function BuildEditor() {
   const titleRef = useRef(null);
   const saved = useRef(false);
 
+  useTint(classColor(draft.class));
   useEffect(() => { if (!saved.current) saveDraft(draft); }, [draft]);
   const loadSets = useCallback(() => {
     setSetsFailed(false);

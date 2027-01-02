@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
@@ -51,6 +51,21 @@ it('lists the newest listings and links each one to its search', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   expect(await screen.findByRole('link', { name: 'Lockpicks' })).toHaveAttribute('href', '/items/30357?server=NA&quality=1');
   expect(screen.getByRole('table', { name: 'Newest listings' })).toHaveTextContent('744g');
+});
+
+it('shows each good deal once, the biggest saving first, and hides them when there are few', async () => {
+  const deal = (listing_id, item_name, price, typical_price) => ({ listing_id, game_item_id: listing_id, item_name, price, typical_price, quality: 4, quantity: 1, server: 'NA', location: 'Wayrest' });
+  let deals = [deal(1, 'Ash', 9, 20), deal(2, 'Helm', 900, 1500), deal(3, 'Helm', 750, 1500), deal(4, 'Bow', 4000, 6000), deal(5, 'Unknown', 1, null)];
+  fetchMarketListings.mockImplementation(async params => ({ listings: params.deals_only ? deals : [] }));
+  const first = render(<MemoryRouter><Home /></MemoryRouter>);
+  const section = within(await screen.findByRole('region', { name: 'Good deals' }));
+  expect(section.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Bow4,000g33% below usualWayrest', 'Helm750g50% below usualWayrest', 'Ash9g55% below usualWayrest']);
+  expect(section.getByRole('link', { name: 'Helm' })).toHaveAttribute('href', expect.stringContaining('/items/3?'));
+  first.unmount();
+  deals = deals.slice(0, 3);
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  await screen.findByText('Most to buy');
+  expect(screen.queryByRole('region', { name: 'Good deals' })).toBeNull();
 });
 
 it('takes signed-out visitors straight to a build with prices, the easiest to buy first', async () => {
