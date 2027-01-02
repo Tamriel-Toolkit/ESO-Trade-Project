@@ -1062,6 +1062,12 @@ async function runTests() {
         const otherRequestAuth = session(user2BypassRes);
         const { data: participantDetail } = await httpGet(`/api/requests/${testRequestId}`, ownedRequestAuth);
         assert.equal(participantDetail.delivery_notes, "Please send C.O.D. promptly!");
+        assert.deepEqual([participantDetail.level_req, participantDetail.cp_req], [50, 160]);
+        const lowLevel = await httpPost('/api/requests', { request_type: "CRAFTING", server: "NA", game_item_id: 1129, item_name: "Rubedite Cuirass",
+            level_req: 1, cp_req: 0, offered_gold_price: 100 }, ownedRequestAuth);
+        const { data: lowLevelDetail } = await httpGet(`/api/requests/${lowLevel.data.request_id}`, ownedRequestAuth);
+        assert.deepEqual([lowLevelDetail.level_req, lowLevelDetail.cp_req], [1, 0]);
+        await testDbRun("DELETE FROM trade_requests WHERE id = ?", [lowLevel.data.request_id]);
         for (const caller of [{}, otherRequestAuth]) {
             const { status, data } = await httpGet(`/api/requests/${testRequestId}`, caller);
             assert.equal(status, 200);

@@ -16,7 +16,7 @@ export function requestSpecs(request) {
     request.trait_name && request.trait_name !== "None" && `Trait: ${request.trait_name}`,
     request.style_name && `Style: ${request.style_name}`,
     // Materials and other goods are stored with a default level that means nothing.
-    !isGear(request) ? "" : request.cp_req > 0 ? `CP ${request.cp_req}` : request.level_req ? `Level ${request.level_req}` : "",
+    !isGear(request) ? "" : request.cp_req > 0 ? `CP ${request.cp_req}` : !request.level_req ? "" : request.level_req < 50 ? "Below level 50" : `Level ${request.level_req}`,
   ].filter(Boolean);
 }
 

@@ -17,6 +17,7 @@ const SetPage = lazy(() => import('./pages/SetPage.jsx'));
 const ItemPage = lazy(() => import('./pages/ItemPage.jsx'));
 const CharacterPage = lazy(() => import('./pages/CharacterPage.jsx'));
 const BuildEditor = lazy(() => import('./pages/BuildEditor.jsx'));
+const RequestEditor = lazy(() => import('./pages/RequestEditor.jsx'));
 const BuildPage = lazy(() => import('./pages/BuildPage.jsx'));
 const TraitTracker = lazy(() => import('./pages/TraitTracker.jsx'));
 const RequestBoard = lazy(() => import('./pages/RequestBoard.jsx'));
@@ -44,6 +45,7 @@ function AppRoutes() {
         <Route path="/confirm-email" element={<ConfirmEmail />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/requests" element={<RequestBoard />} />
+        <Route path="/requests/new" element={<RequestEditor />} />
         <Route path="/requests/:id" element={<RequestDetails />} />
         <Route path="/my-orders" element={<MyOrders />} />
         <Route path="/requests/my-orders" element={<MyOrders />} />

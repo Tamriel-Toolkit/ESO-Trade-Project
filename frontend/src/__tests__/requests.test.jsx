@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { RequestCard } from '../components/requests/RequestCard';
-import { RequestModal } from '../components/requests/RequestModal';
+import RequestEditor from '../pages/RequestEditor';
 import { RequestBoard, RequestDetails } from '../pages/RequestBoard';
 import { MyOrders } from '../pages/MyOrders';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: 1, eso_handle: '@Blake' } },
   fetchTradeRequests: vi.fn(), fetchTradeRequest: vi.fn(), fetchTradeRequestStats: vi.fn(), createTradeRequest: vi.fn(),
-  fetchCraftableSets: vi.fn(), apiFetch: vi.fn(),
+  fetchCraftableSets: vi.fn(), fetchItemMarket: vi.fn(), apiFetch: vi.fn(),
   claimTradeRequest: vi.fn(), unclaimTradeRequest: vi.fn(), completeTradeRequest: vi.fn(),
   fulfillTradeRequest: vi.fn(), cancelTradeRequest: vi.fn(),
 }));
@@ -34,7 +34,8 @@ beforeEach(() => {
   mocks.fetchTradeRequests.mockResolvedValue({ requests: [], total: 0 });
   mocks.fetchTradeRequestStats.mockResolvedValue({ total_open: 0, total_in_progress: 0 });
   mocks.fetchCraftableSets.mockResolvedValue([]);
-  mocks.createTradeRequest.mockResolvedValue({ success: true });
+  mocks.fetchItemMarket.mockResolvedValue({ success: true, chosen: null, listings: [] });
+  mocks.createTradeRequest.mockResolvedValue({ success: true, request_id: 31 });
   mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [] }) });
 });
 
@@ -179,24 +180,58 @@ describe('request workflow parity', () => {
     expect(mocks.claimTradeRequest).not.toHaveBeenCalled();
   });
 
-  it('keeps selected-item configuration, offer arithmetic and request payload intact', async () => {
-    const selected = { game_item_id: 1, name: 'Tide-Born Feathers', category: 'Materials', subcategory: 'Style Material', icon_url: 'styleitemicon_u46_solsticeargonians.png' };
+  const openEditor = (path = '/requests/new?server=EU') => render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/requests/new" element={<RequestEditor />} /><Route path="/requests/31" element={<p>Posted</p>} /></Routes></MemoryRouter>);
+  const find = async (words, name) => {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Item' }), { target: { value: words } });
+    fireEvent.click(await screen.findByRole('button', { name }));
+  };
+  const set = (role, name, value) => fireEvent.change(screen.getByRole(role, { name }), { target: { value } });
+
+  it('asks for materials by quantity, shows what they cost now and posts the exact request', async () => {
+    const selected = { game_item_id: 1, name: 'Tide-Born Feathers', category: 'Materials', subcategory: 'Style Material', rarity: 3, icon_url: 'styleitemicon_u46_solsticeargonians.png' };
     mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [selected] }) });
-    const onClose = vi.fn(), onRequestCreated = vi.fn();
-    render(<RequestModal isOpen defaultServer="EU" onClose={onClose} onRequestCreated={onRequestCreated} />);
-    const dialog = screen.getByRole('dialog', { name: 'Post request' });
-    expect(within(dialog).getByRole('button', { name: 'Post request' })).toBeDisabled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Item' }), { target: { value: 'tide' } });
-    const result = await screen.findByRole('button', { name: /Tide-Born Feathers/ });
-    result.focus();
-    fireEvent.click(result);
-    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(8);
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Gold offer per item' }), { target: { value: '2100' } });
-    expect(screen.getByText('16,800g')).toBeVisible();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Note (optional)' }), { target: { value: '  C.O.D. please  ' } });
+    mocks.fetchItemMarket.mockResolvedValue({ success: true, chosen: { game_item_id: 1, quality: 3, trait_id: 0, level: 1, typical_price: 2400 }, listings: [{ price: 1900 }] });
+    openEditor();
+    await find('tide', /Tide-Born Feathers/);
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveValue('8');
+    expect((await screen.findByText(/Cheapest now/)).textContent).toMatch(/1,900g.*Usually 2,400g/);
+    set('textbox', 'Gold offer per item', '2100');
+    expect(within(screen.getByRole('complementary', { name: 'Your request' })).getByText('16,800')).toBeVisible();
+    set('textbox', 'Note (optional)', '  C.O.D. please  ');
     fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
-    await waitFor(() => expect(mocks.createTradeRequest).toHaveBeenCalledExactlyOnceWith({ request_type: 'WTB', server: 'EU', buyer_display_handle: '@Blake', game_item_id: 1, item_name: selected.name, category: 'Materials', subcategory: 'Style Material', quantity: 8, quality: 1, trait_name: null, style_name: null, set_name: null, level_req: 50, cp_req: 160, offered_gold_price: 2100, delivery_notes: 'C.O.D. please' }));
-    expect(onRequestCreated).toHaveBeenCalledOnce();
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(await screen.findByText('Posted')).toBeVisible();
+    expect(mocks.createTradeRequest).toHaveBeenCalledExactlyOnceWith({ request_type: 'WTB', server: 'EU', buyer_display_handle: '@Blake', game_item_id: 1, item_name: selected.name, category: 'Materials',
+      subcategory: 'Style Material', quantity: 8, quality: 3, trait_name: null, style_name: null, set_name: null, level_req: 50, cp_req: 160, offered_gold_price: 2100, delivery_notes: 'C.O.D. please' });
+  });
+
+  it('lists a piece of gear once, sends the item with the chosen trait and keeps the level', async () => {
+    const dagger = (game_item_id, trait_id) => ({ game_item_id, name: 'Deadly Dagger', category: 'Weapons', subcategory: 'Dagger', item_type: 'Weapon', rarity: 5, metadata: { trait_id, set: { name: 'Deadly Strike' } } });
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [dagger(10, 4), dagger(11, 3), dagger(12, 7)] }) });
+    openEditor();
+    await find('deadly', /Deadly Dagger/);
+    expect(screen.queryByRole('combobox', { name: 'Crafted set' })).toBeNull();
+    set('combobox', 'Trait', 'Sharpened');
+    set('combobox', 'Level', 'CP150');
+    set('textbox', 'Gold offer per item', '5000');
+    fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
+    await waitFor(() => expect(mocks.createTradeRequest.mock.lastCall[0]).toMatchObject({ request_type: 'CRAFTING', game_item_id: 12, trait_name: 'Sharpened', set_name: 'Deadly Strike', quantity: 1, quality: 4, level_req: 50, cp_req: 150 }));
+  });
+
+  it('says what is missing beside each field, and asks signed-out visitors to sign in', async () => {
+    mocks.createTradeRequest.mockClear();
+    const first = openEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
+    const search = screen.getByRole('searchbox', { name: 'Item' });
+    expect(search).toHaveFocus();
+    expect(search).toHaveAccessibleDescription('Choose an item.');
+    set('textbox', /Gold offer per item/, '1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
+    expect(screen.getByRole('textbox', { name: /Gold offer per item/ })).toHaveAccessibleDescription('Enter an offer in whole gold, above 0.');
+    expect(mocks.createTradeRequest).not.toHaveBeenCalled();
+    first.unmount();
+    mocks.auth.user = null;
+    openEditor();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 });
