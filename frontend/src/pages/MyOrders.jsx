@@ -5,6 +5,7 @@ import { useRequestFeed } from "../hooks/useRequestFeed";
 import { useAuth } from "../context/AuthContext";
 import SignInFirst from "@/components/SignInFirst";
 import { RequestCard } from "../components/requests/RequestCard";
+import { PlaceholderRows, Results } from "@/components/Results";
 import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
 import { Pager } from "@/components/Pager";
@@ -25,13 +26,13 @@ export function MyOrders() {
   const [{ server, view, sort, page, search }, update] = useOrderFilters({
     server: Object.keys(SERVERS), view: Object.keys(VIEWS), sort: Object.keys(REQUEST_SORTS),
   });
-  const { requests, totalCount, loading, error, notice, refresh, busyId, actions } = useRequestFeed({
+  const { requests, totalCount, ready, loading, error, notice, refresh, busyId, actions } = useRequestFeed({
     mine: true, view, server, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, sort, search: search.trim() || undefined,
   }, user?.id, { enabled: Boolean(user) });
   const pages = Math.max(1, Math.ceil((totalCount || 0) / PAGE_SIZE));
   useEffect(() => {
-    if (totalCount !== undefined && page > pages) update({ page: pages });
-  }, [page, pages, totalCount]);
+    if (!loading && totalCount !== undefined && page > pages) update({ page: pages });
+  }, [loading, page, pages, totalCount]);
 
   return <div className="exchange-page">
     <Navbar />
@@ -53,10 +54,11 @@ export function MyOrders() {
           {loading ? "Loading your orders…" : error ? "" : `${totalCount} ${totalCount === 1 ? "order" : "orders"}`}</p></div>
         {notice && <p role="alert">{notice}</p>}
         {error && <p role="alert">{error} <button onClick={refresh} className="market-secondary">Try again</button></p>}
-        {!loading && !error && (requests.length ? <div className="request-list">
+        {loading && !requests.length && <PlaceholderRows count={4} />}
+        {ready && (requests.length ? <Results loading={loading}><div className="request-list">
           {requests.map(request => <RequestCard key={request.id} request={request} currentUser={user} {...actions} detailsFrom={location}
             isClaiming={busyId === request.id} isCanceling={busyId === request.id} />)}
-        </div> : <div className="market-message"><h2>{search ? "No matching orders" : "No orders here"}</h2>
+        </div></Results> : !loading && <div className="market-message"><h2>{search ? "No matching orders" : "No orders here"}</h2>
           <p>{search ? "Try another name." : "Requests you post or claim show up here."}</p></div>)}
         <Pager label="Order pages" page={page} pages={pages} onPage={page => update({ page })} />
       </>}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { RequestCard } from '../components/requests/RequestCard';
 import RequestEditor from '../pages/RequestEditor';
@@ -187,6 +187,27 @@ describe('request workflow parity', () => {
     mocks.auth.user = null;
     render(<MemoryRouter><MyOrders /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  });
+
+  it.each([['orders', MyOrders], ['requests', RequestBoard]])('keeps %s on screen, unusable, while the next answer loads, and never another person’s', async (_, Page) => {
+    let answer;
+    mocks.fetchTradeRequests.mockResolvedValueOnce({ requests: [request], total: 1 }).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    const page = () => <MemoryRouter><Page /></MemoryRouter>;
+    const { container, rerender } = render(page());
+    expect(container.querySelector('.placeholder-rows')).not.toBeNull();
+    await screen.findByText(request.item_name);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'EU' } });
+    expect(screen.getByText(request.item_name)).toBeInTheDocument();
+    expect(container.querySelector('.results')).toHaveAttribute('inert');
+    await act(async () => answer({ requests: [], total: 0 }));
+    expect(screen.queryByText(request.item_name)).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'NA' } });
+    expect(screen.queryByText(/^No /)).toBeNull();
+    await act(async () => answer({ requests: [request], total: 1 }));
+    expect(screen.getByText(request.item_name)).toBeInTheDocument();
+    mocks.auth.user = { id: 9 };
+    rerender(page());
+    expect(screen.queryByText(request.item_name)).toBeNull();
   });
 
   it('offers retry after an error and links read-only details without performing a transition', async () => {
