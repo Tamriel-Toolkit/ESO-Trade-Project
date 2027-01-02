@@ -21,8 +21,8 @@
 .request-card { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px 28px; padding: 18px; background: var(--recess); border: 1px solid var(--border); }
 .request-main { display: grid; align-content: start; gap: 14px; }
 .request-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 520px; margin: 0; padding: 0; list-style: none; font-size: 15px; color: var(--muted-foreground); }
-.request-steps li::before { content: ''; display: block; height: 4px; margin-bottom: 5px; background: var(--surface-elevated); }
-.request-steps .is-reached::before { background: var(--primary); }
+.request-steps li::before { content: ''; display: block; height: 4px; margin-bottom: 5px; background: linear-gradient(var(--primary), var(--primary)) no-repeat left / 0 100% var(--surface-elevated); }
+.request-steps .is-reached::before { background-size: 100% 100%; }
 .request-steps [aria-current] { color: var(--foreground); font-weight: 600; }
 .request-ended { font-weight: 600; color: var(--muted-foreground); }
 .request-item { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
@@ -42,12 +42,26 @@
 .request-facts dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .request-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .request-actions p { font-size: 15px; color: var(--muted-foreground); }
+/* A request on its own page: the item first, large. */
+.request-card.is-page { grid-template-columns: minmax(0, 1fr) 320px; gap: 20px 36px; margin-top: 10px; padding: 28px; background: linear-gradient(var(--card), var(--recess) 65%); border-color: var(--border-accent); box-shadow: 0 0 0 3px var(--recess); }
+.is-page .request-main { gap: 24px; }
+.is-page .request-item { grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 22px; }
+.is-page .request-item .market-art { width: 104px; height: 104px; border-width: 2px; }
+.is-page .request-item .market-art img { width: 96px; height: 96px; }
+.is-page h1 { font: 400 clamp(28px, 3.4vw, 40px)/1.15 var(--title); overflow-wrap: anywhere; }
+.is-page .request-specs { font-size: 17px; }
+.is-page .request-steps { max-width: none; }
+.is-page .request-offer strong { font-size: 36px; }
 @media (max-width: 760px) {
+  .request-card.is-page { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px 16px; }
+  .is-page .request-item { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
+  .is-page .request-item .market-art { width: 72px; height: 72px; }
+  .is-page .request-item .market-art img { width: 66px; height: 66px; }
   .request-card { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .request-main { display: contents; }
   .request-offer { order: 1; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); }
   .request-actions { order: 2; }
-  .request-card > :is(label, .report) { order: 3; }
+  .request-card > .request-offer ~ * { order: 3; }
 }
 .rb-order-tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--border); }
 .rb-order-tabs button { min-height: 40px; font-size: 16px; color: var(--muted-foreground); }

@@ -57,6 +57,11 @@
 .editor-row .item-slot img { animation: put-on .3s cubic-bezier(.2, .8, .3, 1) backwards; }
 .is-filling .item-slot img { animation-delay: calc(var(--order) * 40ms); }
 
+/* An order's steps fill up to where it is, and on when it moves. */
+.request-steps li::before { transition: background-size .45s ease-out; }
+.is-page .request-steps .is-reached::before { animation: step .22s calc(var(--order) * .18s) linear backwards; }
+@keyframes step { from { background-size: 0 100%; } }
+
 /* Each price drops onto the line, the cheapest first. */
 .price-track .price-usual { transform-origin: left; animation: widen .35s ease-out; }
 .price-track i { animation: drop .28s calc(.15s + var(--order) * 45ms) ease-in backwards; }

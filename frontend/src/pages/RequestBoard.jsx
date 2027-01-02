@@ -15,6 +15,8 @@ import Gold from "@/components/Gold";
 import { STATUS, TYPE, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
+import { useTint } from "@/components/Backdrop";
+import { QUALITY } from "@/components/MarketOffer";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 
@@ -121,14 +123,16 @@ export function RequestDetails() {
   const back = ["/my-orders", "/requests/my-orders", "/requests"].includes(from?.pathname) ? from : "/requests";
   const { requests, ready, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
   useTitle(requests?.[0]?.item_name ? `Request for ${requests[0].item_name}` : "Request");
+  const quality = requests?.[0]?.quality;
+  useTint(quality > 1 && QUALITY[quality] && `quality-${QUALITY[quality].toLowerCase()}`);
   return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk">
     <Link to={back} className="market-link">{String(back.pathname || back).includes("orders") ? "Back to my orders" : "Back to requests"}</Link>
-    <div className="list-heading"><h1>Request details</h1></div>
+    {(error || !ready) && <div className="list-heading"><h1>Request details</h1></div>}
     {notice && <p role="alert">{notice}</p>}
     {error ?
       <p role="alert">{error} <button onClick={refresh} className="market-secondary">Try again</button></p> :
       !ready ? <p role="status">Loading request…</p> : <Results loading={loading}>
-        <RequestCard request={requests[0]} currentUser={user} {...actions} loginFrom={location}
+        <RequestCard page request={requests[0]} currentUser={user} {...actions} loginFrom={location}
           isClaiming={busyId !== null} isCanceling={busyId !== null} /></Results>}
   </main></div>;
 }
