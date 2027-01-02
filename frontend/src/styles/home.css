@@ -63,7 +63,10 @@
 @media (max-width: 900px) {
   .home-deals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-builds { grid-template-columns: minmax(0, 1fr); }
-  .exchange-home .category-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Four, then three wider ones, so both rows are full. */
+  .exchange-home .category-tabs { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .exchange-home .category-tabs li { grid-column: span 3; }
+  .exchange-home .category-tabs li:nth-child(n + 5) { grid-column: span 4; }
   .exchange-home .category-tabs img { width: 44px; height: 44px; }
 }
 @media (max-width: 480px) { .home-deals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exchange-home .category-tabs a { font-size: 14px; padding-inline: 0; } }

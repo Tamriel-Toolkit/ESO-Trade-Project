@@ -86,6 +86,9 @@
 @keyframes draw { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }
 
 .market-dialog { animation: open .18s ease-out; }
+/* Menus and extra filters unfold from the button that opens them. */
+:is(.account-popover, .market-advanced) { animation: unfold .18s ease-out; }
+@keyframes unfold { from { opacity: 0; clip-path: inset(0 0 100%); } to { clip-path: inset(0 -40px -40px); } }
 @keyframes open { from { opacity: 0; transform: translateY(8px); } }
 :is(.exchange-primary, .exchange-secondary, .market-secondary, .market-search-line > button):active:not(:disabled) { transform: translateY(1px); }
 

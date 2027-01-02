@@ -12,7 +12,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 #root { isolation: isolate; width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, h4 { line-height: 1.25; }
-h1, h2 { font-family: var(--title); font-weight: 400; }
+h1, h2 { font-family: var(--title); font-weight: 400; text-wrap: balance; }
 .gold { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .coin { flex: none; }
 @layer base { button, input, select, textarea { font: inherit; } }
