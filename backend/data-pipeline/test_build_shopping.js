@@ -135,6 +135,20 @@ test('gear matches by set, weight, weapon and trait in either slot numbering', (
     assert.deepEqual(status([piece(0)], [worn(0, { trait_name: null, trait_id: 18 })]), ['matched'], 'trait known only by number');
 });
 
+test('weapons count as worn in either hand and on either bar', () => {
+    const piece = (slot_id, item_type, trait_name) => ({ slot_id, slot_name: String(slot_id), set_name: 'Test Set', item_type, trait_name, item_name: 'x' });
+    const worn = (slot_id, weapon_type, trait_name) => ({ slot_id, set_name: 'Test Set', weapon_type, trait_name, item_name: 'y' });
+    const result = (build, gear) => compareGear(build, gear).map(({ status, other_bar }) => status + (other_bar ? ', other bar' : ''));
+    const build = [piece(4, 'Dagger', 'Charged'), piece(5, 'Dagger', 'Infused'), piece(12, 'Bow', 'Charged')];
+    const [charged, infused, bow] = [[11, 'Charged'], [11, 'Infused'], [8, 'Charged']];
+    assert.deepEqual(result(build, [worn(4, ...charged), worn(5, ...infused), worn(20, ...bow)]), ['matched', 'matched', 'matched']);
+    assert.deepEqual(result(build, [worn(4, ...infused), worn(5, ...charged), worn(20, ...bow)]), ['matched', 'matched', 'matched'], 'hands swapped');
+    assert.deepEqual(result(build, [worn(4, ...bow), worn(20, ...infused), worn(21, ...charged)]), Array(3).fill('matched, other bar'), 'bars and hands swapped');
+    // One bow is one bow: it can't fill both bars.
+    assert.deepEqual(result([piece(4, 'Bow', 'Charged'), piece(12, 'Bow', 'Charged')], [worn(20, ...bow)]), ['missing', 'matched']);
+    assert.deepEqual(result([piece(4, 'Bow', 'Charged'), piece(0, 'Medium Armor', 'Charged')], [worn(4, 11, 'Charged')]), ['missing', 'missing'], 'another weapon type');
+});
+
 test('example builds credit nobody, including ones already saved', async t => {
     assert.ok(CURATED_BUILDS.every(build => !build.author && !build.source_url));
     const { sandbox } = await fixture(t);

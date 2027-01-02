@@ -27,7 +27,7 @@ export function ItemSlot({ item, size }) {
 
 function SheetRow({ slot, name, item, comparison, offer, bought, link, aside, picked }) {
   if (!item) return <li className={`gear-piece is-empty${aside ? " is-aside" : ""}`}><ItemSlot /><span className="gear-piece-text"><small>{name}</small><span>Empty</span></span></li>;
-  const { status, equipped_item: worn, glyph, lowerQuality } = comparison || {};
+  const { status, equipped_item: worn, other_bar: otherBar, glyph, lowerQuality } = comparison || {};
   const quality = gearQuality(item);
   const facts = [["Quality", quality.name], ...gearFacts(item),
     offer && item.is_tradeable === 0 && ["Comes from", item.source_location],
@@ -44,7 +44,7 @@ function SheetRow({ slot, name, item, comparison, offer, bought, link, aside, pi
           <small>{[cleanEsoText(item.set_name), gearTrait(item)].filter(Boolean).join(", ")}</small>
         </span>
         {(status || offer) && <span className="gear-piece-status">
-          {bought ? <span><Check size={15} aria-hidden="true" />Bought</span> : status === "matched" ? <><span><Check size={15} aria-hidden="true" />Worn</span>{glyph && <span className="is-other">Other enchantment</span>}{lowerQuality && <span className="is-other">Lower quality</span>}</> : <>
+          {bought ? <span><Check size={15} aria-hidden="true" />Bought</span> : status === "matched" ? <><span><Check size={15} aria-hidden="true" />{otherBar ? "Worn, other bar" : "Worn"}</span>{glyph && <span className="is-other">Other enchantment</span>}{lowerQuality && <span className="is-other">Lower quality</span>}</> : <>
             {(status === "trait_mismatch" || !offer) && <span>{STATUS[status]}</span>}
             {offer?.otherTrait && <span>Other trait</span>}
             {offer && <b>{offer.price != null ? <>from <Gold value={offer.price} /></> : offer.text}</b>}</>}
