@@ -99,6 +99,41 @@
 .shopping-modes button[aria-pressed=true] { color: var(--foreground); background: var(--surface-elevated); }
 .gold-limit { display: grid; grid-template-columns: auto minmax(0, 170px); align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 16px; }
 .gold-limit input { text-align: right; font-variant-numeric: tabular-nums; }
+.trip-open { justify-content: center; width: 100%; margin-bottom: 18px; }
+.shopping-note .is-inline { display: inline; min-height: 0; padding: 0; }
+/* One trader fills the screen, to follow on a phone beside the game. */
+.trip { position: fixed; z-index: 110; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-content: center; grid-template-columns: minmax(0, 620px); min-height: 0; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); background: linear-gradient(var(--card), var(--background) 320px); animation: open .18s ease-out; }
+.trip > header { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 17px; color: var(--muted-foreground); }
+.trip-stops { grid-column: 1 / -1; display: flex; gap: 5px; }
+.trip-stops i { flex: 1; height: 7px; background: linear-gradient(var(--primary), var(--primary)) no-repeat 0 / 0 100% var(--recess); border: 1px solid var(--border-accent); transition: background-size .35s ease-out; }
+.trip-stops .is-done { background-size: 100% 100%; }
+.trip-stops .is-here { border-color: var(--foreground); }
+.trip-stop { overflow-y: auto; padding-block: 22px; animation: trip-stop .22s ease-out; }
+@keyframes trip-stop { from { opacity: 0; transform: translateX(18px); } }
+.trip h2 { font: 400 clamp(30px, 8vw, 40px)/1.1 var(--title); outline: none; overflow-wrap: anywhere; }
+.trip-stop > p { margin-top: 6px; font-size: 18px; color: var(--muted-foreground); }
+.trip-stop > ul { margin-top: 18px; border-top: 1px solid var(--border-accent); }
+.trip-stop li { padding-block: 12px 6px; border-bottom: 1px solid var(--border); }
+.trip-stop li.is-bought { padding-bottom: 12px; }
+.trip label { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 14px; cursor: pointer; }
+.trip label b { display: block; font-size: 21px; font-weight: 550; line-height: 1.2; overflow-wrap: anywhere; transition: opacity .2s; }
+.trip label small { display: block; margin-block: 2px; font-size: 17px; color: var(--muted-foreground); }
+.trip label .gold { font-size: 20px; font-weight: 600; }
+.trip label input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.trip-tick { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--input); background: var(--recess); }
+.trip-tick svg { clip-path: inset(0 100% 0 0); transition: clip-path .2s ease-out; }
+.trip input:checked + .trip-tick { border-color: var(--primary); color: var(--primary); }
+.trip input:checked + .trip-tick svg { clip-path: inset(0); }
+.trip input:focus-visible + .trip-tick { outline: 2px solid var(--ring); outline-offset: 2px; }
+.trip .is-bought label > :is(.item-slot, span:not(.trip-tick)) { opacity: .5; }
+.trip li > .market-link { min-height: 40px; margin-left: 70px; }
+.trip-gone { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; font-size: 17px; }
+.trip-gone .market-link { flex-shrink: 0; min-height: 40px; }
+.trip > footer { padding-top: 12px; border-top: 1px solid var(--border-accent); }
+.trip > footer p { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 18px; }
+.trip > footer div { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.trip > footer button { justify-content: center; min-height: 52px; font-size: 18px; }
+.trip > footer button:disabled { opacity: .4; }
 .ledger { display: grid; gap: 18px; }
 .ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
 .ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
