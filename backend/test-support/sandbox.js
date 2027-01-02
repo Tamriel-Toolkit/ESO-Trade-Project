@@ -37,7 +37,7 @@ const SANDBOX_FILES = [
     'curated_builds.js',
     'build_costs.js', 'build_gear.js',
     'trait_research.js',
-    'item_market.js', 'set_slots.js',
+    'item_market.js', 'set_slots.js', 'enchantments.js',
     'close_names.js',
     'share_pages.js',
     'eso_sets.json',

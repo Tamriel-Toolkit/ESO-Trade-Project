@@ -55,6 +55,7 @@ const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
 const { addBuildCostRoutes } = require("./build_costs");
+const { glyphsNeeded } = require("./enchantments");
 const { pieceProblem, setSlots } = require("./set_slots");
 const { createModeration, notSuspended } = require("./moderation");
 const { accountName, createGameAccounts, forgetCharacters, uploadedCharacter } = require("./game_accounts");
@@ -2537,6 +2538,8 @@ app.get("/api/builds/:id/diff/:character_id", ownCharacterFromPath, async (req, 
     const buildId = req.params.id;
     const character = req.character;
     const charId = character.id;
+    const { server = "NA" } = req.query;
+    if (!["NA", "EU"].includes(server)) return res.status(400).json({ error: "Choose a server." });
 
     try {
         const build = await dbGet(`SELECT * FROM builds WHERE id = ?;`, [buildId]);
@@ -2564,7 +2567,8 @@ app.get("/api/builds/:id/diff/:character_id", ownCharacterFromPath, async (req, 
             trait_mismatch_count: traitMismatchCount,
             missing_count: missingCount,
             completion_rate: completionRate,
-            slot_diffs: slotDiffs
+            slot_diffs: slotDiffs,
+            glyphs: await glyphsNeeded(slotDiffs, { dbAll, server, level: character.level })
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
