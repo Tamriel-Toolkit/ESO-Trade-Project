@@ -27,7 +27,7 @@ function seenTogether({ pieces }) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought, onSkipped, onPoint }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought, onSkipped, onPicks, onPoint }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -58,6 +58,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   }
   useEffect(() => { onBought(bought); }, [bought, onBought]);
   useEffect(() => { onSkipped(skipped); }, [skipped, onSkipped]);
+  useEffect(() => { onPicks(plan.picks); }, [plan, onPicks]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(shoppingText(title, plan, bought, [["Glyphs to add", glyphsFor(glyphs, skipped)], ...extras]));

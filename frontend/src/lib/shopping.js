@@ -167,3 +167,13 @@ export function shoppingText(title, plan, bought = new Set(), extras = []) {
 
 /** The glyphs for the pieces still wanted, without the slots that were left out. */
 export const glyphsFor = (glyphs, skipped) => glyphs.map(glyph => ({ ...glyph, slots: glyph.slots.filter(id => !skipped.has(id)) })).filter(glyph => glyph.slots.length);
+
+/** The materials for worn pieces and for the listings picked, as one list. `toAdd` says what each material raises a piece to. */
+export function materialsFor(worn, toAdd, picks) {
+  const rows = new Map(worn.map(row => [row.name, row]));
+  for (const { slots, quality, ...row } of toAdd) {
+    const low = slots.filter(id => picks.get(id)?.quality < quality);
+    if (low.length) rows.set(row.name, { ...row, slots: [...(rows.get(row.name)?.slots || []), ...low] });
+  }
+  return [...rows.values()];
+}

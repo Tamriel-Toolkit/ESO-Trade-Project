@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bySource, pieceOffers, planShopping, shoppingText } from '../lib/shopping';
+import { bySource, materialsFor, pieceOffers, planShopping, shoppingText } from '../lib/shopping';
 
 const offer = (id, price, location, changes) => ({ id, price, location, guild_name: 'Guild', item_name: `Item ${id}`, trait_name: 'Divines', trait_matches: true, active_stacks: 1, ...changes });
 const slot = (slot_id, ...listings) => ({ slot_id, slot_name: `Slot ${slot_id}`, is_tradeable: 1, listings });
@@ -68,6 +68,13 @@ describe('planShopping', () => {
     const from = (slot_id, source_location) => ({ ...slot(slot_id), source_location });
     expect(bySource([from(0, 'Dungeon'), from(1, 'Trial'), from(2, 'Trial'), from(3)]).map(([place, pieces]) => [place, pieces.map(({ slot_id }) => slot_id)]))
       .toEqual([['Trial', [1, 2]], ['Dungeon', [0]], ['Dungeon, trial or arena', [3]]]);
+  });
+
+  it('asks for the materials each picked listing needs, beside those for worn pieces', () => {
+    const picks = new Map([[0, { quality: 4 }], [1, { quality: 3 }], [2, { quality: 5 }]]);
+    const toAdd = [{ name: 'Grain Solvent', quality: 4, slots: [0, 1, 2, 3], offer: null }, { name: 'Tempering Alloy', quality: 5, slots: [0, 1, 2, 3], offer: null }, { name: 'Rosin', quality: 5, slots: [3], offer: null }];
+    expect(materialsFor([{ name: 'Tempering Alloy', slots: [7], offer: null }], toAdd, picks))
+      .toEqual([{ name: 'Tempering Alloy', slots: [7, 0, 1], offer: null }, { name: 'Grain Solvent', slots: [1], offer: null }]);
   });
 
   it('copies what is still to be bought', () => {
