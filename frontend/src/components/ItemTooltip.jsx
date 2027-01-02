@@ -43,6 +43,11 @@ function Tooltip({ art, item }) {
     tip.style.top = `${Math.max(GAP, Math.min(at.top, window.innerHeight - height - GAP))}px`;
   }, [art, item, bonuses]);
 
+  useEffect(() => {
+    art.dataset.pointed = "";
+    return () => { delete art.dataset.pointed; };
+  }, [art]);
+
   const quality = gearQuality({ ...item, quality: item.quality || item.item_rarity });
   const trait = gearTrait(item);
   const effect = item.trait_description || traitEffect(trait);

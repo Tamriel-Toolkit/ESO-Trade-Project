@@ -111,3 +111,7 @@ Pointing at item art with a mouse shows the item as the game does. Put `ref={tip
 ## Background and color
 
 A light from above and two layers of slow haze sit behind every page (`components/Backdrop.jsx`). They take the color in `--tint`: gold by default, the class color on builds and characters, and the quality color on item pages. Call `useTint("class-warden")` to set it for as long as a page shows something. A tint always means something; don't pick one for looks. Tests check text contrast in the brightest spot for every tint. People can stop the movement in Settings, and it stays still when their device asks for less motion. The texture is made by `docs/design/drifting-haze/haze.py`.
+
+## Motion
+
+Motion answers something a person did, or shows a change: rows light up when pointed at, item art lifts in its slot, the price line draws itself, bought pieces are crossed off. It lives in `styles/motion.css`. Keep it under a second, never loop it, and never let it move the layout or delay a click. Only the background moves by itself. `index.css` turns all motion off for people whose device asks for less.
