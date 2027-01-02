@@ -3289,8 +3289,9 @@ app.post("/api/requests", async (req, res) => {
             parseInt(style_id, 10) || 0, 
             style_name || null, 
             set_name || null,
-            parseInt(level_req, 10) || 50, 
-            parseInt(cp_req, 10) || 160, 
+            parseInt(level_req, 10) || 50,
+            // 0 is a real answer: gear below champion level.
+            Number.isNaN(parseInt(cp_req, 10)) ? 160 : Math.max(0, parseInt(cp_req, 10)),
             goldPrice,
             delivery_notes ? delivery_notes.trim() : null, 
             expiresAt

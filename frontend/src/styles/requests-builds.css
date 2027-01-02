@@ -53,44 +53,6 @@
   .request-item { grid-template-columns: 48px minmax(0, 1fr); }
   .request-offer { grid-column: 2; text-align: left; }
 }
-.rb-modal { display: flex; flex-direction: column; padding: 0; }
-.rb-modal > .exchange-modal-heading { flex-shrink: 0; }
-.rb-modal-body { padding: 24px; overflow-y: auto; min-height: 0; }
-.rb-modal :is(input, select, textarea) { min-width: 0; min-height: 42px; font-size: 16px; border-color: var(--input); background: var(--recess); }
-.rb-modal label { font-size: 15px; font-weight: 500; color: var(--muted-foreground); }
-.rb-modal label + :is(input, select, textarea) { width: 100%; }
-.rb-modal h3, .rb-modal h4 { overflow-wrap: anywhere; }
-.rb-modal input[aria-label="Gold offer per item"] { padding-right: 78px; }
-.rb-modal input[aria-label="Gold offer per item"] + span { right: 36px; }
-.rb-modal .truncate { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
-.rb-modal-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--card); flex-shrink: 0; }
-.rb-request-form { display: grid; gap: 20px; }
-.rb-request-form > div { min-width: 0; }
-.rb-selected-item { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px; background: var(--recess); border: 1px solid var(--primary); }
-.rb-selected-item > div { min-width: 0; flex: 1; }
-.rb-selected-item h4 { font-size: 16px; font-weight: 600; }
-.rb-selected-item .flex { flex-wrap: wrap; }
-.rb-catalog-results { position: relative; margin-top: 6px; max-height: 240px; overflow: auto; border: 1px solid var(--input); background: var(--recess); }
-.rb-catalog-results button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
-.rb-catalog-results button:hover { background: var(--secondary); }
-.rb-catalog-results button > div { min-width: 0; }
-.rb-catalog-results button > span { flex-shrink: 0; }
-.rb-catalog-results img { width: 36px; height: 36px; flex: none; }
-.rb-form-section { padding: 16px 0; border-block: 1px solid var(--border); display: grid; gap: 16px; }
-.rb-form-section > div:first-child { border: 0; }
-@media (max-width: 800px) {
-}
-@media (max-width: 640px) {
-  .rb-modal-body { padding: 16px; }
-  .rb-modal .exchange-modal-heading { gap: 10px; }
-  .rb-modal .exchange-modal-heading h2 { font-size: 23px; line-height: 1.4; }
-  .rb-modal .exchange-modal-heading > div:first-child { min-width: 0; }
-  .rb-modal .exchange-modal-heading > div:last-child { flex-wrap: wrap; justify-content: flex-end; max-width: 115px; }
-  .rb-modal-footer { padding: 14px 16px; }
-  .rb-form-section { padding-block: 14px; }
-  .rb-selected-item { padding: 12px; }
-  .rb-selected-item > div { flex-basis: 100%; }
-}
 /* Reports */
 .report-form { display: grid; gap: 6px; max-width: 480px; margin-top: 10px; }
 .report-form :is(select, textarea, input) { min-height: 40px; padding: 8px 10px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); font-size: 16px; }

@@ -3,7 +3,6 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { RequestCard } from "../components/requests/RequestCard";
-import { RequestModal } from "../components/requests/RequestModal";
 import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
 import { Pager } from "@/components/Pager";
@@ -13,7 +12,6 @@ import { useReturnPosition } from "../hooks/useReturnPosition";
 import { getEsoIconUrl } from "@/lib/utils";
 import Gold from "@/components/Gold";
 import { STATUS, TYPE, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
-import RecoveryBoundary from "@/components/RecoveryBoundary";
 import Navbar from "@/components/ui/navbar";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
@@ -51,7 +49,6 @@ export function RequestBoard() {
     status: Object.keys(STATUSES), sort: Object.keys(SORTS),
   });
   const { server, type, category, status, sort, page, search } = filters;
-  const [posting, setPosting] = useState(false);
   const [more, setMore] = useState(false);
   const { requests, totalCount, loading, error, refresh } = useRequestFeed({
     server, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
@@ -75,8 +72,7 @@ export function RequestBoard() {
       <div className="list-heading">
         <h1>Requests</h1>
         <Link to="/my-orders" className="market-link">My orders</Link>
-        {user ? <button onClick={() => setPosting(true)} className="market-secondary">Post request</button>
-          : <Link to="/login" state={{ from: location }} className="market-secondary">Sign in to post</Link>}
+        <Link to={`/requests/new?server=${server}`} className="market-secondary">New request</Link>
       </div>
       <section className="market-controls" role="search" aria-label="Filter requests">
         <SearchField label="Item or set" value={search} onSearch={search => update({ search })} />
@@ -110,8 +106,6 @@ export function RequestBoard() {
         <h2>{chips.length ? "No matching requests" : `No open requests in ${SERVERS[server]}`}</h2>
         {chips.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
-    <RecoveryBoundary onClose={() => setPosting(false)} resetKey={posting}>
-      <RequestModal isOpen={posting} onClose={() => setPosting(false)} defaultServer={server} onRequestCreated={refresh} /></RecoveryBoundary>
   </div>;
 }
 
