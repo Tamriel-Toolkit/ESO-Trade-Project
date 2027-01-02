@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { CheckAgain } from '@/components/SignInFirst';
 
 export default function UserMenu() {
   const [open, setOpen] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const menuRef = useRef(null);
   const buttonRef = useRef(null);
-  const { user, logout } = useAuth();
+  const { user, unsure, logout } = useAuth();
   const location = useLocation();
 
   useEffect(() => { setOpen(false); }, [location.key]);
@@ -42,6 +43,9 @@ export default function UserMenu() {
         {user.role === 'admin' && <NavLink to="/moderation">Reports</NavLink>}
         <button type="button" className="account-sign-out" onClick={signOut}>Sign out</button>
         {signOutFailed && <p role="alert">Couldn’t sign out. Try again.</p>}
+      </> : unsure ? <>
+        <p role="alert">Couldn’t check if you’re signed in.</p>
+        <CheckAgain className="exchange-primary" />
       </> : <>
         <p>Sign in to compare your characters with builds and save searches.</p>
         <Link to="/login" state={{ from: location }} className="exchange-primary">Sign in</Link>

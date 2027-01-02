@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
+import SignInFirst from "@/components/SignInFirst";
 import { deleteCharacter, fetchCharacters } from "@/api/api";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
@@ -25,8 +26,7 @@ function Worn({ gear = [] }) {
 
 export default function CharacterManager() {
   useTitle("Characters");
-  const { user, loading: checkingUser } = useAuth();
-  const location = useLocation();
+  const { user } = useAuth();
   const [characters, setCharacters] = useState(null);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ class: "", alliance: "" });
@@ -62,9 +62,7 @@ export default function CharacterManager() {
         <h1>Characters</h1>
         {user && <Link to="/traits" className="market-link">Trait research</Link>}
       </div>
-      {!user ? !checkingUser && <div className="market-message"><h2>Sign in to see your characters</h2>
-        <p>They come from the game, with their gear and trait research.</p>
-        <Link to="/login" state={{ from: location }} className="market-secondary character-sign-in">Sign in</Link></div> : <>
+      {!user ? <SignInFirst title="Sign in to see your characters">They come from the game, with their gear and trait research.</SignInFirst> : <>
         <GameAccounts version={version} onChange={changed}>
         {characters?.length > 1 && <section className="market-controls character-filters" aria-label="Filter characters">
           <MarketSelect label="Class" empty="Any" value={filters.class} options={CLASSES} onChange={value => setFilters({ ...filters, class: value })} />

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { fetchCharacterProfile, fetchClosestBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
+import SignInFirst from "@/components/SignInFirst";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
@@ -45,8 +46,7 @@ function ClosestBuilds({ character }) {
 
 export default function CharacterPage() {
   const { characterId } = useParams();
-  const { user, loading: signingIn } = useAuth();
-  const location = useLocation();
+  const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -75,8 +75,7 @@ export default function CharacterPage() {
     <Navbar />
     <main className="exchange-container build-page">
       <Link to="/characters" className="market-link">All characters</Link>
-      {!user ? !signingIn && <div className="market-message"><h1>Sign in to see this character</h1>
-        <Link to="/login" state={{ from: location }} className="market-secondary character-sign-in">Sign in</Link></div>
+      {!user ? <SignInFirst heading="h1" title="Sign in to see this character" />
         : error ? <div role="alert" className="market-message"><h1>{error === "Character not found." ? "No such character" : "Couldn’t open this character"}</h1><p>{error === "Character not found." ? "It may have been removed, or belong to another account." : error}</p>
           {error === "Character not found." ? <Link to="/characters" className="market-secondary character-sign-in">See your characters</Link> : <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>}</div>
           : !profile ? <p role="status">Loading gear…</p> : <>

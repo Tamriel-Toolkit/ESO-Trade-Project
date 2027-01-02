@@ -5,6 +5,7 @@ import { useTitle } from '@/hooks/useTitle';
 import { REASONS } from '@/components/ReportButton';
 import { decideReport, fetchModeration, setSuspended } from '@/api/api';
 import { useAuth } from '@/context/AuthContext';
+import SignInFirst from '@/components/SignInFirst';
 import NotFound from './NotFound';
 import '@/styles/marketplace.css';
 import '@/styles/requests-builds.css';
@@ -39,7 +40,7 @@ function Reported({ item, busy, decide }) {
 
 export default function Moderation() {
   useTitle('Reports');
-  const { user, loading } = useAuth();
+  const { user, loading, unsure } = useAuth();
   const allowed = user?.role === 'admin';
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -59,6 +60,7 @@ export default function Moderation() {
     setBusy(false);
     return result.success;
   }
+  if (unsure) return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk"><SignInFirst heading="h1" /></main></div>;
   if (!loading && !allowed) return <NotFound />;
   return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk moderation">
     <div className="list-heading"><h1>Reports</h1></div>

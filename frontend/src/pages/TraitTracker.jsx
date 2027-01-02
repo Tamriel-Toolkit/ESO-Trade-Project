@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
+import SignInFirst from "@/components/SignInFirst";
 import { fetchCharacters, fetchCharacterTraits, fetchTraitMarketMatches } from "@/api/api";
 import ResearchGrid from "@/components/character/ResearchGrid";
 import { MarketSelect } from "@/components/MarketSelect";
@@ -43,7 +44,7 @@ function ResearchItems({ matches, search, onSearch, server }) {
 
 export function TraitTracker() {
   useTitle("Trait research");
-  const { user, loading: checkingUser } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
   const [{ server, tab, search }, update] = useOrderFilters({ server: Object.keys(SERVERS), tab: [...Object.keys(TABS), "items"] });
   const params = new URLSearchParams(location.search);
@@ -92,9 +93,7 @@ export function TraitTracker() {
     <Navbar />
     <main className="exchange-container market-desk">
       <div className="list-heading"><h1>Trait research</h1>{user && <Link to="/characters" className="market-link">Characters</Link>}</div>
-      {!user ? !checkingUser && <div className="market-message"><h2>Sign in to see your research</h2>
-        <p>The ESOTrade addon adds what each character knows.</p>
-        <Link to="/login" state={{ from: location }} className="market-secondary character-sign-in">Sign in</Link></div>
+      {!user ? <SignInFirst title="Sign in to see your research">The ESOTrade addon adds what each character knows.</SignInFirst>
         : error ? <div role="alert" className="market-message"><h2>Couldn’t load your research</h2><p>{error}</p>
           <button className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
           : characters && !characters.length ? <div className="market-message"><h2>No characters yet</h2><p>Add a character, or sync with the ESOTrade addon.</p>
