@@ -1,5 +1,5 @@
 // What an item costs: price history, current offers and the builds that use it.
-const { offersSql } = require('./marketplace_filters');
+const { nameMatch, offersSql, searchWords } = require('./marketplace_filters');
 
 const DAY = 86400;
 const HISTORY_DAYS = 365;
@@ -175,4 +175,45 @@ function addSetMarketRoutes(app, { dbAll, notSuspended, traitNames, cleanName, f
     });
 }
 
-module.exports = { addSetMarketRoutes, addItemMarketRoutes, dailyPrices };
+/** Sets and items whose name has every word typed, for the list under the search box. */
+function addSuggestionRoutes(app, { dbAll, cleanName, findSets }) {
+    app.get('/api/search/suggestions', async (req, res) => {
+        const { q = '', server = 'NA' } = req.query;
+        if (!['NA', 'EU'].includes(server)) return res.status(400).json({ error: 'Choose a server.' });
+        if (typeof q !== 'string' || q.length > 160) return res.status(400).json({ error: 'Type a shorter name.' });
+        const words = searchWords(q).map(word => word.toLowerCase());
+        if (words.join('').length < 2) return res.json({ success: true, sets: [], items: [] });
+        const plain = name => searchWords(name).join(' ').toLowerCase();
+        // Names that start with what was typed come first, then names with a word that does.
+        const rank = name => { const text = plain(name); return text.startsWith(words.join(' ')) ? 0 : ` ${text}`.includes(` ${words[0]}`) ? 1 : 2; };
+        try {
+            const sets = findSets().filter(set => !set.name.startsWith('Perfected ') && words.every(word => plain(set.name).includes(word)))
+                .sort((a, b) => rank(a.name) - rank(b.name) || b.is_tradeable - a.is_tradeable || a.name.localeCompare(b.name))
+                .slice(0, 3).map(({ name, icon_url, is_tradeable }) => ({ name, icon_url, is_tradeable }));
+            // Only items someone has listed, so every suggestion has prices to show.
+            const match = nameMatch('i.name', words);
+            const rows = await dbAll(`SELECT i.game_item_id, i.name, i.icon_url, i.rarity FROM items i
+                WHERE i.game_item_id IN (SELECT game_item_id FROM listing_names) AND ${match.sql} ORDER BY i.game_item_id`, match.params);
+            const ids = JSON.stringify(rows.map(row => row.game_item_id));
+            const offers = !rows.length ? [] : await dbAll(`SELECT o.game_item_id, MIN(o.price) AS price, COUNT(*) AS offers
+                FROM (${offersSql(server, 'SELECT value FROM json_each(?)')}) o GROUP BY o.game_item_id`, [ids, ids]);
+            const offerOf = new Map(offers.map(offer => [offer.game_item_id, offer]));
+            // Every trait of an item has its own ID. One suggestion stands for all of them and opens the cheapest.
+            const items = new Map();
+            for (const row of rows) {
+                const name = cleanName(row.name);
+                const offer = offerOf.get(row.game_item_id);
+                const item = items.get(name) || { name, game_item_id: row.game_item_id, icon_url: row.icon_url, quality: row.rarity, price: null, offers: 0 };
+                if (offer && (item.price === null || offer.price < item.price)) Object.assign(item, { game_item_id: row.game_item_id, icon_url: row.icon_url, quality: row.rarity, price: offer.price });
+                item.offers += offer?.offers || 0;
+                items.set(name, item);
+            }
+            res.json({ success: true, sets, items: [...items.values()].sort((a, b) => rank(a.name) - rank(b.name) || b.offers - a.offers || a.name.localeCompare(b.name)).slice(0, 6) });
+        } catch (err) {
+            console.error('Error loading search suggestions:', err.message);
+            res.status(500).json({ error: 'Couldn’t load suggestions.' });
+        }
+    });
+}
+
+module.exports = { addSuggestionRoutes, addSetMarketRoutes, addItemMarketRoutes, dailyPrices };

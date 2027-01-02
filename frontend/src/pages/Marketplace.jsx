@@ -6,6 +6,7 @@ import RecoveryBoundary from "@/components/RecoveryBoundary";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
 import CategoryTabs from "@/components/CategoryTabs";
+import ItemSearch from "@/components/ItemSearch";
 import { MarketSelect } from "@/components/MarketSelect";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/context/AuthContext";
@@ -162,10 +163,8 @@ export default function Marketplace() {
           setDraft(draft.trim());
           updateFilters({ search: draft.trim() });
         }}>
-          <label htmlFor="market-query">Item name</label>
-          <div className="market-search-line">
-            <input id="market-query" name="search" type="search" maxLength={160} value={draft} onChange={event => setDraft(event.target.value)} />
-            <button type="submit">Search</button></div>
+          <label htmlFor="market-query">Item or set name</label>
+          <ItemSearch id="market-query" name="search" value={draft} onChange={setDraft} server={filters.server} suggest={filters.platform === "PC"} />
         </form>
         <MarketSelect label="Server" value={filters.platform + "-" + filters.server}
           options={Object.fromEntries(Object.keys(MARKET_NAMES).flatMap(platform => ["NA","EU"].map(server => [platform + "-" + server, displayMarket(platform, server)])))}

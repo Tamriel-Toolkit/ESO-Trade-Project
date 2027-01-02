@@ -4,18 +4,19 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
-import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } from '../api/api';
+import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions } from '../api/api';
 import { saveLastShopping } from '../lib/shoppingMemory';
 
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main navigation" /> }));
 vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ platform: 'PC', serverLocation: 'NA' }) }));
 const auth = vi.hoisted(() => ({ user: null }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchCharacters: vi.fn() }));
+vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn() }));
 const example = (id, title, tradeable_items) => ({ id, title, class: 'Templar', role: 'Tank', is_curated: 1, tradeable_items, total_items: 13, pieces: [{ slot_id: 0, item_icon: 'hat.png', quality: 4 }] });
 beforeEach(() => {
   auth.user = null;
   localStorage.clear();
+  fetchSearchSuggestions.mockReset().mockResolvedValue({ success: true, sets: [], items: [] });
   fetchCategories.mockResolvedValue({ Weapons: [] });
   fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });
   fetchBuilds.mockResolvedValue({ success: true, builds: [example(1, 'Few to buy', 2), example(2, 'Most to buy', 10)] });
@@ -33,7 +34,7 @@ it('opens the chosen market and category, and accepts a search using Enter', asy
   render(<MemoryRouter><Home /><Destination /></MemoryRouter>);
   const category = await screen.findByRole('link', { name: 'Weapons' });
   expect(category).toHaveAttribute('href', '/marketplace?platform=PC&server=NA&category=Weapons');
-  await user.type(screen.getByRole('searchbox', { name: 'Item name' }), 'Grâce Ring{Enter}');
+  await user.type(screen.getByRole('combobox', { name: 'Item or set name' }), 'Grâce Ring{Enter}');
   expect(screen.getByLabelText('Destination')).toHaveTextContent('/marketplace?platform=PC&server=NA&search=Gr%C3%A2ce+Ring');
 });
 

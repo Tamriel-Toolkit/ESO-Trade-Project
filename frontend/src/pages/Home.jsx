@@ -7,6 +7,7 @@ import { lastShopping } from '../lib/shoppingMemory';
 import { itemUrl } from '../lib/marketplaceFilters';
 import { GearStrip } from '../components/builds/PieceCount';
 import { MarketTable } from '../components/MarketOffer';
+import ItemSearch from '../components/ItemSearch';
 import CategoryTabs from '../components/CategoryTabs';
 import { useTheme } from '../components/theme-provider';
 import '../styles/marketplace.css';
@@ -85,9 +86,8 @@ export default function Home() {
     <Navbar />
     <main className="exchange-container exchange-home">
       <h1>Find your gear and what it costs</h1>
-      <form role="search" onSubmit={search} className="market-search-line home-search">
-        <input id="home-item" type="search" aria-label="Item name" placeholder="Item name" value={query} maxLength={160} onChange={event => setQuery(event.target.value)} />
-        <button type="submit">Search</button>
+      <form role="search" onSubmit={search} className="home-search">
+        <ItemSearch id="home-item" aria-label="Item or set name" placeholder="Item or set name" value={query} onChange={setQuery} server={serverLocation} suggest={platform === 'PC'} />
       </form>
       <section aria-label="Categories" className="home-categories">
         {categories?.length ? <CategoryTabs categories={categories} linkFor={category => `/marketplace?${new URLSearchParams({ ...market, category })}`} /> : <p role="status">{categories === null ? 'Loading…' : 'Couldn’t load categories. You can still search.'}</p>}

@@ -12,6 +12,8 @@
 .market-search-line > button { min-height: 40px; padding: 0 20px; color: var(--primary-foreground); background: linear-gradient(to bottom, var(--primary-hover), var(--primary) 45%); font-weight: 650; }
 .market-search-line > button:hover { background: var(--primary-hover); }
 .market-search-line:focus-within { border-color: var(--primary); }
+.market-search-line:has(> input:focus-visible) { outline: 1px solid var(--primary); }
+.market-search-line > input:focus-visible { outline: none; }
 .market-field, .market-field select { min-width: 0; }
 .market-field select, .market-input { width: 100%; min-height: 42px; background: var(--card); color: var(--foreground); border: 1px solid var(--input); padding: 6px 8px; font: 16px var(--sans); }
 .market-field select { appearance: auto; }

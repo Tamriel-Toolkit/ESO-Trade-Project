@@ -1,0 +1,9 @@
+/* Suggestions hang from the search box like one of the game's drop-down lists. */
+.item-search { position: relative; }
+.item-search [role=listbox] { position: absolute; z-index: 30; top: 100%; left: -1px; right: -1px; max-height: min(520px, 62dvh); overflow-y: auto; background: var(--recess); border: 1px solid var(--primary); border-top-color: var(--border-accent); box-shadow: 0 14px 30px rgb(0 0 0 / .55); }
+.item-search [role=listbox][hidden] { display: none; }
+.item-search [role=option] { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 5px 14px 5px 8px; border-bottom: 1px solid var(--border); }
+.item-search [role=option]:last-child { border-bottom: 0; }
+.item-search [role=option][aria-selected=true] { background: var(--surface-elevated); box-shadow: inset 3px 0 var(--primary); }
+.item-search [role=option] > span:not(.item-slot) { font-size: 18px; font-weight: 500; line-height: 1.2; color: var(--foreground); overflow-wrap: anywhere; }
+.item-search [role=option] small { font-size: 15px; color: var(--muted-foreground); white-space: nowrap; }
