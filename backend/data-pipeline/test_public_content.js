@@ -13,12 +13,15 @@ test('link previews show what the page shows, escaped, and nothing from suspende
     await query(sandbox.dbPath, 'INSERT INTO builds (id, user_id, title, description, class, role) VALUES (9000, 900, ?, ?, ?, ?)', [evil, 'Private-ish notes', 'Templar', 'Tank']);
     await query(sandbox.dbPath, `INSERT INTO build_items (build_id, slot_id, slot_name, item_name, set_name, item_icon, is_tradeable)
         VALUES (9000, 0, 'Head', 'Hat', 'Order''s Wrath', 'https://other.test/track.png?who=1', 1), (9000, 2, 'Chest', 'Robe', 'Order''s Wrath', 'x.svg', 0)`);
+    // A two-handed weapon counts as two pieces, and the back bar on its own.
+    await query(sandbox.dbPath, `INSERT INTO build_items (build_id, slot_id, slot_name, item_name, set_name, item_type, is_tradeable)
+        VALUES (9000, 4, 'Main Hand 1', 'Bow', 'Order''s Wrath', 'Bow', 1), (9000, 12, 'Main Hand 2', 'Dagger', 'Order''s Wrath', 'Dagger', 1)`);
     const build = await preview('/builds/9000');
     assert.equal(build.status, 200);
     assert.match(build.type, /text\/html/);
     assert.ok(!build.html.includes('<script') && !build.html.includes('"><'));
     assert.match(build.html, /og:url" content="https:\/\/site\.test\/builds\/9000"/);
-    assert.match(build.html, /Templar, Tank\. 2 Order&#39;s Wrath\. 1 of 2 pieces can be bought\./);
+    assert.match(build.html, /Templar, Tank\. 4 Order&#39;s Wrath\. 3 of 4 pieces can be bought\./);
     assert.match(build.html, /og:image" content="https:\/\/site\.test\/api\/icons\/track\.png"/);
     assert.ok(!build.html.includes('other.test') && !build.html.includes('notes') && !build.html.includes('poster'));
 

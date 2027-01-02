@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import { countSets, gearQuality, gearTrait } from '../lib/gear';
+import { buildSets, countSets, gearQuality, gearTrait } from '../lib/gear';
 import { shortGold, shortTime } from '../lib/research';
 import { researchMarketplaceUrl as getMarketplaceUrlForTrait } from '../lib/marketplaceFilters';
 import CharacterManager from '../pages/CharacterManager';
@@ -248,6 +248,15 @@ describe('a player without characters', () => {
 describe('gear facts', () => {
   it('counts two-handed weapons twice and only on their own bar', () => {
     expect(countSets(SLOTS)).toEqual([{ name: "Order's Wrath", front: 1, back: 3 }]);
+  });
+  it('counts a build’s sets the same way, and says when the bars differ', () => {
+    const piece = (slot_id, set_name, item_type = 'Light Armor') => ({ slot_id, set_name, item_type });
+    const body = [piece(1, 'Rallying Cry'), piece(9, 'Rallying Cry'), piece(11, 'Rallying Cry')];
+    expect(buildSets([...body, piece(4, 'Rallying Cry', 'Two-Handed Greatsword'), piece(20, 'Wrath', 'Ice Staff')])).toEqual([
+      { name: 'Rallying Cry', count: 5, note: '3 on the back bar' }, { name: 'Wrath', count: 2, note: 'back bar only' }]);
+    // With one bar there is nothing to compare.
+    expect(buildSets([...body, piece(4, 'Wrath', 'Dagger'), piece(5, 'Wrath', 'Dagger')])).toEqual([
+      { name: 'Rallying Cry', count: 3, note: '' }, { name: 'Wrath', count: 2, note: '' }]);
   });
   it('never invents a quality or trait', () => {
     expect(gearQuality({ quality: 26848, item_link: '' }).name).toBe('');

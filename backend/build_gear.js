@@ -127,4 +127,19 @@ const CHARACTER_GEAR_SQL = `
     FROM character_gear cg LEFT JOIN items i ON i.game_item_id = cg.game_item_id AND json_valid(i.metadata)
     WHERE cg.character_id = ?`;
 
-module.exports = { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, setToFind, traitIds, traitName };
+/** The most pieces of each set worn at once, as [name, count], most first. A two-handed weapon counts twice. */
+function setPieces(items) {
+    const sets = {};
+    for (const item of items) {
+        if (!item.set_name) continue;
+        const slot = BUILD_SLOTS[item.slot_id] || '';
+        const set = sets[item.set_name] ||= { front: 0, back: 0 };
+        const weapon = ['main', 'off', 'back-main', 'back-off'].includes(slot);
+        const pieces = weapon && /two[- ]handed|staff|bow|greatsword|battle ?axe|maul/i.test(`${item.item_type} ${item.weapon_type}`) ? 2 : 1;
+        if (!slot.startsWith('back')) set.front += pieces;
+        if (!['main', 'off'].includes(slot)) set.back += pieces;
+    }
+    return Object.entries(sets).map(([name, { front, back }]) => [name, Math.max(front, back)]).sort((a, b) => b[1] - a[1]);
+}
+
+module.exports = { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, setPieces, setToFind, traitIds, traitName };
