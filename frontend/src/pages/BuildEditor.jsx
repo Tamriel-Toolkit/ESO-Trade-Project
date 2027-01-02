@@ -13,7 +13,7 @@ import { SetPicker } from "@/components/builds/SetPicker";
 import SignInFirst from "@/components/SignInFirst";
 import { forgetMarks } from "@/lib/shoppingMemory";
 import { buildSets } from "@/lib/gear";
-import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, changedSlots, draftFromBuild, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, piecesFromCharacter, saveDraft, setFits, weaponsFor } from "@/lib/buildDraft";
+import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, changedSlots, draftFromBuild, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, pieceKind, piecesFromCharacter, saveDraft, setFits, weaponChange, weaponsFor } from "@/lib/buildDraft";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 import "@/styles/build-editor.css";
@@ -21,6 +21,7 @@ import "@/styles/build-editor.css";
 const GROUPS = [["Armor", "armor"], ["Jewelry", "jewelry"], ["Weapons", "weapon"]];
 
 function PieceRow({ slot, piece, set, weights, blocked, onPick, onChange, onClear }) {
+  const kind = pieceKind(slot, piece?.weapon_type);
   const select = (name, key, options) => <select className="market-input" aria-label={`${slot.label} ${name}`} value={piece[key]} onChange={event => onChange({ [key]: event.target.value })}>
     {[...new Set([...options, piece[key]])].map(option => <option key={option}>{option}</option>)}</select>;
   if (blocked) return <li className="editor-row is-blocked"><ItemSlot size="tile-small" /><p><small>{slot.label}</small>Not used with a two-handed weapon</p></li>;
@@ -30,8 +31,8 @@ function PieceRow({ slot, piece, set, weights, blocked, onPick, onChange, onClea
       <small>{slot.label}</small><span className={piece && `quality-${piece.quality}`}>{piece ? piece.set_name : "Choose a set"}</span>{piece && set && !setFits(set, slot) ? <small className="editor-error">This set has no piece here</small> : piece?.is_tradeable === 0 && <small>Can’t be bought</small>}</button>
     {piece && <>
       {slot.kind === "armor" ? select("weight", "armor_weight", weights) : slot.kind === "weapon" ? select("weapon", "weapon_type", weaponsFor(slot, set)) : <span className="editor-gap" />}
-      {select("trait", "trait_name", TRAITS[slot.kind])}
-      <input className="market-input" aria-label={`${slot.label} enchantment`} list={`enchantments-${slot.kind}`} placeholder="Enchantment" maxLength={120} value={piece.enchantment} onChange={event => onChange({ enchantment: event.target.value })} />
+      {select("trait", "trait_name", TRAITS[kind])}
+      <input className="market-input" aria-label={`${slot.label} enchantment`} list={`enchantments-${kind}`} placeholder="Enchantment" maxLength={120} value={piece.enchantment} onChange={event => onChange({ enchantment: event.target.value })} />
       <button type="button" className="market-icon-button" aria-label={`Clear ${slot.label}`} onClick={onClear}><X size={18} /></button>
     </>}
   </li>;
@@ -117,7 +118,8 @@ export default function BuildEditor() {
     setPicking(null);
     for (const slot of slots) resolve(slot, pieces[slot.slot_id]);
   }
-  function edit(slot, patch) {
+  function edit(slot, change) {
+    const patch = change.weapon_type ? weaponChange(slot, draft.pieces[slot.slot_id], change.weapon_type, draft.pieces) : change;
     changePiece(slot.slot_id, patch);
     if (patch.armor_weight || patch.weapon_type) resolve(slot, { ...draft.pieces[slot.slot_id], ...patch });
   }

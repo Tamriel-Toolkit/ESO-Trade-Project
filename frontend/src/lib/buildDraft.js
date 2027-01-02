@@ -48,18 +48,37 @@ export const setFits = (set, slot) => !set.only || (slot.kind === "weapon" ? wea
 /** The slots a set goes in when several are chosen. Only one mythic can be worn. */
 export const slotsForSet = (set, slot, more) => [slot, ...(set.category === "Mythic" ? [] : more.filter(other => setFits(set, other)))];
 
+/** Which traits and enchantments a piece takes. A shield is enchanted like armor. */
+export const pieceKind = (slot, weapon) => (weapon === "Shield" ? "armor" : slot.kind);
+
+/** The last other piece that takes the same traits. A shield is only asked when there is no armor, and the other way round. */
+function similarPiece(slot, kind, pieces) {
+  const others = [...SLOTS].reverse().filter(other => other.slot_id !== slot.slot_id && pieces[other.slot_id] && pieceKind(other, pieces[other.slot_id].weapon_type) === kind);
+  return pieces[(others.find(other => other.kind === slot.kind) || others[0])?.slot_id] || {};
+}
+
+/** Another weapon in the slot. Going to or from a shield also needs a trait and enchantment that it can have. */
+export function weaponChange(slot, piece, weapon, pieces) {
+  const kind = pieceKind(slot, weapon);
+  if (kind === pieceKind(slot, piece.weapon_type)) return { weapon_type: weapon };
+  const like = similarPiece(slot, kind, pieces);
+  return { weapon_type: weapon, trait_name: like.trait_name || TRAITS[kind][0], enchantment: like.enchantment ?? ENCHANTMENTS[kind][0] };
+}
+
 /** A new piece of a set, with the trait and enchantment of the last similar piece. */
 export function newPiece(slot, set, pieces) {
-  const similar = [...SLOTS].reverse().find(other => other.kind === slot.kind && other.slot_id !== slot.slot_id && pieces[other.slot_id]);
   const old = pieces[slot.slot_id] || {};
-  const like = similar ? pieces[similar.slot_id] : {};
+  const weapon = slot.kind !== "weapon" ? undefined : weaponsFor(slot, set).includes(old.weapon_type) ? old.weapon_type : weaponsFor(slot, set)[0] || "Dagger";
+  const kind = pieceKind(slot, weapon);
+  const kept = pieceKind(slot, old.weapon_type) === kind ? old : {};
+  const like = similarPiece(slot, kind, pieces);
   const weights = set.allowed_weights?.length ? set.allowed_weights : WEIGHTS;
   const weight = [old.armor_weight, like.armor_weight].find(value => weights.includes(value)) || weights[0];
   return {
     set_name: set.name, is_tradeable: set.is_tradeable, source_location: set.source, item_name: "", item_icon: set.icon_url, quality: old.quality || 4,
-    trait_name: old.trait_name || like.trait_name || TRAITS[slot.kind][0], enchantment: old.enchantment ?? like.enchantment ?? ENCHANTMENTS[slot.kind][0],
+    trait_name: kept.trait_name || like.trait_name || TRAITS[kind][0], enchantment: kept.enchantment ?? like.enchantment ?? ENCHANTMENTS[kind][0],
     ...(slot.kind === "armor" ? { armor_weight: weight } : {}),
-    ...(slot.kind === "weapon" ? { weapon_type: weaponsFor(slot, set).includes(old.weapon_type) ? old.weapon_type : weaponsFor(slot, set)[0] || "Dagger" } : {}),
+    ...(slot.kind === "weapon" ? { weapon_type: weapon } : {}),
   };
 }
 
