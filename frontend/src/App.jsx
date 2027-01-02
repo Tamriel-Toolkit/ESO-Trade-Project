@@ -55,7 +55,8 @@ function AppRoutes() {
         <Route path="/builds" element={<BuildExplorer />} />
         <Route path="/sets/:setName" element={<SetPage />} />
         <Route path="/items/:itemId" element={<ItemPage />} />
-        <Route path="/builds/new" element={<BuildEditor />} />
+        <Route path="/builds/new" element={<BuildEditor key="new" />} />
+        <Route path="/builds/:buildId/edit" element={<BuildEditor key="edit" />} />
         <Route path="/builds/:buildId" element={<BuildPage />} />
         <Route path="/traits" element={<TraitTracker />} />
         <Route path="/characters" element={<CharacterManager />} />

@@ -71,3 +71,39 @@ test('builds and requests carry the poster\'s own name, safe links and text of a
     assert.match((await post('/api/requests', { ...request, delivery_notes: 'x'.repeat(501) })).body.error, /Notes can be up to 500/);
     assert.match((await post('/api/requests', { ...request, set_name: { a: 1 } })).body.error, /Set must be text/);
 });
+
+test('a build can be changed by the person who made it and nobody else', async t => {
+    const sandbox = createSandbox();
+    t.after(() => sandbox.dispose());
+    const base = `http://127.0.0.1:${await sandbox.start()}`;
+    const send = async (cookie, method, path, body) => {
+        const response = await fetch(base + path, { method, body: body && JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'X-ESO-CSRF': '1', Cookie: cookie } });
+        return { status: response.status, body: await response.json(), cookies: response.headers.getSetCookie() };
+    };
+    const join = async name => sessionCookie((await send('', 'POST', '/api/auth/register', { username: name, email: `${name}@example.test`, password: 'first password', eso_handle: `@${name}` })).cookies);
+    const [maker, other] = [await join('Maker'), await join('Other')];
+    await query(sandbox.dbPath, "UPDATE users SET role = 'admin' WHERE username = 'Other'");
+    const piece = (slot_id, slot_name, set_name) => ({ slot_id, slot_name, set_name, item_type: 'Heavy Armor', armor_weight: 'Heavy', trait_name: 'Sturdy' });
+    const build = { title: 'First', class: 'Templar', role: 'Tank', source_url: 'https://example.test/guide', items: [piece(0, 'Head', 'One'), piece(2, 'Chest', 'One')] };
+    const id = (await send(maker, 'POST', '/api/builds', build)).body.build_id;
+    const path = `/api/builds/${id}`;
+    const change = { title: 'Second', description: 'Notes', class: 'Warden', role: 'Healer', items: [piece(2, 'Chest', 'Two')] };
+    const read = async () => {
+        const { title, description, class: kind, role, author, source_url, items } = (await send('', 'GET', path)).body.build;
+        return [title, description, kind, role, author, source_url, items.map(item => [item.slot_id, item.set_name])];
+    };
+    const before = ['First', '', 'Templar', 'Tank', '@Maker', 'https://example.test/guide', [[0, 'One'], [2, 'One']]];
+
+    assert.equal((await send('', 'PUT', path, change)).status, 401);
+    assert.equal((await send(other, 'PUT', path, change)).status, 403, 'not even a moderator');
+    assert.equal((await send(maker, 'PUT', path, { ...change, title: '' })).status, 400);
+    assert.equal((await send(maker, 'PUT', path, { ...change, items: [null] })).status, 400);
+    assert.deepEqual(await read(), before);
+
+    assert.deepEqual((await send(maker, 'PUT', path, change)).body, { success: true, build_id: id });
+    assert.deepEqual(await read(), ['Second', 'Notes', 'Warden', 'Healer', '@Maker', 'https://example.test/guide', [[2, 'Two']]]);
+
+    await query(sandbox.dbPath, 'UPDATE builds SET is_curated = 1 WHERE id = ?', [id]);
+    assert.equal((await send(maker, 'PUT', path, change)).status, 403, 'examples stay as they are');
+    for (const wrong of ['/api/builds/999999', '/api/builds/x']) assert.equal((await send(maker, 'PUT', wrong, change)).status, 404);
+});

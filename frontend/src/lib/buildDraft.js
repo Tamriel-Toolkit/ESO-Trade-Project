@@ -82,6 +82,28 @@ export function piecesFromCharacter(gear, sets) {
   return { pieces, left };
 }
 
+/** A saved build as a draft. Examples name the weight and weapon only in the kind of item, such as "Two-Handed Greatsword". */
+export function draftFromBuild(build) {
+  const find = (names, text = "") => [...names].sort((a, b) => b.length - a.length).find(name => text.toLowerCase().replace("battle axe", "battleaxe").includes(name.toLowerCase()));
+  const pieces = {};
+  for (const slot of SLOTS) {
+    const item = build.items.find(({ slot_id }) => slot_id === slot.slot_id);
+    if (!item?.set_name) continue;
+    pieces[slot.slot_id] = {
+      set_name: item.set_name, is_tradeable: item.is_tradeable, source_location: item.source_location, item_name: item.item_name || "", item_icon: item.item_icon, quality: item.quality || 4,
+      trait_name: item.trait_name || TRAITS[slot.kind][0], enchantment: !item.enchantment || item.enchantment === "None" ? "" : item.enchantment,
+      ...(item.game_item_id ? { game_item_id: item.game_item_id } : {}),
+      ...(slot.kind === "armor" ? { armor_weight: item.armor_weight || find(WEIGHTS, item.item_type) || "Medium" } : {}),
+      ...(slot.kind === "weapon" ? { weapon_type: find(WEAPONS, item.item_type) || find(WEAPONS, item.item_name) || item.weapon_type || "Inferno Staff" } : {}),
+    };
+  }
+  return { title: build.title, description: build.description || "", class: build.class, role: build.role, pieces };
+}
+
+/** Slots whose piece isn't the same any more, so what was ticked for it no longer counts. */
+export const changedSlots = (before, after) => SLOTS.map(slot => slot.slot_id).filter(id =>
+  ["set_name", "trait_name", "armor_weight", "weapon_type"].some(key => before[id]?.[key] !== after[id]?.[key]));
+
 /** What the server stores. */
 export function buildPayload(draft) {
   return {

@@ -266,9 +266,9 @@ export async function fetchCharacters() {
     }
 }
 
-async function characterRequest(path, method = 'GET') {
+async function characterRequest(path, method = 'GET', body) {
     try {
-        const response = await apiFetch(path, { method });
+        const response = await apiFetch(path, { method, ...(body && { body: JSON.stringify(body) }) });
         const data = await response.json();
         return response.ok ? data : { success: false, error: data.error };
     } catch {
@@ -366,6 +366,8 @@ export async function createCustomBuild(buildPayload) {
         return { success: false, error: error.message };
     }
 }
+
+export const updateBuild = (id, build) => characterRequest(`/api/builds/${id}`, 'PUT', build);
 
 export async function deleteBuild(id) {
     try {
