@@ -127,6 +127,8 @@ it('shows what each build costs, and how many pieces that covers', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   // The builds do not wait for their costs.
   expect(await screen.findByText('10 of 13 pieces can be bought')).toBeVisible();
+  // They are asked for right after the builds show.
+  await waitFor(() => expect(fetchBuildCosts).toHaveBeenCalledTimes(2));
   expect(fetchBuildCosts).toHaveBeenCalledWith('2', { server: 'NA', characterId: undefined });
   expect(fetchBuildCosts).toHaveBeenCalledWith('1', { server: 'NA', characterId: undefined });
   arrive({ success: true, costs: { 2: { needed: 13, listed: 9, gold: 12300.4 }, 1: { needed: 13, listed: 0, gold: 0 } } });
