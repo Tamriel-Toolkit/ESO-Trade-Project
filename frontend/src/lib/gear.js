@@ -44,6 +44,12 @@ export function buildSets(items) {
   });
 }
 
+/** "(5 items) Adds Health" as its parts: how many pieces it takes, whether they must be perfected, and what it gives. */
+export function parseBonus(text) {
+  const [, pieces, perfected, gives] = text.match(/^\((\d+) (perfected )?items?\)\s*([^]*)$/) || [];
+  return pieces ? { pieces: Number(pieces), perfected: Boolean(perfected), gives } : null;
+}
+
 /** Props that mark a value while someone points at an element or reaches it by keyboard, to pick out what belongs to it elsewhere on the page. */
 export const marks = (value, mark) => ({ onMouseEnter: () => mark(value), onMouseLeave: () => mark(null), onFocus: () => mark(value), onBlur: () => mark(null) });
 

@@ -188,6 +188,13 @@ test('at level 50, gear from a lower level has to be replaced', () => {
     for (const [level, text] of [[50, link(50)], [42, link(30)], [null, link(30)], [50, ''], [50, '|H0:item:1|h|h']]) assert.equal(result(level, text).status, 'matched', `${level} ${text}`);
 });
 
+test('a build comes with what its sets give', async t => {
+    const { base } = await fixture(t);
+    const { builds } = await (await fetch(`${base}/api/builds`)).json();
+    const { build } = await (await fetch(`${base}/api/builds/${builds.find(row => row.is_curated).id}`)).json();
+    assert.ok(build.sets.length && build.sets.every(({ bonuses }) => bonuses.length && /^\(\d+ /.test(bonuses[0])));
+});
+
 test('example builds credit nobody, including ones already saved', async t => {
     assert.ok(CURATED_BUILDS.every(build => !build.author && !build.source_url));
     const { sandbox } = await fixture(t);
