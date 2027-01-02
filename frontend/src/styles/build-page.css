@@ -43,6 +43,8 @@
 .item-slot img { width: 50px; height: 50px; object-fit: contain; }
 .item-slot.is-small { width: 40px; height: 40px; }
 .item-slot.is-small img { width: 36px; height: 36px; }
+.item-slot.is-tile { width: 76px; height: 76px; margin-bottom: 8px; }
+.item-slot.is-tile img { width: 68px; height: 68px; }
 .item-slot.is-strip { width: auto; height: auto; flex: 0 1 32px; min-width: 0; aspect-ratio: 1; }
 .item-slot.is-strip img { width: 92%; height: 92%; }
 .gear-strip { display: flex; gap: 3px; margin-top: 7px; }
