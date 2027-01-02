@@ -29,7 +29,7 @@ export default function Navbar() {
     const value = result?.latest_scan_at;
     const scan = value && new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
     setSync(result?.success ? {
-      status: 'online', latestScan: scan && Number.isFinite(scan.getTime()) ? scan.toLocaleString() : 'No listings yet',
+      status: 'online', latestScan: scan && Number.isFinite(scan.getTime()) ? scan.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'No listings yet',
       listingsCount: result.active_listings,
     } : { status: 'offline' });
   }

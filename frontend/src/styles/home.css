@@ -70,3 +70,4 @@
   .exchange-home .category-tabs img { width: 44px; height: 44px; }
 }
 @media (max-width: 480px) { .home-deals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exchange-home .category-tabs a { font-size: 14px; padding-inline: 0; } }
+@media (max-width: 359px) { .exchange-home .category-tabs a { font-size: 13px; } }

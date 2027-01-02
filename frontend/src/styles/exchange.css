@@ -11,6 +11,9 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .exchange-quiet { color: var(--foreground); }
 .exchange-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; width: min(calc(100% - 32px), 1352px); margin: auto auto 0; padding-block: 24px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 14px; }
 .exchange-auth main { max-width: 440px; padding-block: clamp(24px, 6vw, 56px); }
+/* Signing in happens on the same panel as an item. */
+.exchange-auth:not(.is-account) main { max-width: 500px; margin-block: clamp(14px, 6vh, 72px) 40px; padding: 26px 30px 30px; background: linear-gradient(var(--card), var(--recess) 65%); border: 1px solid var(--border-accent); box-shadow: 0 0 0 3px var(--recess); }
+@media (max-width: 480px) { .exchange-auth:not(.is-account) main { width: calc(100% - 24px); padding: 18px 16px 22px; } }
 .exchange-auth h1 { font-size: 36px; margin-bottom: 14px; }
 .exchange-secondary.is-danger { color: var(--destructive); }
 .exchange-secondary.is-danger:hover:not(:disabled) { border-color: var(--destructive); }
@@ -22,8 +25,8 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
 .exchange-auth.is-account section + section { margin: 0; }
 .is-account section { padding-top: 12px; border-top: 1px solid var(--border-accent); }
 .auth-tabs { display: flex; gap: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
-.auth-tabs button { min-height: 44px; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
-.auth-tabs button[aria-pressed=true] { color: var(--foreground); border-color: var(--primary); }
+.auth-tabs button { min-height: 44px; color: var(--muted-foreground); position: relative; }
+.auth-tabs button[aria-pressed=true] { color: var(--foreground); }
 .auth-field { margin-bottom: 14px; }
 .auth-help { margin: -8px 0 14px; font-size: 15px; color: var(--muted-foreground); }
 .auth-field label { display: block; margin-bottom: 5px; font-size: 16px; }
@@ -86,7 +89,7 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
   .market-links { order: 2; width: 100%; justify-content: space-between; gap: 12px; }
   .market-links a { font-size: 18px; }
 }
-@media (max-width: 359px) { .market-links { gap: 8px; } .market-links a { font-size: 17px; } }
+@media (max-width: 359px) { .auth-tabs { gap: 14px; } .market-links { gap: 8px; } .market-links a { font-size: 17px; } }
 
 /* Setup steps, numbered like a recipe, and what leaves your PC. */
 .text-page.share-page > .share-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: clamp(28px, 6vw, 80px); max-width: none; margin-top: 24px; }
