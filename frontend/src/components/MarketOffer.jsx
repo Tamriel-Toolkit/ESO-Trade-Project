@@ -9,7 +9,7 @@ import Gold from "@/components/Gold";
 import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
 
 export const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
-const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "long" });
+const absoluteTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const sqlTime = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?$/;
 
 function seenAt(value) {
@@ -105,7 +105,7 @@ export function TypicalPrice({ item, unit }) {
 export function ItemText({ item }) {
   const { trait } = offerFacts(item);
   const meta = item.item_metadata || {};
-  const traitText = item.trait_description || meta.trait_description || traitEffect(trait);
+  const traitText = item.trait_description || ((!item.trait_id || Number(meta.trait_id) === item.trait_id) && meta.trait_description) || traitEffect(trait, item.trait_id || Number(meta.trait_id));
   const bonuses = Array.isArray(meta.set?.bonuses) ? meta.set.bonuses.slice(0, 5) : [];
   return <div className="tooltip-text">
     {meta.description && <p>{renderEsoFormattedText(meta.description)}</p>}
@@ -138,12 +138,12 @@ export function MarketOfferDetails({ item, changed, onItemPage, onClose }) {
       <ItemText item={item} />
       {changed && <p role="status">This listing is no longer in the results.</p>}
       <dl className="market-facts">
-        <div><dt>Price each</dt><dd><Gold value={unit} /></dd></div>
-        <div><dt>Total</dt><dd><Gold value={total} /> for {item.quantity ?? "unknown quantity"}</dd></div>
+        <div><dt>{item.quantity === 1 ? "Price" : "Price each"}</dt><dd><Gold value={unit} /></dd></div>
+        {item.quantity !== 1 && <div><dt>Total</dt><dd><Gold value={total} /> for {item.quantity?.toLocaleString() ?? "unknown quantity"}</dd></div>}
         {item.active_stacks > 1 && <div><dt>Identical stacks</dt><dd>{item.active_stacks}</dd></div>}
-        <div><dt>Guild</dt><dd>{item.guild_name || "Unknown guild"}</dd></div>
         <div><dt>Location</dt><dd>{item.location || "Unknown location"}</dd></div>
-        <div><dt>Last seen</dt><dd>{time ? absoluteTime.format(time) : "Unknown"}</dd></div>
+        <div><dt>Guild</dt><dd>{item.guild_name || "Unknown guild"}</dd></div>
+        <div><dt>Last seen</dt><dd>{seenLabel(time)}{time && <small>{absoluteTime.format(time)}</small>}</dd></div>
       </dl>
       <TypicalPrice item={item} unit={unit} />
       <p className="market-detail-note">It may have sold since it was last seen.</p>

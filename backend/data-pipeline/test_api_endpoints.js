@@ -959,10 +959,10 @@ async function runTests() {
             throw new Error(`Expected at least 1 listing with trait=Precise, got status ${traitFilterRes.status}, count ${traitFilterRes.data?.listings?.length}`);
         }
         const preciseListing = traitFilterRes.data.listings.find(l => l.game_item_id === 1129);
-        if (!preciseListing || preciseListing.trait_id !== 3 || preciseListing.trait_name !== "Precise" || !preciseListing.trait_description) {
+        if (!preciseListing || preciseListing.trait_id !== 3 || preciseListing.trait_name !== "Precise" || preciseListing.trait_description !== null) {
             throw new Error(`Listing does not have canonical Precise trait info: ${JSON.stringify(preciseListing)}`);
         }
-        console.log(`   Trait filter 'Precise' verified: found ID ${preciseListing.trait_id}, name '${preciseListing.trait_name}', desc: '${preciseListing.trait_description}'`);
+        console.log(`   Trait filter 'Precise' verified: found ID ${preciseListing.trait_id}, name '${preciseListing.trait_name}', and no made-up description`);
 
         // Test filtering by trait name "Divines"
         const divinesFilterRes = await httpGet('/api/market/listings?server=NA&trait=Divines');
@@ -970,7 +970,7 @@ async function runTests() {
             throw new Error(`Expected at least 1 listing with trait=Divines, got status ${divinesFilterRes.status}`);
         }
         const divinesListing = divinesFilterRes.data.listings.find(l => l.game_item_id === 68447);
-        if (!divinesListing || divinesListing.trait_id !== 18 || divinesListing.trait_name !== "Divines" || !divinesListing.trait_description) {
+        if (!divinesListing || divinesListing.trait_id !== 18 || divinesListing.trait_name !== "Divines" || divinesListing.trait_description !== null) {
             throw new Error(`Listing does not have canonical Divines trait info: ${JSON.stringify(divinesListing)}`);
         }
         console.log(`   Trait filter 'Divines' verified: found ID ${divinesListing.trait_id}, name '${divinesListing.trait_name}'`);

@@ -69,74 +69,6 @@ ESO_TRAIT_NAMES = {
     57: "Soothing", 58: "Augmented", 59: "Bolstered", 60: "Vigorous",
 }
 
-DEFAULT_TRAIT_DESCRIPTIONS = {
-    # Weapon Traits
-    1: "Increases healing done by up to 9%.",
-    2: "Increases chance to apply status effects by up to 480%.",
-    3: "Increases Weapon and Spell Critical by up to 7.7%.",
-    4: "Increases weapon enchantment effect by up to 30% and reduces enchantment cooldown by up to 50%.",
-    5: "Increases total Armor by up to 3276.",
-    6: "Increases experience gained from kills by up to 9%.",
-    7: "Increases Armor Penetration by up to 3276.",
-    8: "Chance to gain 1 additional Ultimate when gaining Ultimate by up to 60%.",
-    9: "Increases Inspiration gained from deconstruction by up to 300%.",
-    10: "Increases sell price to merchants by 280%.",
-    # Armor Traits
-    11: "Reduces Block cost by up to 4%.",
-    12: "Increases Critical Resistance by up to 127.",
-    13: "Increases this item's Armor value by up to 16%.",
-    14: "Reduces Sprint, Roll Dodge, and Sneak cost by up to 5%.",
-    15: "Increases experience gained from kills by up to 11%.",
-    16: "Increases Armor Enchantment effect by up to 20%.",
-    17: "Increases Health, Magicka, and Stamina Recovery by up to 16.",
-    18: "Increases Mundus Stone effects by up to 9.1%.",
-    19: "Increases sell price to merchants by 280%.",
-    20: "Increases Inspiration gained from deconstruction by up to 300%.",
-    # Jewelry & Nirnhoned
-    21: "Increases Maximum Health by up to 957.",
-    22: "Increases Maximum Magicka by up to 870.",
-    23: "Increases Maximum Stamina by up to 870.",
-    24: "Increases sell price to merchants by 280%.",
-    25: "Increases Weapon and Spell Damage by up to 15%.",
-    26: "Increases Spell and Physical Resistance by up to 301.",
-    27: "Increases Inspiration gained from deconstruction by up to 300%.",
-    28: "Increases your Movement Speed by up to 7%.",
-    29: "Increases the damage, healing, resource restore, and damage shield strength of synergies you activate by up to 880.",
-    30: "Increases Maximum Health by up to 478, Maximum Magicka by up to 435, and Maximum Stamina by up to 435.",
-    31: "Increases your Damage done against enemies under 25% Health by up to 350.",
-    32: "Increases Spell and Physical Resistance by up to 1190.",
-    33: "Increases Jewelry Enchantment effectiveness by up to 60%.",
-    # Companion Traits
-    34: "Reduces ability cooldowns by up to 2.6%.",
-    35: "Increases Ultimate generation by up to 9%.",
-    36: "Increases Critical Strike Rating by up to 657.",
-    37: "Increases Penetration by up to 900.",
-    38: "Increases damage done by up to 1.2%.",
-    39: "Increases healing done by up to 2.6%.",
-    40: "Increases duration of buffs and debuffs by up to 4.4%.",
-    41: "Reduces damage taken by up to 2.9%.",
-    42: "Increases Max Health by up to 3.6%.",
-    43: "Reduces ability cooldowns by up to 2.6%.",
-    44: "Increases Ultimate generation by up to 9%.",
-    45: "Increases Critical Strike Rating by up to 657.",
-    46: "Increases Penetration by up to 900.",
-    47: "Increases damage done by up to 1.2%.",
-    48: "Increases healing done by up to 2.6%.",
-    49: "Increases duration of buffs and debuffs by up to 4.4%.",
-    50: "Reduces damage taken by up to 2.9%.",
-    51: "Increases Max Health by up to 3.6%.",
-    52: "Reduces ability cooldowns by up to 2.6%.",
-    53: "Increases Ultimate generation by up to 9%.",
-    54: "Increases Critical Strike Rating by up to 657.",
-    55: "Increases Penetration by up to 900.",
-    56: "Increases damage done by up to 1.2%.",
-    57: "Increases healing done by up to 2.6%.",
-    58: "Increases duration of buffs and debuffs by up to 4.4%.",
-    59: "Reduces damage taken by up to 2.9%.",
-    60: "Increases Max Health by up to 3.6%.",
-}
-
-
 def validate_savedvariables_structure(content):
     stack = []
     in_string = False
@@ -293,7 +225,7 @@ def parse_gear(content):
             "item_link": item.get("Link", ""), "quality": item.get("Quality", 1), "trait_id": trait, "set_name": item.get("SetName") or None,
             "enchantment_description": item.get("Enchant") or None, "item_icon": icon_address(item.get("Icon", "")) or None,
             "trait_name": item.get("TraitName") or ESO_TRAIT_NAMES.get(trait),
-            "trait_description": item.get("TraitDesc") or DEFAULT_TRAIT_DESCRIPTIONS.get(trait),
+            "trait_description": item.get("TraitDesc") or None,
             "armor_rating": item.get("Armor", 0), "weapon_power": item.get("Power", 0),
         })
     return gear

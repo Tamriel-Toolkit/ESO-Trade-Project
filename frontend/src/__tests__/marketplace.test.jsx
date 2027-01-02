@@ -279,7 +279,8 @@ describe('marketplace presentation parity', () => {
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Close listing' })).toHaveFocus();
-    expect(within(dialog).getByText('Total').parentElement).toHaveTextContent('1,999g for 1');
+    expect(within(dialog).getByText('Price').parentElement).toHaveTextContent('1,999g');
+    expect(within(dialog).queryByText('Total')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Copy item name' }));
     expect(await navigator.clipboard.readText()).toBe('Coup De Grâce Ring');
     expect(within(dialog).getByRole('status')).toHaveTextContent('Copied');

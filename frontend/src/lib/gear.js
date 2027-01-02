@@ -48,7 +48,7 @@ export function buildSets(items) {
 /** What an item does, as [label, value] pairs. */
 export function gearFacts(item) {
   const trait = gearTrait(item);
-  const effect = item.trait_description ? renderEsoFormattedText(item.trait_description) : traitEffect(trait);
+  const effect = item.trait_description ? renderEsoFormattedText(item.trait_description) : traitEffect(trait, item.trait_id);
   return [
     trait && effect && [trait, effect],
     item.enchantment_description && ["Enchantment", renderEsoFormattedText(item.enchantment_description)],
