@@ -93,6 +93,8 @@
 .shopping-modes small { display: block; font-size: 15px; color: var(--muted-foreground); }
 .shopping-modes button { position: relative; min-height: 40px; padding: 6px; font-size: 16px; color: var(--muted-foreground); background: var(--recess); }
 .shopping-modes button[aria-pressed=true] { color: var(--foreground); background: var(--surface-elevated); }
+.gold-limit { display: grid; grid-template-columns: auto minmax(0, 170px); align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 16px; }
+.gold-limit input { text-align: right; font-variant-numeric: tabular-nums; }
 .ledger { display: grid; gap: 18px; }
 .ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
 .ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
