@@ -6,11 +6,13 @@ import { useAuth } from "@/context/AuthContext";
 import RecoveryBoundary from "@/components/RecoveryBoundary";
 import Navbar from "@/components/ui/navbar";
 import { MarketSelect } from "@/components/MarketSelect";
+import { GearStrip } from "@/components/builds/PieceCount";
 import { Pager } from "@/components/Pager";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
 import { BuildCreatorModal } from "@/components/builds/BuildCreatorModal";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
+import "@/styles/build-page.css";
 
 const PAGE_SIZE = 25;
 const CLASSES = ["Arcanist", "Dragonknight", "Necromancer", "Nightblade", "Sorcerer", "Templar", "Warden"];
@@ -25,7 +27,7 @@ function BuildRow({ build, search, onOpen }) {
   return <tr role="row">
     <td role="cell" className="cell-build">
       <Link id={id} className="row-open" to={`/builds/${build.id}`} state={{ fromBuilds: search }} onClick={() => onOpen(id)}>{build.title}</Link>
-      {build.description && <small className="line-clamp-1">{build.description}</small>}
+      <GearStrip pieces={build.pieces} />
     </td>
     <td role="cell" className="cell-class">{build.class === "All" ? "Any class" : build.class}</td>
     <td role="cell" className="cell-role">{build.role}</td>

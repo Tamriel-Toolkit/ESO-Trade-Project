@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 const positions = new Map();
@@ -8,12 +8,14 @@ const positions = new Map();
 export function useReturnPosition(ready) {
   const { pathname, search } = useLocation();
   const key = pathname + search;
+  // Only a position saved before this page opened counts. One saved by a click
+  // here is for the next visit, even if the click lands while the list loads.
+  const [saved] = useState(() => positions.get(key));
   useEffect(() => {
-    const position = ready && positions.get(key);
-    if (!position) return;
+    if (!ready || !saved || positions.get(key) !== saved) return;
     positions.delete(key);
-    window.scrollTo(0, position.y);
-    document.getElementById(position.id)?.focus({ preventScroll: true });
-  }, [ready, key]);
+    window.scrollTo(0, saved.y);
+    document.getElementById(saved.id)?.focus({ preventScroll: true });
+  }, [ready, key, saved]);
   return id => positions.set(key, { id, y: window.scrollY });
 }

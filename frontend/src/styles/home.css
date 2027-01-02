@@ -4,6 +4,21 @@
 .exchange-home section { margin-top: 40px; }
 .exchange-home p { color: var(--muted-foreground); margin-top: 8px; }
 .home-search { max-width: 680px; }
+.exchange-home .home-categories { margin-top: 26px; }
+.home-continue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 14px; padding: 12px 16px; background: linear-gradient(to right, var(--surface-elevated), var(--card) 70%); border: 1px solid var(--border-accent); border-left: 3px solid var(--primary); }
+.home-continue span { font: 400 23px/1.25 var(--title); }
+.home-continue small { font-size: 16px; color: var(--muted-foreground); }
+.home-continue:hover span { color: var(--primary); }
+.exchange-home .home-characters { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 17px; }
+.home-characters a { color: var(--primary); }
+.home-characters a:hover { text-decoration: underline; }
+.home-builds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; margin-top: 14px; border-top: 1px solid var(--border-accent); }
+.home-builds li { position: relative; padding: 13px 8px 15px; border-bottom: 1px solid var(--border); }
+.home-builds li:hover { background: linear-gradient(to right, var(--surface-elevated), transparent); }
+.home-builds a { font: 400 22px/1.25 var(--title); }
+.home-builds a::after { content: ''; position: absolute; inset: 0; }
+.home-builds li:hover a { color: var(--primary); }
+.home-builds small { display: block; font-size: 16px; color: var(--muted-foreground); }
 .home-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .home-heading a { color: var(--primary); font-size: 16px; }
 .home-heading a:hover { text-decoration: underline; }
@@ -11,6 +26,7 @@
 .exchange-home .category-tabs img { width: 56px; height: 56px; }
 .exchange-home .category-tabs a { padding-block: 18px 12px; }
 @media (max-width: 900px) {
+  .home-builds { grid-template-columns: minmax(0, 1fr); }
   .exchange-home .category-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .exchange-home .category-tabs img { width: 44px; height: 44px; }
 }

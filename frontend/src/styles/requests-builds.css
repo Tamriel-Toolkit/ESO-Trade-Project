@@ -2,8 +2,8 @@
 .list-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .list-heading h1 { font-size: 36px; margin-right: auto; }
 .market-table.is-builds td { padding-block: 8px; }
-.market-table .cell-build { width: 32%; }
-.market-table :is(.cell-class, .cell-role, .cell-author) { width: 11%; }
+.market-table .cell-build { width: 44%; }
+.market-table :is(.cell-class, .cell-role, .cell-author) { width: 10%; }
 .market-table .cell-buyable { width: 8%; }
 .market-table .cell-sets { color: var(--muted-foreground); }
 .market-table.is-requests .cell-item { width: 40%; }
