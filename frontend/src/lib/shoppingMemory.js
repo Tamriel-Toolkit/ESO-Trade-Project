@@ -13,7 +13,7 @@ function save(all) {
 const owner = userId => String(userId ?? 'guest');
 const listName = (buildId, characterId) => `${buildId}:${characterId || ''}`;
 
-/** What is marked on a list. `mark` is "bought" or "skipped" for slots, and "gone" for listings that were sold. */
+/** What is marked on a list. `mark` is "bought" or "skipped" for slots, and "gone" or "paid" for listings that were sold or bought. */
 export function markedSlots(mark, userId, buildId, characterId) {
   const lists = readAll()[owner(userId)]?.[mark];
   const list = Array.isArray(lists) && lists.find(([name]) => name === listName(buildId, characterId));
