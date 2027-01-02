@@ -56,6 +56,7 @@ export default function BuildPage() {
   const [attempt, setAttempt] = useState(0);
   const [characters, setCharacters] = useState(null);
   const [deleting, setDeleting] = useState("");
+  const [bought, setBought] = useState(new Set());
 
   useEffect(() => {
     let active = true;
@@ -143,7 +144,7 @@ export default function BuildPage() {
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
                     <PieceCount pieces={shopping.diffs} /></div>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id} extras={[["Enchantments", shopping.glyphs], ["Materials", shopping.materials]]}
-                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} server={server} onServer={value => change({ server: value })} />
+                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} onBought={setBought} server={server} onServer={value => change({ server: value })} />
                   {shopping.glyphs?.length > 0 && <UpgradeList title="Enchantments to change" rows={shopping.glyphs} nameOf={id => comparisons.get(id)?.slot_name} server={server} />}
                   {shopping.materials?.length > 0 && <UpgradeList title="Materials to raise quality" rows={shopping.materials} nameOf={id => comparisons.get(id)?.slot_name} server={server} each />}
                 </>}
@@ -151,7 +152,7 @@ export default function BuildPage() {
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
               <p className="build-sets">{buildSets(build.items).map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)}>{set.name}</Link>{set.note && ` (${set.note})`}</span>)}</p>
-              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: slotLabel(item.slot_name), item }))} comparisons={comparisons} offers={offers} server={server} />
+              <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: slotLabel(item.slot_name), item }))} comparisons={comparisons} offers={offers} bought={shopping.slots && bought} server={server} />
             </section>
           </div>
           <footer className="build-footer">

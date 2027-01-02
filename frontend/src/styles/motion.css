@@ -39,9 +39,10 @@
 @keyframes piece { from { opacity: 0; } }
 
 /* Bought pieces are crossed off. */
-.ledger :is(.ledger-name, .ledger-price) { text-decoration: line-through transparent; transition: text-decoration-color .25s; }
-.ledger .is-bought :is(.ledger-name, .ledger-price) { text-decoration-color: currentColor; }
-.ledger :is(.ledger-item, .ledger-price, .item-slot) { transition: opacity .25s, text-decoration-color .25s; }
+.ledger :is(h3, .ledger-name, .ledger-price) { text-decoration: line-through transparent; transition: text-decoration-color .25s; }
+.ledger :is(.is-done h3, .is-bought .ledger-name, .is-bought .ledger-price) { text-decoration-color: currentColor; }
+.ledger .is-done h3 { opacity: .6; }
+.ledger :is(h3, .ledger-name, small, .ledger-price, .item-slot) { transition: opacity .25s, text-decoration-color .25s; }
 
 /* Price lines draw themselves from the oldest day to the newest. */
 .price-line { animation: draw 1s ease-out; }

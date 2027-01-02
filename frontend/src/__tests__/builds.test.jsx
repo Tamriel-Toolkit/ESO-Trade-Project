@@ -181,8 +181,13 @@ describe('build page', () => {
       needed({ slot_id: 3, slot_name: 'Shoulders', item_name: 'Deadly Arms' }), needed({ slot_id: 2, slot_name: 'Chest', item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest' }));
     const view = open();
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Bought Ring of Deadly Strike, Ring 1' }));
-    expect(screen.getByText('Left to pay').nextSibling).toHaveTextContent('100g');
+    await waitFor(() => expect(screen.getByText('Left to pay').nextSibling).toHaveTextContent(/^100g$/));
     expect(screen.getByText('Arcane instead of Bloodthirsty')).toBeVisible();
+    expect(screen.getByText('Shop Guild, seen today')).toBeVisible();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Bought Deadly Hat, Head' }));
+    expect(screen.getByText('Shop Guild, all bought')).toBeVisible();
+    expect(within(screen.getByRole('region', { name: 'Gear' })).getByText('Deadly Ring').closest('summary')).toHaveTextContent('Bought');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Bought Deadly Hat, Head' }));
     expect(screen.getByText('1 piece has a different trait because nobody sells the right one.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Deadly Arms' })).toHaveAttribute('href', expect.stringContaining('/marketplace?'));
     expect(screen.getByText('Trial - Cloudrest')).toBeVisible();
@@ -200,7 +205,7 @@ describe('build page', () => {
     const view = open();
     await userEvent.click(await screen.findByRole('button', { name: 'Leave out Ring of Deadly Strike, Ring 1' }));
     expect(screen.queryByRole('checkbox', { name: /Ring 1/ })).toBeNull();
-    expect(screen.getByText('Total').nextSibling).toHaveTextContent('100g');
+    await waitFor(() => expect(screen.getByText('Total').nextSibling).toHaveTextContent(/^100g$/));
     view.unmount();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Leave out Deadly Hat, Head' }));
@@ -208,7 +213,7 @@ describe('build page', () => {
     expect(screen.queryByRole('button', { name: 'Copy list' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Put back Deadly Ring, Ring 1' }));
     expect(screen.getByRole('checkbox', { name: /Ring 1/ })).not.toBeChecked();
-    expect(screen.getByText('Total').nextSibling).toHaveTextContent('900g');
+    await waitFor(() => expect(screen.getByText('Total').nextSibling).toHaveTextContent(/^900g$/));
   });
 
   it('says which pieces are worn with another trait, until they are left out', async () => {
