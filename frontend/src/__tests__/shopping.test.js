@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bySource, materialsFor, parseGold, pieceOffers, planShopping, shoppingText, withinGold } from '../lib/shopping';
+import { asBought, bySource, materialsFor, parseGold, pieceOffers, planShopping, shoppingText, withinGold } from '../lib/shopping';
 
 const offer = (id, price, location, changes) => ({ id, price, location, guild_name: 'Guild', item_name: `Item ${id}`, trait_name: 'Divines', trait_matches: true, active_stacks: 1, ...changes });
 const slot = (slot_id, ...listings) => ({ slot_id, slot_name: `Slot ${slot_id}`, is_tradeable: 1, listings });
@@ -19,6 +19,15 @@ describe('planShopping', () => {
     const plan = planShopping([at(1, 'Mournhold, Deshaan', 'A'), at(2, 'Mournhold, Deshaan', 'A'), at(3, 'Mournhold, Deshaan', 'A'), at(4, 'Alinor, Summerset', 'B'), at(5, 'Alinor, Summerset', 'B'),
       at(6, 'Narsis, Deshaan', 'C'), at(7, 'Narsis, Deshaan', 'C'), at(8, 'Mournhold, Deshaan', 'D'), at(9, null, 'E'), at(10, null, 'F')]);
     expect(plan.stops.map(({ location, guild }) => [location, guild])).toEqual([['Mournhold, Deshaan', 'A'], ['Mournhold, Deshaan', 'D'], ['Narsis, Deshaan', 'C'], ['Alinor, Summerset', 'B'], [null, 'E'], [null, 'F']]);
+  });
+
+  it('keeps a bought piece at the trader and price it was bought for', () => {
+    const slots = [slot(1, offer(1, 10, 'A'), offer(2, 20, 'B')), slot(2, offer(3, 30, 'B')), slot(3, offer(1, 10, 'A'), offer(4, 15, 'A'))];
+    const bought = asBought(slots, new Set([1]), new Set([1]));
+    expect(route(planShopping(bought, 'fewest'))).toEqual([['A', [1, 4], 25], ['B', [3], 30]]);
+    // Also when a piece further up the list would take the same listing.
+    expect(route(planShopping(asBought(slots, new Set([3]), new Set([1]))))).toEqual([['B', [2, 3], 50], ['A', [1], 10]]);
+    expect(asBought(slots, new Set([1]), new Set())).toEqual(slots);
   });
 
   it('visits fewer traders when asked, but never takes a wrong trait to save a stop', () => {

@@ -6,7 +6,7 @@ import Tabs from "@/components/Tabs";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
 import { changeSoon, mayHaveMoved } from "@/lib/traders";
-import { bySource, glyphsFor, parseGold, planShopping, shoppingText, withinGold, withoutGone } from "@/lib/shopping";
+import { asBought, bySource, glyphsFor, parseGold, planShopping, shoppingText, withinGold, withoutGone } from "@/lib/shopping";
 import { buildMarketplaceUrl, guildUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
 import { sendArt } from "@/lib/artFlight";
@@ -37,7 +37,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   // Listings that turned out to be sold, by id. The next offer for the piece takes their place.
   const [gone, setGone] = useState(() => markedSlots("gone", userId, buildId, characterId));
   const [trip, setTrip] = useState(false);
-  const wanted = useMemo(() => withoutGone(slots.filter(slot => !skipped.has(slot.slot_id)), gone), [slots, skipped, gone]);
+  // The ids of the listings that were bought.
+  const [paid, setPaid] = useState(() => markedSlots("paid", userId, buildId, characterId));
+  const wanted = useMemo(() => asBought(withoutGone(slots.filter(slot => !skipped.has(slot.slot_id)), gone), bought, paid), [slots, skipped, gone, bought, paid]);
   const missed = slots.filter(slot => slot.listings.some(({ id }) => gone.has(id)));
   const leftOut = slots.filter(slot => skipped.has(slot.slot_id));
   const retrait = wanted.filter(slot => slot.status === "trait_mismatch");
@@ -68,6 +70,12 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     if (!next.delete(slotId)) next.add(slotId);
     (mark === "bought" ? setBought : setSkipped)(next);
     saveMarkedSlots(mark, userId, buildId, characterId, next);
+    const listing = mark === "bought" && plan.picks.get(slotId);
+    if (!listing) return;
+    const kept = new Set(paid);
+    if (next.has(slotId)) kept.add(listing.id); else kept.delete(listing.id);
+    setPaid(kept);
+    saveMarkedSlots("paid", userId, buildId, characterId, kept);
   }
   function changeGone(next) {
     remember();
@@ -138,7 +146,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
       <ul>{plan.later.map(({ slot, listing }) => <li key={slot.slot_id} className="has-action"><span>{listing.item_name}</span><small>{slot.slot_name}, {listing.location || "unknown location"}</small>
         <span className="glyph-price"><Gold value={listing.price} /></span></li>)}</ul></section>}
     {missed.length > 0 && <p className="shopping-note">{missed.length === 1 ? "A listing" : "Listings"} you didn’t find {missed.length === 1 ? "is" : "are"} left out: {missed.map(slot => slot.slot_name).join(", ")}. <button type="button" className="market-link is-inline" onClick={() => changeGone(new Set())}>Put back</button></p>}
-    {trip && <ShoppingTrip stops={stops} bought={bought} itemAt={itemAt} picks={plan.picks} onBuy={slotId => toggle("bought", slotId)} onClose={() => setTrip(false)}
+    {trip && <ShoppingTrip stops={stops} bought={bought} itemAt={itemAt} picks={new Map([...plan.picks, ...plan.later.map(({ slot, listing }) => [slot.slot_id, listing])])} onBuy={slotId => toggle("bought", slotId)} onClose={() => setTrip(false)}
       onGone={id => changeGone(new Set(gone).add(id))} onBack={id => changeGone(new Set([...gone].filter(other => other !== id)))} />}
     {leftOut.length > 0 && <section className="shopping-rest"><h3>Left out</h3>
       <ul>{leftOut.map(slot => <li key={slot.slot_id} className="has-action"><span>{slot.item_name}</span><small>{slot.slot_name}</small>

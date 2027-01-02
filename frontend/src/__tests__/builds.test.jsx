@@ -287,6 +287,31 @@ describe('build page', () => {
     delete navigator.wakeLock;
   });
 
+  it('keeps what was paid for a piece when the trip is planned another way', async () => {
+    deals(needed({}, offer(), offer({ id: 2, price: 1200, guild_name: 'Other Guild', location: 'Alinor' })), needed({ slot_id: 11, slot_name: 'Necklace' }, offer({ id: 3, item_name: 'Necklace', price: 5000, guild_name: 'Other Guild', location: 'Alinor' })));
+    const { unmount } = open();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Bought Ring of Deadly Strike, Ring 1' }));
+    const paid = () => screen.getByText('Bought', { selector: 'dt' }).nextElementSibling;
+    expect(paid()).toHaveTextContent('900');
+    unmount();
+    open();
+    await screen.findByRole('checkbox', { name: 'Bought Ring of Deadly Strike, Ring 1' });
+    expect(paid()).toHaveTextContent('900');
+    // The one trader who has both is no shorter trip once the ring is bought elsewhere.
+    expect(screen.queryByRole('button', { name: /Fewest stops/ })).toBeNull();
+  });
+
+  it('says where the next one is when it costs more than the gold left', async () => {
+    deals(needed({}, offer(), offer({ id: 2, price: 1200, guild_name: 'Other Guild', location: 'Alinor' })), needed({ slot_id: 11, slot_name: 'Necklace' }, offer({ id: 3, item_name: 'Necklace', price: 50 })));
+    open();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Gold to spend' }), '1000');
+    await new Promise(resolve => setTimeout(resolve, 450)); // The limit waits until the typing stops.
+    await userEvent.click(screen.getByRole('button', { name: 'Go trader by trader' }));
+    const trip = within(screen.getByRole('dialog'));
+    await userEvent.click(trip.getByRole('button', { name: 'Ring of Deadly Strike, Ring 1, is not there' }));
+    expect(trip.getByRole('status')).toHaveTextContent('next one in Alinor for 1,200g');
+  });
+
   it('keeps the order of the traders during a trip', async () => {
     const at = (id, guild_name) => offer({ id, item_name: `Ring ${id}`, guild_name, location: `City ${guild_name}` });
     const ring = (slot_id, listing) => needed({ slot_id, slot_name: `Slot ${slot_id}` }, listing);

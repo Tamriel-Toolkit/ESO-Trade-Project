@@ -11,6 +11,18 @@ function usable(slot) {
 /** The slots without the listings someone found sold. */
 export const withoutGone = (slots, gone) => (gone?.size ? slots.map(slot => ({ ...slot, listings: slot.listings.filter(({ id }) => !gone.has(id)) })) : slots);
 
+/** Bought pieces keep the listing they were bought as, whatever the trip is planned by, and it is gone for the others. */
+export function asBought(slots, bought, paid) {
+  const own = new Map(), taken = new Map();
+  for (const { slot_id, listings } of slots) {
+    const listing = bought.has(slot_id) && listings.find(({ id, active_stacks }) => paid.has(id) && (taken.get(id) || 0) < (active_stacks || 1));
+    if (!listing) continue;
+    own.set(slot_id, [listing]);
+    taken.set(listing.id, (taken.get(listing.id) || 0) + 1);
+  }
+  return own.size ? slots.map(slot => ({ ...slot, listings: own.get(slot.slot_id) || slot.listings.filter(({ id, active_stacks }) => (taken.get(id) || 0) < (active_stacks || 1)) })) : slots;
+}
+
 /** What one trader can sell: each group of slots that share listings, and the price of every part of it. */
 function stall(pieces) {
   const groups = [];
