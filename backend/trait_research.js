@@ -72,9 +72,12 @@ async function findResearchListings(dbAll, server, missing, limit) {
     });
 }
 
+/** SQL for a trait's status now. Research finishes by itself in the game, also when nothing was uploaded since. */
+const statusNow = row => `CASE WHEN ${row}.research_status = 'RESEARCHING' AND datetime(${row}.completes_at) <= datetime('now') THEN 'COMPLETED' ELSE ${row}.research_status END`;
+
 /** Whether a character can change a worn piece to the trait its build wants: yes, no, or null when the site can't tell. */
 async function transmuteCheck(characterId, dbAll) {
-    const rows = await dbAll('SELECT equipment_type, trait_id, trait_name, research_status FROM character_trait_research WHERE character_id = ?', [characterId]);
+    const rows = await dbAll(`SELECT equipment_type, trait_id, trait_name, ${statusNow('r')} AS research_status FROM character_trait_research r WHERE character_id = ?`, [characterId]);
     // All unknown means research was never uploaded, not that nothing is known.
     if (!rows.some(row => row.research_status !== 'UNKNOWN')) return () => null;
     return ({ target_item: target, equipped_item: worn }) => {
@@ -109,4 +112,4 @@ async function dropUnmentionedRows(characterId, traits, run) {
     [characterId, JSON.stringify(traits.map(trait => `${trait.equipment_type}/${trait.trait_id}`))]);
 }
 
-module.exports = { DEFAULT_ROWS, dropUnmentionedRows, ensureResearchRows, findResearchListings, gearKey, lineKey, transmuteCheck };
+module.exports = { DEFAULT_ROWS, dropUnmentionedRows, ensureResearchRows, findResearchListings, gearKey, lineKey, statusNow, transmuteCheck };
