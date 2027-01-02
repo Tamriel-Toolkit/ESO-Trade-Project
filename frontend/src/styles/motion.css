@@ -50,3 +50,7 @@
 .market-dialog { animation: open .18s ease-out; }
 @keyframes open { from { opacity: 0; transform: translateY(8px); } }
 :is(.exchange-primary, .exchange-secondary, .market-secondary, .market-search-line > button):active:not(:disabled) { transform: translateY(1px); }
+
+/* Item art on its way from a row to where it opens (lib/artFlight.js). */
+.is-flying:is(.item-slot, .market-art) { position: fixed; z-index: 130; margin: 0; translate: none; transform-origin: 0 0; pointer-events: none; }
+.is-flying::after { content: none !important; }

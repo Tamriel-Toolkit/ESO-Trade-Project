@@ -5,6 +5,7 @@ import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "@/lib/utils
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
 import { tipFor } from "@/lib/itemTip";
+import { useArtFlight } from "@/lib/artFlight";
 import Gold from "@/components/Gold";
 import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
 
@@ -37,11 +38,12 @@ function offerFacts(item) {
     trait, time: seenAt(item.discovered_at), total, unit: total != null && quantity > 0 ? total / quantity : null };
 }
 
-function ItemArt({ item }) {
+function ItemArt({ item, opened }) {
+  const picture = useArtFlight(opened, true);
   const src = getEsoIconUrl(item.item_icon);
   const [failed, setFailed] = useState("");
   return <span className="market-art" ref={tipFor(item)} aria-hidden="true">{src && src !== failed
-    ? <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
+    ? <img ref={picture} src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
     : <ImageOff size={20} />}</span>;
 }
 
@@ -132,7 +134,7 @@ export function MarketOfferDetails({ item, changed, onItemPage, onClose }) {
     <section className="market-dialog" role="dialog" aria-modal="true" aria-labelledby="market-detail-name" ref={ref} tabIndex={-1}>
       <div className="market-dialog-heading"><span>{item.item_subcategory || item.item_category || "Listing"}</span>
         <button type="button" className="market-icon-button" aria-label="Close listing" onClick={onClose}><X size={20} /></button></div>
-      <div className="market-detail-item"><ItemArt item={item} /><div><h2 id="market-detail-name" className={`quality-${item.quality || item.item_rarity}`}>{name}</h2>
+      <div className="market-detail-item"><ItemArt item={item} opened /><div><h2 id="market-detail-name" className={`quality-${item.quality || item.item_rarity}`}>{name}</h2>
         <p>{[quality, item.level > 0 && `Item level ${item.level}`].filter(Boolean).join(" · ")}</p></div></div>
       {(meta.description || trait || meta.set?.name) && <div className="tooltip-rule" />}
       <ItemText item={item} />
