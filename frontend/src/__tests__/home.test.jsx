@@ -85,6 +85,18 @@ it('lets a signed-in person continue or start from a character', async () => {
   expect(screen.getByRole('link', { name: /Continue.*Most to buy.*for First Hero/ })).toHaveAttribute('href', '/builds/2?character=7');
 });
 
+it('says what is left to buy beside Continue, counting only what the character needs', async () => {
+  auth.user = { id: 1 };
+  saveLastShopping(1, { build: { id: 2, title: 'Most to buy' }, character: { id: 7, name: 'First Hero' } });
+  fetchBuildCosts.mockImplementation(async (ids, { characterId }) => ({ success: true, costs: characterId === 7 ? { 2: { needed: 4, listed: 3, gold: 900 } } : {} }));
+  const first = render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(await screen.findByRole('link', { name: /Continue.*900g for 3 of 4 pieces left/ })).toHaveAttribute('href', '/builds/2?character=7');
+  first.unmount();
+  fetchBuildCosts.mockResolvedValue({ success: true, costs: { 2: { needed: 0, listed: 0, gold: 0 } } });
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(await screen.findByText('Every piece is worn')).toBeVisible();
+});
+
 it('tells a signed-in person without characters how to add them, but not when they couldn’t be loaded', async () => {
   auth.user = { id: 1 };
   fetchCharacters.mockResolvedValue({ success: true, characters: [] });
