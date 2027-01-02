@@ -44,6 +44,14 @@ it('shows only prices for the chosen trait', async () => {
   await waitFor(() => expect(api.fetchSetMarket).toHaveBeenLastCalledWith('Test Set', 'EU'));
 });
 
+it('says a set can be bought and where it comes from, and hides the choices when no pieces are known', async () => {
+  api.fetchSetMarket.mockResolvedValue(answer({ pieces: [] }, { category: 'Monster' }));
+  open();
+  expect(await screen.findByText('Monster set. Can be bought. Some zone')).toBeVisible();
+  expect(screen.getByText('No pieces of this set are known yet.')).toBeVisible();
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
 it('says when a set can’t be bought, isn’t known or didn’t load', async () => {
   api.fetchSetMarket.mockResolvedValueOnce(answer({}, { is_tradeable: 0 }));
   const first = open();

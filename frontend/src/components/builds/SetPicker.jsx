@@ -37,7 +37,7 @@ export function SetPicker({ slot, sets, failed, onRetry, used, onPick, onClose }
           <ul>{matches.slice(0, SHOWN).map(set => <li key={set.name}><button type="button" onClick={() => onPick(set)}>
             <ItemSlot item={{ item_icon: set.icon_url, quality: 5 }} size="small" />
             <span><b>{set.name}</b>{used.includes(set.name) && <em>In this build</em>}
-              <small>{set.is_tradeable ? set.category : `Can’t be bought. ${set.source}`}</small>
+              <small>{set.is_tradeable ? KINDS[set.category] || set.category : `Can’t be bought. ${set.source}`}</small>
               <small className="line-clamp-2">{renderEsoFormattedText(set.bonuses?.at(-1) || "")}</small></span>
           </button></li>)}</ul>
           {!matches.length && <p>No set matches. Try fewer words.</p>}

@@ -55,7 +55,7 @@ function addSharePages(app, { dbGet, dbAll, notSuspended, cleanName, findSet, si
         async sets(name) {
             const set = findSet(name);
             return set && { path: `/sets/${encodeURIComponent(set.name)}`, title: set.name, icon: set.icon_url,
-                text: [`${[set.category, set.source].filter(Boolean).join('. ')}.`, ...(set.bonuses || []).slice(-1)].join(' ').replace(/\|c[0-9a-f]{6}|\|r/gi, '') };
+                text: [`${set.is_tradeable ? 'Can be bought.' : 'Can’t be bought. Comes from:'} ${set.source}.`, ...(set.bonuses || []).slice(-1)].join(' ').replace(/\|c[0-9a-f]{6}|\|r/gi, '') };
         },
     };
 
