@@ -2,7 +2,7 @@
 
 A website for *The Elder Scrolls Online* players that answers two questions: what does my character still need, and which guild trader sells it?
 
-- **Prices:** search guild trader listings, with price history and the usual price of each item.
+- **Prices:** search guild trader listings, with price history and the typical price of each item.
 - **Builds:** choose a build and a character to get a shopping list, grouped by trader.
 - **Characters:** gear and trait research, read from the game by an addon.
 
