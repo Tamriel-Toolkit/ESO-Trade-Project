@@ -48,6 +48,21 @@ describe('build presentation and workflow parity', () => {
     expect(screen.getByRole('link', { name: 'New build' })).toHaveAttribute('href', '/builds/new');
   });
 
+  it('picks a class by its emblem, always with its name, and starts again at page 1', async () => {
+    mocks.fetchBuilds.mockResolvedValue({ success: true, total: 60, builds: [{ ...build, tradeable_items: 4, bop_items: 9 }] });
+    render(<MemoryRouter initialEntries={['/builds?page=2&role=Tank']}><BuildExplorer /></MemoryRouter>);
+    await screen.findByRole('link', { name: build.title });
+    const classes = within(screen.getByRole('group', { name: 'Class' }));
+    expect(classes.getAllByRole('button').map(button => [button.textContent, Boolean(button.querySelector('svg path'))])).toEqual([
+      ['Any class', false], ...['Arcanist', 'Dragonknight', 'Necromancer', 'Nightblade', 'Sorcerer', 'Templar', 'Warden'].map(name => [name, true])]);
+    expect(classes.getByRole('button', { pressed: true })).toHaveTextContent('Any class');
+    fireEvent.click(classes.getByRole('button', { name: 'Warden' }));
+    await waitFor(() => expect(mocks.fetchBuilds.mock.lastCall[0]).toMatchObject({ class: 'Warden', role: 'Tank', offset: 0 }));
+    expect(classes.getByRole('button', { pressed: true })).toHaveTextContent('Warden');
+    fireEvent.click(classes.getByRole('button', { name: 'Any class' }));
+    await waitFor(() => expect(mocks.fetchBuilds.mock.lastCall[0].class).toBeUndefined());
+  });
+
   it('lists builds as rows, pages through them and restarts at page 1 when a filter changes', async () => {
     mocks.fetchBuilds.mockResolvedValue({ success: true, total: 60, builds: [{ ...build, sets: ['Deadly Strike'], tradeable_items: 4, bop_items: 9 }] });
     render(<MemoryRouter initialEntries={['/builds?page=2']}><BuildExplorer /></MemoryRouter>);

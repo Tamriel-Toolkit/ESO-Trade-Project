@@ -4,6 +4,7 @@ import { fetchBuildById, fetchBuildDeals, fetchBuildGearDiff, fetchCharacters, d
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
 import { setUrl } from "@/lib/marketplaceFilters";
 import { ReportButton } from "@/components/ReportButton";
@@ -105,7 +106,7 @@ export default function BuildPage() {
         <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
         : !build ? <p role="status">Loading build…</p> : <>
           <header className="build-heading">
-            <h1>{build.title}</h1>
+            <h1><ClassEmblem name={build.class} />{build.title}</h1>
             <p>{[build.class === "All" ? "Any class" : build.class, build.role, build.is_curated ? "Example build" : build.author && `By ${build.author}`].filter(Boolean).join(", ")}
               {build.source_url && <> <a href={build.source_url} target="_blank" rel="noopener noreferrer">Read the guide</a></>}</p>
             {build.description && <p className="build-notes">{build.description}</p>}

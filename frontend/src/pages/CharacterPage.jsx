@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { fetchCharacterProfile, fetchClosestBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
+import ClassEmblem from "@/components/ClassEmblem";
 import { GearSheet } from "@/components/builds/GearSheet";
 import { PieceCount } from "@/components/builds/PieceCount";
 import { countSets } from "@/lib/gear";
@@ -72,7 +73,7 @@ export default function CharacterPage() {
           <button type="button" className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
           : !profile ? <p role="status">Loading gear…</p> : <>
             <header className="build-heading">
-              <h1>{character.name}</h1>
+              <h1><ClassEmblem name={character.class} />{character.name}</h1>
               <p>{characterFacts(character).join(", ")}</p>
               <p>{synced && `Gear from ${synced.toLocaleDateString()}. `}<Link to={`/traits?character=${character.id}`}>Trait research</Link>{hasGear && <> <Link to={`/builds/new?character=${character.id}`}>Make a build from this gear</Link></>}</p>
             </header>

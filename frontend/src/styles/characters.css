@@ -60,7 +60,7 @@
 
 /* One character per row: who they are, what they wear and what they have researched. */
 .character-list { border-top: 1px solid var(--border-accent); }
-.character-list li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.9fr) 170px 150px; align-items: center; gap: 8px 28px; padding: 14px 10px; background: var(--recess); border-bottom: 1px solid var(--border); }
+.character-list li { display: grid; grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1.9fr) 170px 150px; align-items: center; gap: 8px 24px; padding: 14px 10px; background: var(--recess); border-bottom: 1px solid var(--border); }
 .character-list small { display: block; font-size: 15px; color: var(--muted-foreground); }
 .character-name { overflow-wrap: anywhere; }
 .character-name a { font: 400 24px/1.25 var(--title); }
@@ -73,7 +73,8 @@
 .character-research i { display: block; height: 100%; background: var(--primary); }
 .character-sync { display: grid; justify-items: end; text-align: right; }
 @media (max-width: 900px) {
-  .character-list li { grid-template-columns: minmax(0, 1fr) auto; }
-  .character-name, .character-worn { grid-column: 1 / -1; }
-  .character-research { max-width: 190px; }
+  .character-list li { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 14px; }
+  .character-list li > :first-child:not(.class-emblem), .character-worn { grid-column: 1 / -1; }
+  .character-name { grid-column: 2 / -1; }
+  .character-research { grid-column: 1 / 3; max-width: 190px; }
 }
