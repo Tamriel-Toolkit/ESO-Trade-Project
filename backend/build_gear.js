@@ -41,13 +41,16 @@ function requirement(target) {
 /** A perfected set has the same pieces under the plain name. */
 const setToFind = target => String(target.set_name || '').replace(/^Perfected\s+/i, '').trim();
 
-/** The same rule as matchingItems, for an item already read. `item.set_name` is lowercase. */
-function matchesPiece(target, item) {
-    if (item.game_item_id === target.game_item_id) return true;
+/** Whether a catalog item is for the slot, armor weight and weapon type a build piece asks for. */
+function fitsSlot(target, item) {
     const need = requirement(target);
-    return item.set_name === setToFind(target).toLowerCase() && need.equip.includes(item.equip_type)
+    return need.equip.includes(item.equip_type)
         && (!need.armor || item.armor_type === need.armor) && (!need.weapons.length || need.weapons.includes(item.weapon_type));
 }
+
+/** The same rule as matchingItems, for an item already read. `item.set_name` is lowercase. */
+const matchesPiece = (target, item) => item.game_item_id === target.game_item_id
+    || (item.set_name === setToFind(target).toLowerCase() && fitsSlot(target, item));
 
 /** SQL that picks catalog items matching a build piece. Uses the items alias "i". */
 function matchingItems(target) {
@@ -124,4 +127,4 @@ const CHARACTER_GEAR_SQL = `
     FROM character_gear cg LEFT JOIN items i ON i.game_item_id = cg.game_item_id AND json_valid(i.metadata)
     WHERE cg.character_id = ?`;
 
-module.exports = { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchesPiece, matchingItems, setToFind, traitIds, traitName };
+module.exports = { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, setToFind, traitIds, traitName };

@@ -174,6 +174,7 @@ function addSetMarketRoutes(app, { dbAll, notSuspended, traitNames, cleanName, f
             res.status(500).json({ error: 'Couldn’t load prices for this set.' });
         }
     });
+    return piecesOf;
 }
 
 /** Sets and items whose name has every word typed, for the list under the search box. */
