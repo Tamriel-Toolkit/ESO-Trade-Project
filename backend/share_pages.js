@@ -1,6 +1,7 @@
 // Small pages for apps that show a preview of a link, such as Discord. They don't run scripts, so the
 // website itself is blank to them. deploy/Caddyfile sends them here and everyone else to the website.
 const { offersSql } = require('./marketplace_filters');
+const { setPieces } = require('./build_gear');
 
 const SITE = 'ESO Marketplace';
 const escape = text => String(text).replace(/[&<>"']/g, mark => `&#${mark.charCodeAt(0)};`);
@@ -36,10 +37,8 @@ function addSharePages(app, { dbGet, dbAll, notSuspended, cleanName, findSet, si
             if (!/^\d{1,10}$/.test(id)) return null;
             const build = await dbGet(`SELECT id, title, class, role FROM builds WHERE id = ? AND ${notSuspended('user_id')}`, [Number(id)]);
             if (!build) return null;
-            const pieces = await dbAll('SELECT set_name, item_icon, is_tradeable FROM build_items WHERE build_id = ? ORDER BY slot_id', [build.id]);
-            const sets = new Map();
-            for (const { set_name: name } of pieces) if (name) sets.set(name, (sets.get(name) || 0) + 1);
-            const gear = [...sets].sort((a, b) => b[1] - a[1]).map(([name, count]) => `${count} ${name}`).join(', ');
+            const pieces = await dbAll('SELECT slot_id, set_name, item_type, weapon_type, item_icon, is_tradeable FROM build_items WHERE build_id = ? ORDER BY slot_id', [build.id]);
+            const gear = setPieces(pieces).map(([name, count]) => `${count} ${name}`).join(', ');
             return { path: `/builds/${build.id}`, title: build.title, icon: pieces.find(piece => iconUrl('', piece.item_icon))?.item_icon,
                 text: [`${[build.class === 'All' ? 'Any class' : build.class, build.role].filter(Boolean).join(', ')}.`, gear && `${gear}.`,
                     pieces.length > 0 && `${pieces.filter(piece => piece.is_tradeable).length} of ${pieces.length} pieces can be bought.`].filter(Boolean).join(' ') };

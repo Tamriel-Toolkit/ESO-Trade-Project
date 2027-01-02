@@ -7,6 +7,7 @@ import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { slotLabel } from "@/lib/buildDraft";
+import { buildSets } from "@/lib/gear";
 import { classColor } from "@/lib/characters";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
@@ -146,7 +147,7 @@ export default function BuildPage() {
             </section>
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
-              <p className="build-sets">{build.sets.map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)}>{set.name}</Link></span>)}</p>
+              <p className="build-sets">{buildSets(build.items).map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)}>{set.name}</Link>{set.note && ` (${set.note})`}</span>)}</p>
               <GearSheet slots={build.items.map(item => ({ slot: item.slot_id, name: slotLabel(item.slot_name), item }))} comparisons={comparisons} offers={offers} server={server} />
             </section>
           </div>

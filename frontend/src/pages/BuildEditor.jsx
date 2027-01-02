@@ -10,6 +10,7 @@ import { classColor } from "@/lib/characters";
 import { MarketSelect } from "@/components/MarketSelect";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { SetPicker } from "@/components/builds/SetPicker";
+import { buildSets } from "@/lib/gear";
 import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, isBlocked, isEmpty, loadDraft, newPiece, piecesFromCharacter, saveDraft, weaponsFor } from "@/lib/buildDraft";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
@@ -142,9 +143,8 @@ export default function BuildEditor() {
 
   const chosen = SLOTS.filter(slot => draft.pieces[slot.slot_id] && !isBlocked(slot, draft.pieces));
   const places = SLOTS.filter(slot => !isBlocked(slot, draft.pieces)).length;
-  const counts = {};
-  for (const slot of chosen) counts[draft.pieces[slot.slot_id].set_name] = (counts[draft.pieces[slot.slot_id].set_name] || 0) + 1;
-  const used = Object.keys(counts);
+  const counts = buildSets(chosen.map(slot => ({ ...draft.pieces[slot.slot_id], slot_id: slot.slot_id })));
+  const used = counts.map(set => set.name);
   const weightsFor = piece => sets?.find(set => set.name === piece?.set_name)?.allowed_weights || WEIGHTS;
 
   return <div className="exchange-page">
@@ -175,7 +175,7 @@ export default function BuildEditor() {
         </section>)}
         <div className="editor-save">
           <div><b>{chosen.length} of {places} pieces</b>
-            <small>{used.length ? used.map(name => `${counts[name]} ${name}`).join(", ") : "Your draft is kept on this device."}</small>
+            <small>{used.length ? counts.map(({ name, count, note }) => `${count} ${name}${note && ` (${note})`}`).join(", ") : "Your draft is kept on this device."}</small>
             {errors.save && <span role="alert" className="editor-error">{errors.save}</span>}</div>
           {!isEmpty(draft) && <button type="button" className="market-link" onClick={discard}>Discard</button>}
           {user ? <button type="submit" className="editor-submit" disabled={saving}>{saving ? "Saving…" : "Save build"}</button>

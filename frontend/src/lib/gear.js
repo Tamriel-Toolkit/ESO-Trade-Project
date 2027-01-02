@@ -29,6 +29,22 @@ export function countSets(slots) {
   return [...sets.values()].sort((a, b) => Math.max(b.front, b.back) - Math.max(a.front, a.back) || a.name.localeCompare(b.name));
 }
 
+// Build slots of the front and back bar. Older builds use 12 or 20 for the back bar.
+const BARS = { 4: "main", 5: "off", 12: "back-main", 20: "back-main", 13: "back-off", 21: "back-off" };
+const TWO_HANDED = /two[- ]handed|staff|bow|greatsword|battle ?axe|maul/i;
+
+/** A build's sets as text and links: how many pieces count at once, and a note when the other bar has fewer. */
+export function buildSets(items) {
+  const slots = items.map(item => ({ slot: BARS[item.slot_id] || "worn",
+    item: { set_name: item.set_name, equip_type: BARS[item.slot_id] && TWO_HANDED.test(`${item.item_type} ${item.weapon_type}`) ? 6 : 0 } }));
+  const armed = bar => slots.some(({ slot }) => (bar === "back") === slot.startsWith("back") && slot !== "worn");
+  const both = armed("front") && armed("back");
+  return countSets(slots).map(({ name, front, back }) => {
+    const [count, other, bar] = front >= back ? [front, back, "back"] : [back, front, "front"];
+    return { name, count, note: both && other < count ? (other ? `${other} on the ${bar} bar` : `${bar === "back" ? "front" : "back"} bar only`) : "" };
+  });
+}
+
 /** What an item does, as [label, value] pairs. */
 export function gearFacts(item) {
   const trait = gearTrait(item);
