@@ -36,6 +36,14 @@ it('shows the cheapest listing of each search, and how it changed since an earli
   expect(await row()).not.toContain('from');
 });
 
+it('says when prices can’t be loaded, instead of that nothing is for sale', async () => {
+  api.fetchSavedSearches.mockResolvedValue({ saved_searches: [saved(1, 'Rings')] });
+  api.fetchMarketListings.mockResolvedValue({ total: 0, listings: [], error: 'HTTP 429' });
+  show();
+  expect(await screen.findByText('Couldn’t load prices')).toBeVisible();
+  expect(screen.queryByText('Nothing for sale')).toBeNull();
+});
+
 it('says when nothing is for sale, and stays away when signed out', async () => {
   api.fetchSavedSearches.mockClear().mockResolvedValue({ saved_searches: [saved(1, 'Rings')] });
   api.fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });

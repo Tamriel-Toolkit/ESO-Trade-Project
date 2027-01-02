@@ -22,8 +22,8 @@ export function SavedPrices() {
       const wanted = (result?.saved_searches || []).map(({ id, name, filter_params }) => ({ id, name, filters: normalizeMarketFilters(filter_params || {}) }))
         .filter(({ filters }) => filters.server === "NA" && filters.platform === "PC").slice(0, SHOWN);
       const found = await Promise.all(wanted.map(async search => {
-        const { total, listings } = await fetchMarketListings({ ...listingParams(search.filters), sort: "price_asc", limit: 1, offset: 0 });
-        return { ...search, total, cheapest: listings[0] };
+        const { total, listings, error } = await fetchMarketListings({ ...listingParams(search.filters), sort: "price_asc", limit: 1, offset: 0 });
+        return { ...search, total, cheapest: listings[0], failed: Boolean(error) };
       }));
       if (active) setSearches(found.map(search => ({ ...search, before: search.cheapest && notePrice(user.id, search.id, search.cheapest.price) })));
     }).catch(() => {});
@@ -32,10 +32,10 @@ export function SavedPrices() {
   if (!searches.length) return null;
   return <section aria-labelledby="saved-title">
     <div className="home-heading"><h2 id="saved-title">Your saved searches</h2></div>
-    <ul className="home-orders home-saved">{searches.map(({ id, name, filters, total, cheapest, before }) => <li key={id}>
+    <ul className="home-orders home-saved">{searches.map(({ id, name, filters, total, cheapest, before, failed }) => <li key={id}>
       <ItemSlot item={cheapest} size="small" />
       <div><Link to={`/marketplace?${marketSearchParams({ ...filters, sort: "price_asc" })}`}>{name}</Link>
-        <small>{total ? `${total.toLocaleString()} ${total === 1 ? "listing" : "listings"}, cheapest in ${cheapest.location || "an unknown location"}` : "Nothing for sale"}</small></div>
+        <small>{failed ? "Couldn’t load prices" : total ? `${total.toLocaleString()} ${total === 1 ? "listing" : "listings"}, cheapest in ${cheapest.location || "an unknown location"}` : "Nothing for sale"}</small></div>
       {cheapest && <span className="saved-price"><b><Gold value={cheapest.price} /></b>
         {before && before.price !== cheapest.price && <small className={before.price > cheapest.price ? "is-lower" : undefined}>{before.price > cheapest.price ? "down from" : "up from"} <Gold value={before.price} /> on {date.format(new Date(before.day * 86400000 + 43200000))}</small>}</span>}
     </li>)}</ul>
