@@ -20,10 +20,40 @@ describe('planShopping', () => {
     expect(route(planShopping(slots, 'fewest'))).toEqual([['B', [2, 3], 25], ['C', [4], 7]]);
   });
 
+  it('finds the shortest trip, even when the trader with the most pieces is not on it', () => {
+    const at = (id, ...places) => slot(id, ...[...places].map((place, index) => offer(id * 10 + index, 10 + index, place)));
+    const slots = [at(1, 'A', 'B'), at(2, 'A', 'B'), at(3, 'A', 'C'), at(4, 'A', 'C'), at(5, 'B'), at(6, 'C')];
+    expect(route(planShopping(slots, 'fewest')).map(([place, pieces]) => [place, pieces.length])).toEqual([['B', 3], ['C', 3]]);
+  });
+
+  it('takes the cheapest of the shortest trips, with the same pieces at other traders', () => {
+    // Every way to buy it all, for small made-up markets, to compare with.
+    const shortest = slots => {
+      let best = [Infinity, Infinity];
+      const visit = (index, used, places, total) => {
+        if (index === slots.length) { if (places.size < best[0] || (places.size === best[0] && total < best[1])) best = [places.size, total]; return; }
+        for (const listing of slots[index].listings) if (!used.has(listing.id)) visit(index + 1, new Set([...used, listing.id]), new Set([...places, listing.location]), total + listing.price);
+      };
+      visit(0, new Set(), new Set(), 0);
+      return best;
+    };
+    let seed = 7;
+    const random = max => (seed = seed * 16807 % 2147483647) % max;
+    for (let round = 0; round < 60; round++) {
+      let id = 1;
+      const listings = () => Array.from({ length: 2 + random(3) }, () => offer(id++, 1 + random(50), 'ABCDEF'[random(6)])).sort((a, b) => a.price - b.price);
+      const rings = listings(); // Both ring slots want the same listings.
+      const slots = [slot(1, ...listings()), slot(2, ...listings()), slot(3, ...listings()), slot(9, ...rings), slot(11, ...rings.map(ring => ({ ...ring })))];
+      const plan = planShopping(slots, 'fewest');
+      expect([plan.stops.length, plan.total]).toEqual(shortest(slots));
+    }
+  });
+
   it.each(['cheapest', 'fewest'])('never sells one listing twice (%s)', mode => {
     const ring = offer(1, 10, 'A'), other = offer(2, 30, 'B');
     expect(planShopping([slot(9, ring, other), slot(11, ring, other)], mode).total).toBe(40);
     expect(planShopping([slot(9, ring), slot(11, ring)], mode).notListed).toHaveLength(1);
+    expect(planShopping([slot(9, ring), slot(11, { ...ring })], mode).notListed).toHaveLength(1);
     const pair = { ...ring, active_stacks: 2 };
     expect(route(planShopping([slot(9, pair), slot(11, pair)], mode))).toEqual([['A', [1, 1], 20]]);
   });

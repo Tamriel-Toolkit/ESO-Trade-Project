@@ -8,10 +8,98 @@ function usable(slot) {
   return right.length ? right : slot.listings;
 }
 
+/** What one trader can sell: each group of slots that share listings, and the price of every part of it. */
+function stall(pieces) {
+  const groups = [];
+  for (const piece of pieces) {
+    const shared = groups.filter(group => group.some(other => other.listings.some(({ id }) => piece.listings.some(listing => listing.id === id))));
+    for (const group of shared) groups.splice(groups.indexOf(group), 1);
+    groups.push([...shared.flat(), piece]);
+  }
+  return groups.map(group => {
+    const parts = [];
+    for (let chosen = 1; chosen < 1 << group.length; chosen++) {
+      const sold = new Map(), part = { mask: 0, price: 0, picks: [] };
+      for (const [index, { bit, listings }] of group.entries()) {
+        if (!(chosen & 1 << index)) continue;
+        const listing = listings.find(({ id, active_stacks }) => (sold.get(id) || 0) < (active_stacks || 1));
+        if (!listing) { part.mask = 0; break; }
+        sold.set(listing.id, (sold.get(listing.id) || 0) + 1);
+        part.mask |= bit;
+        part.price += listing.price;
+        part.picks.push([bit, listing]);
+      }
+      if (part.mask) parts.push(part);
+    }
+    return parts;
+  });
+}
+
+const count = mask => { let bits = 0; for (let rest = mask; rest; rest &= rest - 1) bits++; return bits; };
+const STOP = 1e13; // One stop less always beats a lower price.
+
+/**
+ * The fewest traders that sell every piece, and the cheapest of those trips.
+ * For every combination of pieces it keeps the best trip so far, and tries each trader once.
+ */
+function fewestStops(slots) {
+  const sellers = new Map();
+  for (const [index, slot] of slots.entries()) {
+    for (const listing of usable(slot)) {
+      const key = trader(listing);
+      const pieces = sellers.get(key) || sellers.set(key, new Map()).get(key);
+      if (!pieces.has(index)) pieces.set(index, { bit: 1 << index, listings: [] });
+      pieces.get(index).listings.push(listing);
+    }
+  }
+  const stalls = [...sellers.values()].map(pieces => stall([...pieces.values()]));
+  // A trader with nothing that another one doesn't have for the same or less is never worth a stop.
+  const prices = stalls.map(groups => groups.every(parts => parts.length === 1) && new Map(groups.map(([part]) => [part.mask, part.price])));
+  const beats = (a, b) => prices[a] && prices[b] && [...prices[b]].every(([bit, price]) => prices[a].get(bit) <= price);
+  const worth = stalls.filter((_, b) => !stalls.some((_, a) => a !== b && beats(a, b) && (a < b || !beats(b, a))));
+
+  const size = 1 << slots.length;
+  const best = new Float64Array(size).fill(Infinity);
+  best[0] = 0;
+  const visits = worth.map(groups => {
+    let trip = best.map(price => price + STOP), bags = new Uint16Array(size);
+    for (const parts of groups) {
+      const before = trip.slice(), carried = bags.slice();
+      for (const { mask, price } of parts) {
+        for (let pieces = mask; pieces < size; pieces = pieces + 1 | mask) {
+          const total = before[pieces ^ mask] + price;
+          if (total < trip[pieces]) { trip[pieces] = total; bags[pieces] = carried[pieces ^ mask] | mask; }
+        }
+      }
+    }
+    for (let pieces = 0; pieces < size; pieces++) {
+      if (trip[pieces] < best[pieces]) best[pieces] = trip[pieces];
+      else bags[pieces] = 0;
+    }
+    return bags;
+  });
+
+  let pieces = 0;
+  for (let other = 1; other < size; other++) {
+    if (best[other] < Infinity && (count(other) - count(pieces) || best[pieces] - best[other]) > 0) pieces = other;
+  }
+  const picks = [];
+  for (let index = worth.length - 1; index >= 0; index--) {
+    const bag = visits[index][pieces];
+    for (const parts of bag ? worth[index] : []) {
+      const reach = parts.reduce((mask, part) => mask | part.mask, 0);
+      const part = parts.find(({ mask }) => mask === (bag & reach));
+      for (const [bit, listing] of part?.picks || []) picks.push([slots[Math.log2(bit)], listing]);
+    }
+    pieces ^= bag;
+  }
+  return picks;
+}
+
 /**
  * `slots` are the pieces still needed, each with its cheapest offers first.
- * "cheapest" takes the best offer for each piece. "fewest" visits the trader
- * with the most pieces first, and the cheaper one when two have as many.
+ * "cheapest" takes the best offer for each piece. "fewest" visits as few traders
+ * as possible, and takes the cheapest of those trips.
  */
 export function planShopping(slots, mode = 'cheapest') {
   const used = new Map(); // Two rings need two listings, not the same one twice.
@@ -23,29 +111,7 @@ export function planShopping(slots, mode = 'cheapest') {
   };
   const wanted = slots.filter(slot => slot.is_tradeable && slot.listings.length);
 
-  if (mode === 'fewest') {
-    for (;;) {
-      const stops = new Map();
-      for (const slot of wanted) {
-        if (chosen.has(slot)) continue;
-        const seen = new Set();
-        for (const listing of usable(slot)) {
-          const key = trader(listing);
-          const stop = stops.get(key) || { pieces: [], price: 0, used: new Map() };
-          const taken = (used.get(listing.id) || 0) + (stop.used.get(listing.id) || 0);
-          if (seen.has(key) || taken >= (listing.active_stacks || 1)) continue;
-          seen.add(key);
-          stop.pieces.push([slot, listing]);
-          stop.price += listing.price;
-          stop.used.set(listing.id, (stop.used.get(listing.id) || 0) + 1);
-          stops.set(key, stop);
-        }
-      }
-      const best = [...stops.values()].sort((a, b) => b.pieces.length - a.pieces.length || a.price - b.price)[0];
-      if (!best) break;
-      for (const [slot, listing] of best.pieces) take(slot, listing);
-    }
-  }
+  if (mode === 'fewest') for (const [slot, listing] of fewestStops(wanted)) take(slot, listing);
   for (const slot of wanted) {
     const listing = !chosen.has(slot) && slot.listings.find(inStock);
     if (listing) take(slot, listing);
