@@ -24,9 +24,9 @@ async function fixture(t) {
     }
     const { headers } = await signIn(base, { user_id: 1 });
     let uid = 0;
-    const listing = (id, total_price, trait_id, guild_name = 'Shop Guild') => ({
+    const listing = (id, total_price, trait_id, guild_name = 'Shop Guild', level = 50) => ({
         uid: String(++uid), guild_id: '88', game_item_id: id, item_name: ITEMS.find(item => item[0] === id)[1], seller_name: `@S${uid}`, total_price,
-        quantity: 1, guild_name, location: 'Test City', level: 50, quality: 4, trait_id, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
+        quantity: 1, guild_name, location: 'Test City', level, quality: 4, trait_id, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400,
     });
     const post = async (path, body) => {
         const response = await fetch(base + path, { method: 'POST', headers: headers(path), body: JSON.stringify(body) });
@@ -133,6 +133,25 @@ test('gear matches by set, weight, weapon and trait in either slot numbering', (
     assert.deepEqual(status([legsAndFeet[0]], [worn(7, { set_name: 'Old', updated_at: '2026-01-01' }), worn(8, { equip_type: 9, updated_at: '2026-12-01' })]), ['matched']);
     assert.deepEqual(status([piece(0)], [worn(0, { set_name: 'Set' })]), ['missing'], 'part of a set name is not a match');
     assert.deepEqual(status([piece(0)], [worn(0, { trait_name: null, trait_id: 18 })]), ['matched'], 'trait known only by number');
+});
+
+test('only gear the character can use is on the shopping list', async t => {
+    const { sandbox, sell, shop, wear } = await fixture(t);
+    const sold = async id => (await shop(id)).slots.Head.listings.map(({ price }) => price);
+    await sell([[700001, 50, 18, 'Low Guild', 20], [700001, 900, 18]]);
+    assert.deepEqual(await sold(), [900], 'builds are for level 50');
+    const id = await wear('Shopper', [[9, 700003, 'Infused']]);
+    await query(sandbox.dbPath, 'UPDATE characters SET level = 50 WHERE id = ?', [id]);
+    assert.deepEqual(await sold(id), [900]);
+    await query(sandbox.dbPath, 'UPDATE characters SET level = 30 WHERE id = ?', [id]);
+    assert.deepEqual(await sold(id), [50], 'level 50 gear is too high for level 30');
+    await query(sandbox.dbPath, 'UPDATE characters SET level = 10 WHERE id = ?', [id]);
+    assert.deepEqual(await sold(id), []);
+    // Saved before the addon sent levels.
+    await query(sandbox.dbPath, `INSERT INTO guild_trader_listings (game_item_id, item_name, price, total_price, quantity, guild_name, location, seller_name, server, trait_id, quality)
+        VALUES (700001, 'Old', 700, 700, 1, 'Old Guild', 'Test City', '@O', 'NA', 18, 4)`);
+    await query(sandbox.dbPath, 'UPDATE characters SET level = NULL WHERE id = ?', [id]);
+    assert.deepEqual(await sold(id), [700, 900]);
 });
 
 test('weapons count as worn in either hand and on either bar', () => {

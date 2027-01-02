@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
-const { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchingItems, setToFind, traitIds, traitName } = require('./build_gear');
+const { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchingItems, setToFind, traitIds, traitName, usableLevel } = require('./build_gear');
 const { addItemMarketRoutes, addSuggestionRoutes, addSetMarketRoutes } = require('./item_market');
 const { addSharePages } = require('./share_pages');
 const { dropUnmentionedRows, ensureResearchRows, findResearchListings, transmuteCheck } = require('./trait_research');
@@ -2577,6 +2577,7 @@ app.get("/api/builds/:id/deals", async (req, res) => {
                         COALESCE(NULLIF(o.trait_id, 0), CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER), 0) AS trait_id
                     FROM (${offersSql(server, wanted.sql)}) o
                     LEFT JOIN items i ON i.game_item_id = o.game_item_id AND json_valid(i.metadata)
+                    WHERE ${usableLevel(level)}
                 ), placed AS (
                     SELECT offers.*, ${traitMatches} AS trait_matches, COALESCE(n.item_name, l.item_name) AS listed_name,
                         COALESCE(n.seller_name, l.seller_name) AS seller_name,

@@ -140,6 +140,12 @@ function compareGear(buildItems, gear) {
     });
 }
 
+/** SQL: whether a character can use an offer `o`. At level 50 lower gear is of no use, before that higher gear can't be worn. */
+function usableLevel(level) {
+    if (level && level < 50) return `o.level <= ${Number(level)}`;
+    return '(o.level >= 50 OR (o.id > 0 AND o.level <= 1))'; // Listings from before the addon sent levels were all saved as level 1.
+}
+
 const CHARACTER_GEAR_SQL = `
     SELECT cg.*, COALESCE(NULLIF(cg.set_name, ''), i.set_name, json_extract(i.metadata, '$.set.name')) AS set_name,
         CAST(json_extract(i.metadata, '$.raw.equip_type') AS INTEGER) AS equip_type,
@@ -163,4 +169,4 @@ function setPieces(items) {
     return Object.entries(sets).map(([name, { front, back }]) => [name, Math.max(front, back)]).sort((a, b) => b[1] - a[1]);
 }
 
-module.exports = { BUILD_SLOTS, CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, requirement, setPieces, setToFind, traitIds, traitName };
+module.exports = { BUILD_SLOTS, CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchesPiece, matchingItems, requirement, setPieces, setToFind, traitIds, traitName, usableLevel };
