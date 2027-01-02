@@ -107,6 +107,8 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 
 ## Item tooltips
 
+A build's gear is shown large only at the top of the home page (`components/builds/GearBoard.jsx`): worn pieces lit, needed ones dimmed with a dashed edge. Where a typical price is known, `components/items/PriceScale.jsx` marks the prices for sale against the usual range. Both repeat what the text says, so screen readers skip them.
+
 Pointing at item art with a mouse shows the item as the game does. Put `ref={tipFor(item)}` from `lib/itemTip.js` on new item art; `ItemSlot` and the listing art already do. The tooltip is hidden from screen readers and never appears on touch, so everything in it must also be on the page that the item links to.
 
 ## Background and color

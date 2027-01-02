@@ -98,7 +98,7 @@ export default function ItemPage() {
                 {chosen && <VariantPicker variants={variants} chosen={chosen} onChoose={choose} />}
                 <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => change("server", value)} />
               </div>
-              {chosen ? <TypicalPrice item={chosen} /> : <p className="market-detail-note">{variants.length ? "This combination hasn’t been seen for sale." : `Nobody has shared a listing for this item in ${SERVERS[server]} yet.`}
+              {chosen ? <TypicalPrice key={state.request} item={chosen} prices={listings.map(listing => listing.price)} /> : <p className="market-detail-note">{variants.length ? "This combination hasn’t been seen for sale." : `Nobody has shared a listing for this item in ${SERVERS[server]} yet.`}
                 {variants.length > 0 && <> <button type="button" className="market-link" onClick={() => choose(variants[0])}>Show the most common one</button></>}</p>}
             </section>
           </div>
