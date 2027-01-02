@@ -54,6 +54,7 @@ const { hashPassword, isBcryptHash, verifyPassword } = require("./password_helpe
 const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
+const { addBuildCostRoutes } = require("./build_costs");
 const { createModeration, notSuspended } = require("./moderation");
 const { accountName, createGameAccounts, forgetCharacters, uploadedCharacter } = require("./game_accounts");
 const { reapplyDeletions } = require("./account_data");
@@ -1218,6 +1219,7 @@ const OFFER_TRAIT = "COALESCE(NULLIF(o.trait_id, 0), it.trait_id, 0)";
 const sameKindOfOffer = (prices, offer, trait) => `${prices}.server = ${offer}.server AND ${prices}.game_item_id = ${offer}.game_item_id
                 AND ${prices}.quality = ${offer}.quality AND ${prices}.trait_id = ${offer}.${trait} AND ${prices}.level = ${offer}.level`;
 
+addBuildCostRoutes(app, { dbGet, dbAll, getAuthUserId, notSuspended });
 addItemMarketRoutes(app, { dbGet, dbAll, matchingItems, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName });
 
 addSuggestionRoutes(app, { dbAll, cleanName: cleanEsoItemName, findSets: () => allEsoSets });
@@ -2770,7 +2772,9 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             const traitMatches = wantedTraits.length ? `trait_id IN (${wantedTraits.join(", ")})` : "1";
             const rawListings = await dbAll(`
                 WITH offers AS (
-                    SELECT o.*, o.trait_id AS listed_trait_id,
+                    -- Named one by one: with o.* the listing's own trait would hide the catalog's.
+                    SELECT o.id, o.server, o.game_item_id, o.price, o.quantity, o.active_stacks, o.level, o.quality, o.seen_at,
+                        o.trait_id AS listed_trait_id,
                         COALESCE(NULLIF(o.trait_id, 0), CAST(json_extract(i.metadata, '$.trait_id') AS INTEGER), 0) AS trait_id
                     FROM (${offersSql(server, wanted.sql)}) o
                     LEFT JOIN items i ON i.game_item_id = o.game_item_id AND json_valid(i.metadata)

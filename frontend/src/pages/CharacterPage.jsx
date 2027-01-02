@@ -8,6 +8,7 @@ import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import ClassEmblem from "@/components/ClassEmblem";
 import { GearSheet } from "@/components/builds/GearSheet";
+import { BuildCost, useBuildCosts } from "@/components/builds/BuildCost";
 import { PieceCount } from "@/components/builds/PieceCount";
 import { countSets } from "@/lib/gear";
 import { characterFacts, classColor, utcDate } from "@/lib/characters";
@@ -27,6 +28,7 @@ function ClosestBuilds({ character }) {
   const unfinished = result?.builds?.filter(build => build.worn < build.total) || [];
   const started = unfinished.filter(build => build.worn);
   const shown = started.length ? started : unfinished.length ? unfinished : result?.builds;
+  const costs = useBuildCosts(shown, character.id);
   const all = `/builds${character.class ? `?${new URLSearchParams({ class: character.class })}` : ""}`;
   return <section className="shopping" aria-labelledby="closest-title">
     <h2 id="closest-title">Shop for a build</h2>
@@ -36,7 +38,8 @@ function ClosestBuilds({ character }) {
           <p className="shopping-note">{started.length ? `The builds ${character.name} is closest to finishing.` : "Choose a build to see what it needs and what it costs."}</p>
           <ul className="closest-builds">{shown.map(build => <li key={build.id}>
             <Link to={`/builds/${build.id}?character=${character.id}`}>{build.title}</Link>
-            <small>{build.role}, wears {build.worn} of {build.total}, {build.can_buy ? `${build.can_buy} to buy` : build.worn === build.total ? "complete" : "nothing to buy"}</small>
+            <small>{build.role}, wears {build.worn} of {build.total}, {build.worn === build.total ? "complete" : !build.can_buy ? "nothing to buy"
+              : costs[build.id] ? <BuildCost cost={costs[build.id]} left /> : `${build.can_buy} to buy`}</small>
             <PieceCount worn={build.worn} total={build.total} />
           </li>)}</ul>
           {result.total > shown.length && <Link to={all} className="market-link">All {result.total} builds</Link>}

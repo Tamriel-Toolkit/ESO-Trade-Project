@@ -9,6 +9,7 @@ import { useTint } from "@/components/Backdrop";
 import CategoryTabs from "@/components/CategoryTabs";
 import ClassEmblem from "@/components/ClassEmblem";
 import { MarketSelect } from "@/components/MarketSelect";
+import { BuildCost, useBuildCosts } from "@/components/builds/BuildCost";
 import { GearStrip } from "@/components/builds/PieceCount";
 import { Pager } from "@/components/Pager";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
@@ -23,7 +24,7 @@ const SOURCES = { players: "Players", examples: "Examples" };
 const SORTS = { newest: "Newest", examples: "Examples first", title: "Name, A to Z" };
 const LABELS = { search: "Search", class: "Class", role: "Role", from: "From" };
 
-function BuildRow({ build, search, onOpen }) {
+function BuildRow({ build, cost, search, onOpen }) {
   const id = `build-${build.id}`;
   const total = build.tradeable_items + build.bop_items;
   return <tr role="row">
@@ -34,7 +35,7 @@ function BuildRow({ build, search, onOpen }) {
     <td role="cell" className="cell-class">{build.class === "All" ? "Any class" : build.class}</td>
     <td role="cell" className="cell-role">{build.role}</td>
     <td role="cell" className="cell-sets">{build.sets?.join(", ") || "–"}</td>
-    <td role="cell" className="cell-buyable">{total ? `${build.tradeable_items} of ${total}` : "–"}</td>
+    <td role="cell" className="cell-cost">{!total ? "–" : cost ? <BuildCost cost={cost} /> : `${build.tradeable_items} of ${total} can be bought`}</td>
     <td role="cell" className="cell-author">{build.is_curated ? "Example" : build.author || "Unknown"}</td>
   </tr>;
 }
@@ -84,6 +85,7 @@ export function BuildExplorer() {
   const loading = !builds && !error;
   const last = useLast(builds && state);
   const shown = builds ? state : loading && last?.builds.length ? last : null;
+  const costs = useBuildCosts(shown?.builds);
   const reload = () => { setState({}); setAttempt(value => value + 1); };
 
   const remember = useReturnPosition(Boolean(builds));
@@ -126,9 +128,9 @@ export function BuildExplorer() {
       {loading && !shown && <PlaceholderRows />}
       {shown && (shown.builds.length ? <>
         <Results loading={loading}><table role="table" className="market-table is-builds" aria-label="Builds">
-          <thead role="rowgroup"><tr role="row">{[["build", "Build"], ["class", "Class"], ["role", "Role"], ["sets", "Sets"], ["buyable", "Can buy"], ["author", "By"]].map(([key, title]) =>
+          <thead role="rowgroup"><tr role="row">{[["build", "Build"], ["class", "Class"], ["role", "Role"], ["sets", "Sets"], ["cost", "Cost now"], ["author", "By"]].map(([key, title]) =>
             <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}</tr></thead>
-          <tbody role="rowgroup">{shown.builds.map(build => <BuildRow key={build.id} build={build} search={params.toString()} onOpen={remember} />)}</tbody>
+          <tbody role="rowgroup">{shown.builds.map(build => <BuildRow key={build.id} build={build} cost={costs[build.id]} search={params.toString()} onOpen={remember} />)}</tbody>
         </table></Results>
         <Pager label="Build pages" page={page} pages={Math.ceil(shown.total / PAGE_SIZE)} onPage={value => update({ page: value })} />
       </> : <div className="market-message"><h2>{active.length ? "No matching builds" : "No builds yet"}</h2>

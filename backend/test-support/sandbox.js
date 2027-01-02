@@ -35,7 +35,7 @@ const SANDBOX_FILES = [
     'rate_limits.js',
     'sessions.js',
     'curated_builds.js',
-    'build_gear.js',
+    'build_costs.js', 'build_gear.js',
     'trait_research.js',
     'item_market.js',
     'close_names.js',

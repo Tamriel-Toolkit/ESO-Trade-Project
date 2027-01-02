@@ -12,7 +12,7 @@ import CharacterPage from '../pages/CharacterPage';
 import TraitTracker from '../pages/TraitTracker';
 
 const mocks = vi.hoisted(() => ({
-  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), fetchClosestBuilds: vi.fn(), deleteCharacter: vi.fn(),
+  user: { id: 1 }, fetchCharacters: vi.fn(), fetchCharacterProfile: vi.fn(), fetchClosestBuilds: vi.fn(), fetchBuildCosts: vi.fn(), deleteCharacter: vi.fn(),
   fetchUploadKeys: vi.fn(), createUploadKey: vi.fn(),
   fetchGameAccounts: vi.fn(), changeGameAccount: vi.fn(), restoreCharacter: vi.fn(),
   fetchCharacterTraits: vi.fn(), fetchTraitMarketMatches: vi.fn(),
@@ -44,6 +44,7 @@ const open = path => render(<MemoryRouter initialEntries={[path]}><Routes>
   <Route path="/traits" element={<TraitTracker />} /></Routes><Address /></MemoryRouter>);
 
 beforeEach(() => {
+  mocks.fetchBuildCosts.mockReset().mockResolvedValue({ success: false });
   mocks.user = { id: 1 };
   mocks.fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: CHARACTERS });
   mocks.fetchCharacterProfile.mockReset().mockResolvedValue({ success: true, character: CHARACTERS[0], slots: SLOTS });
@@ -88,6 +89,14 @@ describe('characters', () => {
     expect(builds.getByText('Healer, wears 2 of 13, 4 to buy')).toBeVisible();
     expect(builds.getByRole('link', { name: 'All 7 builds' })).toHaveAttribute('href', '/builds?class=Templar');
     expect(screen.getByRole('link', { name: 'Trait research' })).toHaveAttribute('href', '/traits?character=1');
+  });
+
+  it('shows what finishing a build costs, counting only what the character still needs', async () => {
+    mocks.fetchBuildCosts.mockResolvedValue({ success: true, costs: { 3: { needed: 11, listed: 3, gold: 4200 } } });
+    open('/characters/1');
+    const build = (await screen.findByRole('link', { name: 'Radiant Healer' })).closest('li');
+    await waitFor(() => expect(build).toHaveTextContent('Healer, wears 2 of 13, 4,200g for 3 of 11 pieces left'));
+    expect(mocks.fetchBuildCosts).toHaveBeenCalledWith('3', { server: 'NA', characterId: 1 });
   });
 
   it('offers started builds first, then others, and finished ones only when nothing else is left', async () => {

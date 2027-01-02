@@ -4,14 +4,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
-import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions } from '../api/api';
+import fetchCategories, { fetchBuildCosts, fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions } from '../api/api';
 import { saveLastShopping } from '../lib/shoppingMemory';
 
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main navigation" /> }));
 vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ platform: 'PC', serverLocation: 'NA' }) }));
 const auth = vi.hoisted(() => ({ user: null }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn() }));
+vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchBuildCosts: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn() }));
 const example = (id, title, tradeable_items) => ({ id, title, class: 'Templar', role: 'Tank', is_curated: 1, tradeable_items, total_items: 13, pieces: [{ slot_id: 0, item_icon: 'hat.png', quality: 4 }] });
 beforeEach(() => {
   auth.user = null;
@@ -20,6 +20,7 @@ beforeEach(() => {
   fetchCategories.mockResolvedValue({ Weapons: [] });
   fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });
   fetchBuilds.mockResolvedValue({ success: true, builds: [example(1, 'Few to buy', 2), example(2, 'Most to buy', 10)] });
+  fetchBuildCosts.mockReset().mockResolvedValue({ success: false });
   fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: [{ id: 7, name: 'First Hero' }] });
 });
 
@@ -101,4 +102,25 @@ it('still works when builds can’t be loaded', async () => {
   render(<MemoryRouter><Home /></MemoryRouter>);
   expect(await screen.findByRole('link', { name: 'Weapons' })).toBeVisible();
   expect(screen.queryByText('Shop for a build')).not.toBeInTheDocument();
+});
+
+it('shows what each build costs, and how many pieces that covers', async () => {
+  let arrive;
+  fetchBuildCosts.mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  // The builds do not wait for their costs.
+  expect(await screen.findByText('10 of 13 pieces can be bought')).toBeVisible();
+  expect(fetchBuildCosts).toHaveBeenCalledWith('2,1', { server: 'NA', characterId: undefined });
+  arrive({ success: true, costs: { 2: { needed: 13, listed: 9, gold: 12300.4 }, 1: { needed: 13, listed: 0, gold: 0 } } });
+  const row = title => screen.getByText(title).closest('li');
+  expect(await screen.findByText('No pieces for sale now')).toBeVisible();
+  expect(row('Most to buy')).toHaveTextContent('12,300g for 9 of 13 pieces');
+  expect(row('Few to buy')).toHaveTextContent('No pieces for sale now');
+});
+
+it('still lists builds when their costs cannot be loaded', async () => {
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  await screen.findByText('Most to buy');
+  expect(screen.getByText('10 of 13 pieces can be bought')).toBeVisible();
+  expect(screen.queryByText(/for sale now/)).toBeNull();
 });
