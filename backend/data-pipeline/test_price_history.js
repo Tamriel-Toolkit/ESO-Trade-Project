@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSandbox, query } = require('../test-support/sandbox');
 const { signIn } = require('../test-support/session');
+const { closestWords, distance } = require('../close_names');
 
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
@@ -170,6 +171,19 @@ test('a set page gives the cheapest offer of each piece in each trait', async t 
     assert.equal((await fetch(`${base}/api/sets/x/market?server=XX`)).status, 400);
 });
 
+test('closest names forgive a letter or two, and short words have to be right', () => {
+    const names = [['mothers', 'sorrow'], ['hat', 'of', 'mothers', 'sorrow'], ['spinners', 'garments'], ['dreugh', 'king', 'slayer']];
+    const closest = text => closestWords(text.split(' '), names)?.join(' ');
+    assert.equal(closest('mothers sorow'), 'mothers sorrow');
+    assert.equal(closest('sorow mohters'), 'sorrow mothers');
+    assert.equal(closest('spiners'), 'spinners');
+    assert.equal(closest('druegh'), 'dreugh');
+    assert.equal(closest('cat of sorrow'), undefined);
+    assert.equal(closest('mothers garmets'), undefined, 'all words have to fit one name');
+    assert.equal(distance('abc', 'cba', 2), 2);
+    assert.equal(distance('abcdef', 'uvwxyz', 2), Infinity);
+});
+
 test('search suggestions find sets and listed items, each item once at its lowest price', async t => {
     const { sandbox, base, listing, send } = await fixture(t);
     const item = (id, name, rarity = 5) => query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, subcategory, rarity, metadata) VALUES (?, ?, 'Apparel', 'Light Armor', ?, '{}')`, [id, name, rarity]);
@@ -187,6 +201,11 @@ test('search suggestions find sets and listed items, each item once at its lowes
     assert.deepEqual((await get('orders wrath')).body.items.map(row => row.game_item_id), [910003, 910002], 'names that start with the words come first');
     assert.deepEqual((await get('grace')).body.items.map(row => row.game_item_id), [910003]);
     assert.deepEqual((await get('orders wrath', '&server=EU')).body.items.map(row => row.price), [null, null]);
+    const close = async q => (({ sets, items, close: near }) => [near, sets[0]?.name, items.map(row => row.game_item_id)])((await get(q)).body);
+    assert.deepEqual(await close('orders wrtah'), [true, "Order's Wrath", [910003, 910002]], 'swapped letters');
+    assert.deepEqual(await close('ordres wraht'), [true, "Order's Wrath", [910003, 910002]]);
+    assert.deepEqual(await close('orders wrath'), [undefined, "Order's Wrath", [910003, 910002]], 'a match is never corrected');
+    assert.deepEqual(await close('xqzvjk'), [undefined, undefined, []]);
     for (const short of ['', 'a', "'", '%%']) assert.deepEqual((await get(short)).body, { success: true, sets: [], items: [] });
     assert.ok(!JSON.stringify(body).includes('@Seller'));
     assert.equal((await get('ring', '&server=XX')).status, 400);

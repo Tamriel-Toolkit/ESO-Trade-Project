@@ -2,8 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchSearchSuggestions } from "@/api/api";
 import { ItemSlot } from "@/components/builds/GearSheet";
-import Gold from "@/components/Gold";
-import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
+import { suggestionLinks } from "@/lib/suggestions";
 import "@/styles/item-search.css";
 
 const NONE = { sets: [], items: [] };
@@ -28,14 +27,7 @@ export default function ItemSearch({ id, value, onChange, server, suggest = true
     return () => { current = false; clearTimeout(timer); };
   }, [words, server, suggest]);
 
-  const sets = buyable => found.sets.filter(set => Boolean(set.is_tradeable) === buyable)
-    .map(set => ({ key: `set-${set.name}`, to: setUrl(set.name), name: set.name, icon: { item_icon: set.icon_url, quality: 5 }, note: buyable ? "Set" : "Set, can’t be bought" }));
-  const options = [
-    ...sets(true),
-    ...found.items.map(item => ({ key: `item-${item.game_item_id}`, to: itemUrl({ game_item_id: item.game_item_id }, server), name: item.name, icon: { item_icon: item.icon_url, quality: item.quality },
-      note: item.price ? <>from <Gold value={item.price} /></> : "None for sale" })),
-    ...sets(false),
-  ];
+  const options = suggestionLinks(found, server);
   const open = words.length > 1 && options.length > 0;
   const close = () => setTyped("");
 
@@ -58,10 +50,11 @@ export default function ItemSearch({ id, value, onChange, server, suggest = true
     <button type="submit">Search</button>
     {/* Keeps the cursor in the box, so a click lands before the list closes. */}
     <div id={listId} role="listbox" aria-label="Suggestions" hidden={!open} onMouseDown={event => event.preventDefault()}>
+      {open && found.close && <p role="presentation">No match. Did you mean</p>}
       {open && options.map(({ key, to, name, icon, note }, index) => <Link key={key} id={`${listId}-${index}`} role="option" aria-selected={index === active} tabIndex={-1} to={to}
         onClick={close} onMouseMove={() => setActive(index)}>
         <ItemSlot item={icon} size="small" /><span>{name}</span><small>{note}</small></Link>)}
     </div>
-    <span role="status" className="sr-only">{open ? `${options.length} ${options.length === 1 ? "suggestion" : "suggestions"}` : ""}</span>
+    <span role="status" className="sr-only">{open ? `${found.close ? "No match. " : ""}${options.length} ${options.length === 1 ? "suggestion" : "suggestions"}` : ""}</span>
   </div>;
 }

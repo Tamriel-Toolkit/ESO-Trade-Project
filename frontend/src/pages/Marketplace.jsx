@@ -6,6 +6,7 @@ import RecoveryBoundary from "@/components/RecoveryBoundary";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
 import CategoryTabs from "@/components/CategoryTabs";
+import ClosestNames from "@/components/ClosestNames";
 import ItemSearch from "@/components/ItemSearch";
 import { MarketSelect } from "@/components/MarketSelect";
 import { useTheme } from "@/components/theme-provider";
@@ -211,7 +212,8 @@ export default function Marketplace() {
             <span>Page {filters.page} of {totalPages}</span>
             <button disabled={filters.page >= totalPages} aria-label="Go to next page" onClick={() => updateFilters({ page: filters.page + 1 })}>Next</button></nav>}
         </> : <div className="market-message" role="status"><h2>{filterChips.length || filters.deals ? "No matches" : "No listings yet"}</h2>
-          <p>{filterChips.length || filters.deals ? "Try another name or remove a filter." : "Listings show up here after a player shares a guild trader visit."}</p></div>)}
+          <p>{filterChips.length || filters.deals ? "Try another name or remove a filter." : "Listings show up here after a player shares a guild trader visit."}</p>
+          {filters.search && <ClosestNames words={filters.search} server={filters.server} />}</div>)}
       </section>}
     </main>
     {selected && <RecoveryBoundary onClose={() => setSelection(null)}>

@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import ClosestNames from '../components/ClosestNames';
 import ItemSearch from '../components/ItemSearch';
 import { fetchSearchSuggestions } from '../api/api';
 
@@ -29,6 +30,29 @@ it('suggests what can be bought first, with prices', async () => {
   expect(options[3]).toHaveAttribute('href', '/sets/Ring%20of%20the%20Pale%20Order');
   expect(screen.getByText('4 suggestions')).toHaveRole('status');
   expect(fetchSearchSuggestions).toHaveBeenLastCalledWith('order', 'NA');
+});
+
+it('says when it suggests names that are only close', async () => {
+  fetchSearchSuggestions.mockResolvedValue({ ...FOUND, close: true });
+  open();
+  await userEvent.type(box(), 'odrer');
+  expect(await screen.findByText('No match. Did you mean')).toBeVisible();
+  expect(screen.getByText('No match. 4 suggestions')).toHaveRole('status');
+  expect(screen.getAllByRole('option')).toHaveLength(4);
+});
+
+it('offers the closest names after a search without results, but not when filters are the reason', async () => {
+  fetchSearchSuggestions.mockResolvedValue({ ...FOUND, close: true });
+  const names = (props) => render(<MemoryRouter><ClosestNames words="odrer" server="NA" {...props} /></MemoryRouter>);
+  const close = names();
+  expect(await screen.findByRole('link', { name: "Order's Wrath" })).toHaveAttribute('href', "/sets/Order's%20Wrath");
+  close.unmount();
+  fetchSearchSuggestions.mockResolvedValue(FOUND);
+  const exact = names();
+  await act(async () => {});
+  expect(exact.container).toBeEmptyDOMElement();
+  names({ always: true });
+  expect(await screen.findByRole('heading', { name: 'Did you mean' })).toBeVisible();
 });
 
 it('works with the keyboard alone', async () => {

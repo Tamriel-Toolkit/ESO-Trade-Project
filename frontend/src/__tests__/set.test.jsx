@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SetPage from '../pages/SetPage';
 
-const api = vi.hoisted(() => ({ fetchSetMarket: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchSetMarket: vi.fn(), fetchSearchSuggestions: vi.fn(async () => ({ success: true, sets: [{ name: 'Test Set', is_tradeable: 1 }], items: [], close: true })) }));
 vi.mock('../api/api', () => api);
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav /> }));
 vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ serverLocation: 'NA' }) }));
@@ -54,6 +54,7 @@ it('says when a set can’t be bought, isn’t known or didn’t load', async ()
   const second = open('/sets/Tset');
   expect(await screen.findByRole('heading', { name: 'No set with that name' })).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Item or set name' })).toHaveValue('Tset');
+  expect(await screen.findByRole('link', { name: 'Test Set' })).toHaveAttribute('href', '/sets/Test%20Set');
   second.unmount();
   api.fetchSetMarket.mockResolvedValueOnce({ success: false, error: 'Offline' });
   open();

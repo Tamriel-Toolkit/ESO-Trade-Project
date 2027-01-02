@@ -7,3 +7,11 @@
 .item-search [role=option][aria-selected=true] { background: var(--surface-elevated); box-shadow: inset 3px 0 var(--primary); }
 .item-search [role=option] > span:not(.item-slot) { font-size: 18px; font-weight: 500; line-height: 1.2; color: var(--foreground); overflow-wrap: anywhere; }
 .item-search [role=option] small { font-size: 15px; color: var(--muted-foreground); white-space: nowrap; }
+.item-search [role=listbox] > p { padding: 8px 14px 6px 8px; font-size: 15px; color: var(--muted-foreground); border-bottom: 1px solid var(--border); }
+.closest-names { width: min(100%, 560px); margin-top: 18px; }
+.closest-names h3 { padding-bottom: 6px; font: 400 21px/1.25 var(--title); border-bottom: 1px solid var(--border-accent); }
+.closest-names li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.closest-names a { font-size: 18px; font-weight: 500; line-height: 1.2; }
+.closest-names a::after { content: ''; position: absolute; inset: 0; }
+.closest-names li:hover a { color: var(--primary); }
+.closest-names small { font-size: 15px; color: var(--muted-foreground); white-space: nowrap; }
