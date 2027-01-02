@@ -123,7 +123,9 @@ On a class's pages that class has its own effect in the background (`lib/classEf
 
 ## Loading
 
-Lists keep their old results, dimmed, while new ones load, so the page doesn't jump (`Results` in `components/Results.jsx`). The first load shows empty slots and lines (`PlaceholderRows`). Both wait a moment, so a fast answer doesn't flicker. Keep the status line saying what is loading.
+Lists keep their old results, dimmed, while new ones load, so the page doesn't jump (`Results` in `components/Results.jsx`). The first load shows empty slots and lines (`PlaceholderRows`). Both wait a moment, so a fast answer doesn't flicker. Keep the status line saying what is loading. A part that arrives later than what is below it holds its space from the start (`is-waiting`), like the builds on the home page and the shopping list on a build page. Check this at 375 px on a slow connection.
+
+The catalog has nine categories, also when the preview data has fewer. Up to 900 px wide they are one row that scrolls sideways.
 
 ## Motion
 
