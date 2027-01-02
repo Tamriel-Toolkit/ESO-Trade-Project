@@ -1,6 +1,6 @@
-# ESO Marketplace — Frontend (React 19 + Vite)
+# ESO Marketplace website
 
-The frontend web client for **ESO Marketplace**, providing live guild trader search, character equipment loadouts, trait research tracking, and public crafting request bounties.
+React 19, Vite and Tailwind 4. It talks to the API in [`backend`](../backend/README.md), so start that first.
 
 ## Environment Configuration
 
@@ -19,22 +19,21 @@ cp frontend/.env.example frontend/.env
 ## Development
 
 ```bash
-npm install
-npm run dev     # Start local Vite dev server at http://localhost:5173
-npm run build   # Production bundle build
-npm test        # Run Vitest component test suite
-npm run lint    # Run Oxlint
+npm ci
+npm run dev     # http://localhost:5173, sends /api to http://localhost:5001
+npm test        # component tests
+npm run lint
+npm run build
 ```
 
-Currently, two official plugins are available:
+## Where things are
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Folder | Contents |
+|---|---|
+| `src/pages` | One file per page. Routes are in `src/App.jsx`. |
+| `src/components` | Parts shared by pages. |
+| `src/lib` | Logic without any display, such as planning a shopping trip. |
+| `src/styles` | `tokens.css` holds every color. Other files use its names. |
+| `src/__tests__` | Tests. Two of them check the text contrast and the wording of the whole site. |
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Read the [design guide](../docs/DESIGN_SYSTEM.md) before changing how something looks or reads.
