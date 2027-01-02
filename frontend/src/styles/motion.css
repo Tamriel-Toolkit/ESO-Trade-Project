@@ -27,10 +27,10 @@
 
 .category-tabs :is(img, .class-emblem) { transition: transform .22s ease-out, filter .2s, fill .2s; }
 .category-tabs :is(a, button):hover :is(img, .class-emblem) { transform: translateY(-3px) scale(1.06); }
-:is(.category-tabs, .auth-tabs) button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--primary); transform: scaleX(0); transition: transform .25s ease-out; }
-:is(.category-tabs, .auth-tabs) button[aria-pressed=true]::after { transform: none; }
+:is(.category-tabs, .mark-tabs) button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--primary); transform: scaleX(0); transition: transform .25s ease-out; }
+:is(.category-tabs, .mark-tabs) button[aria-pressed=true]::after { transform: none; }
 /* The line slides to the new choice (hooks/useSlidingMark.js), so it doesn't also fold up at the old one. */
-:is(:is(.category-tabs, .auth-tabs) button:not([aria-pressed=true]), .market-links a:not([aria-current]))::after { transition: none; }
+:is(:is(.category-tabs, .mark-tabs) button:not([aria-pressed=true]), .market-links a:not([aria-current]))::after { transition: none; }
 
 /* A new page fades in, like the game's menus. */
 .exchange-page > main { animation: appear .2s ease-out; }

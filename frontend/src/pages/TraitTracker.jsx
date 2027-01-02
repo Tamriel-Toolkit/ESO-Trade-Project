@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import Tabs from "@/components/Tabs";
 import { PlaceholderRows } from "@/components/Results";
 import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
@@ -106,10 +107,8 @@ export function TraitTracker() {
               </section>
               <div className="research-total"><p><b>{research.total_researched}</b> of {research.total_traits} traits known{research.total_researching > 0 && `, ${research.total_researching} in progress`}</p>
                 <span aria-hidden="true"><i style={{ width: `${research.completion_percentage}%` }} /></span></div>
-              <div className="rb-order-tabs" role="group" aria-label="Craft">
-                {Object.entries(TABS).map(([key, title]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => update({ tab: key })}>{title}</button>)}
-                <button type="button" aria-pressed={tab === "items"} onClick={() => update({ tab: "items" })}>Items to research{market && !market.failed && ` (${market.available_matches_count})`}</button>
-              </div>
+              <Tabs label="Craft" value={tab} onChange={value => update({ tab: value })}
+                options={[...Object.entries(TABS), ["items", `Items to research${market && !market.failed ? ` (${market.available_matches_count})` : ""}`]]} />
               {tab !== "items" ? <ResearchGrid craft={tab} title={TABS[tab]} lines={lines} matches={matches} server={server} />
                 : !market ? <p role="status" className="market-status">Loading prices…</p>
                   : market.failed ? <div role="alert" className="market-message"><h2>Couldn’t load prices</h2><button className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
