@@ -8,6 +8,7 @@ import { tipFor } from "@/lib/itemTip";
 import { useArtFlight } from "@/lib/artFlight";
 import { PriceScale } from "@/components/items/PriceScale";
 import Gold from "@/components/Gold";
+import { marks } from "@/lib/gear";
 import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
 
 export const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
@@ -59,7 +60,7 @@ function MarketRow({ item, onOpen, linkFor, onPoint }) {
   const { name, trait, quality, total, unit, time } = offerFacts(item);
   // The name's click area covers the whole row. Explicit roles keep the table
   // readable by screen readers when the phone layout changes how rows display.
-  const point = onPoint && { onMouseEnter: () => onPoint(item.price), onMouseLeave: () => onPoint(null), onFocus: () => onPoint(item.price), onBlur: () => onPoint(null) };
+  const point = onPoint && marks(item.price, onPoint);
   return <tr role="row" {...point} className={[item.quantity === 1 && "is-one", trait && "has-trait"].filter(Boolean).join(" ") || undefined}>
     <td role="cell" className="cell-item"><ItemArt item={item} />
       {linkFor ? <Link className={`row-open quality-${item.quality || item.item_rarity}`} to={linkFor(item, name)}>{name}</Link>
