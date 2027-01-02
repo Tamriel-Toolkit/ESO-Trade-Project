@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
+import { useTitle } from '../hooks/useTitle';
 import { useAuth } from '../context/AuthContext';
 import { PasswordField } from '../components/PasswordField';
 
@@ -12,6 +13,7 @@ export default function Login() {
   // Tab state: 'login' or 'register' (honors location.state?.defaultTab or location.state?.tab)
   const initialTab = location.state?.defaultTab || location.state?.tab || 'login';
   const [tab, setTab] = useState(initialTab);
+  useTitle(tab === 'login' ? 'Sign in' : 'Create an account');
 
   useEffect(() => {
     if (location.state?.defaultTab) {

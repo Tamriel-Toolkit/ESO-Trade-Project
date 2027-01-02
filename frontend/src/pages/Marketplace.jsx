@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import RecoveryBoundary from "@/components/RecoveryBoundary";
 import SavedSearchesCard from "@/components/SavedSearchesCard";
 import { MarketTable, MarketOfferDetails } from "@/components/MarketOffer";
@@ -71,6 +72,8 @@ export default function Marketplace() {
   const { user } = useAuth();
   const { itemsPerPage, layoutMode, autoRefreshInterval, defaultMinDealScore } = useSettings();
   const { filters, updateFilters } = useMarketplaceFilters({ ...theme, defaultMinDealScore });
+  const about = filters.search || filters.set || filters.category;
+  useTitle(about ? `${about} prices` : "Prices");
   const navigate = useNavigate(), location = useLocation();
   const [advanced, setAdvanced] = useState(false);
   const [draft, setDraft] = useState(filters.search);

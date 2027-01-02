@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
 import { fetchCharacters, fetchCharacterTraits, fetchTraitMarketMatches } from "@/api/api";
 import ResearchGrid from "@/components/character/ResearchGrid";
@@ -41,6 +42,7 @@ function ResearchItems({ matches, search, onSearch, server }) {
 }
 
 export function TraitTracker() {
+  useTitle("Trait research");
   const { user, loading: checkingUser } = useAuth();
   const location = useLocation();
   const [{ server, tab, search }, update] = useOrderFilters({ server: Object.keys(SERVERS), tab: [...Object.keys(TABS), "items"] });

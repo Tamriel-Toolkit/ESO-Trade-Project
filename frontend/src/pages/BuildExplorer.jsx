@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import CategoryTabs from "@/components/CategoryTabs";
 import ClassEmblem from "@/components/ClassEmblem";
@@ -45,6 +46,7 @@ export function BuildExplorer() {
   };
   const sort = pick("sort", Object.keys(SORTS)) || "newest";
   useTint(classColor(filters.class));
+  useTitle(filters.class && filters.class !== "All" ? `${filters.class} builds` : "Builds");
   const rawPage = Number(params.get("page"));
   const page = Number.isSafeInteger(rawPage * PAGE_SIZE) && rawPage > 0 ? rawPage : 1;
   const [draft, setDraft] = useState(filters.search);

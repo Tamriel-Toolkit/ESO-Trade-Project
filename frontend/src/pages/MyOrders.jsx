@@ -8,6 +8,7 @@ import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
 import { Pager } from "@/components/Pager";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { REQUEST_SORTS } from "./RequestBoard";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
@@ -17,6 +18,7 @@ const VIEWS = { ALL: "Active", POSTED: "Posted", CLAIMED: "Claimed", FULFILLED: 
 const SERVERS = { NA: "North America", EU: "Europe" };
 
 export function MyOrders() {
+  useTitle("My orders");
   const { user } = useAuth();
   const location = useLocation();
   const [{ server, view, sort, page, search }, update] = useOrderFilters({

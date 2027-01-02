@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { fetchCharacterProfile, fetchClosestBuilds } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import ClassEmblem from "@/components/ClassEmblem";
 import { GearSheet } from "@/components/builds/GearSheet";
@@ -64,6 +65,7 @@ export default function CharacterPage() {
   const sets = countSets(slots);
   const synced = utcDate(character?.last_sync_at);
   useTint(classColor(character?.class));
+  useTitle(character?.name);
 
   return <div className="exchange-page">
     <Navbar />

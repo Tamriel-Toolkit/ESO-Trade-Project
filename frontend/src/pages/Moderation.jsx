@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '@/components/ui/navbar';
+import { useTitle } from '@/hooks/useTitle';
 import { REASONS } from '@/components/ReportButton';
 import { decideReport, fetchModeration, setSuspended } from '@/api/api';
 import { useAuth } from '@/context/AuthContext';
@@ -37,6 +38,7 @@ function Reported({ item, busy, decide }) {
 }
 
 export default function Moderation() {
+  useTitle('Reports');
   const { user, loading } = useAuth();
   const allowed = user?.role === 'admin';
   const [data, setData] = useState(null);

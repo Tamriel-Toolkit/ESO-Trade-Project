@@ -4,6 +4,7 @@ import { fetchBuildById, fetchBuildDeals, fetchBuildGearDiff, fetchCharacters, d
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { classColor } from "@/lib/characters";
 import ClassEmblem from "@/components/ClassEmblem";
@@ -92,6 +93,7 @@ export default function BuildPage() {
   const offers = useMemo(() => shopping.slots && pieceOffers(shopping.slots), [shopping.slots]);
   const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
   useTint(classColor(build?.class));
+  useTitle(build?.title);
   const back = { pathname: "/builds", search: location.state?.fromBuilds || "" };
   const canDelete = build && user && !build.is_curated && (build.user_id === user.id || user.role === "admin");
 

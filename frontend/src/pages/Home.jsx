@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
+import { useTitle } from '../hooks/useTitle';
 import fetchCategories, { fetchBuilds, fetchCharacters, fetchMarketListings } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import { lastShopping } from '../lib/shoppingMemory';
@@ -83,6 +84,7 @@ function GoodDeals() {
 }
 
 export default function Home() {
+  useTitle('');
   const navigate = useNavigate();
   const { platform, serverLocation } = useTheme();
   const market = { platform, server: serverLocation };
