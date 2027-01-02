@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import Tabs from "@/components/Tabs";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
+import { changeSoon, mayHaveMoved } from "@/lib/traders";
 import { bySource, glyphsFor, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
@@ -43,6 +44,8 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   const left = pieces.filter(({ slot }) => !bought.has(slot.slot_id)).reduce((sum, { listing }) => sum + listing.price, 0);
   const counting = useCounting(left);
   const [ledger, remember] = useRegroup();
+  const closing = changeSoon(server);
+  const moved = stop => mayHaveMoved(Math.max(...stop.pieces.map(({ listing }) => listing.seen_at * 1000 || 0)), server);
   const otherTraits = pieces.filter(({ listing }) => !listing.trait_matches).length;
 
   function toggle(mark, slotId) {
@@ -76,9 +79,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
         options={choices.map(({ key, label, stops, total }) => [key, <>{label}
           <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></>])} />}
       <ol className="ledger" ref={ledger}>
-        {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
+        {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), moved: moved(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
           <h3 data-row={`${stop.key}:name`}>{stop.location || "Unknown location"}</h3>
-          <p data-row={`${stop.key}:guild`}>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : stop.seen && `, ${stop.seen}`}</p>
+          <p data-row={`${stop.key}:guild`}>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : `${stop.seen && `, ${stop.seen}`}${stop.moved ? ", may have moved since" : ""}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
             const done = bought.has(slot.slot_id);
             return <li key={slot.slot_id} data-row={slot.slot_id} className={done ? "is-bought" : undefined} {...marks(slot.slot_id, onPoint)}>
@@ -98,7 +101,8 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
         <div><dt>{left !== plan.total ? "Left to pay" : "Total"}</dt><dd><Gold value={counting} /></dd></div>
       </dl>
       {otherTraits > 0 && <p className="shopping-note">{otherTraits === 1 ? "1 piece has" : `${otherTraits} pieces have`} a different trait because nobody sells the right one.</p>}
-      <p className="shopping-note">Listings may have sold since they were last seen.</p>
+      <p className="shopping-note">Listings may have sold since they were last seen.{plan.stops.some(moved) && " Guilds can have another trader every Tuesday."}</p>
+      {closing && <p className="shopping-note">Traders change hands {closing}. After that, some of these guilds may have moved.</p>}
       <div className="shopping-actions"><button type="button" className="market-secondary" onClick={copy}>Copy list</button><span role="status">{copied}</span></div>
     </> : wanted.length > 0 && (server === "EU" ? <div className="shopping-empty"><p>None of the missing pieces are for sale in Europe. Only PC/Mac North America has listings so far.</p>
       <button type="button" className="market-secondary" onClick={() => onServer("NA")}>Show North America</button></div>

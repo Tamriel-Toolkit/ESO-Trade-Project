@@ -121,6 +121,6 @@ export default function ItemPage() {
           </section>}
         </div>}
     </main>
-    {selected && <RecoveryBoundary onClose={() => setSelected(null)}><MarketOfferDetails item={{ ...selected, ...chosen, item_metadata: item.item_metadata }} onItemPage onClose={() => setSelected(null)} /></RecoveryBoundary>}
+    {selected && <RecoveryBoundary onClose={() => setSelected(null)}><MarketOfferDetails item={{ ...selected, ...chosen, server, item_metadata: item.item_metadata }} onItemPage onClose={() => setSelected(null)} /></RecoveryBoundary>}
   </div>;
 }

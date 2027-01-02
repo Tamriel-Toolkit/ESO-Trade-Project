@@ -251,6 +251,16 @@ describe('build page', () => {
     expect(await screen.findByText('Small Ring, Infused, level 42')).toBeInTheDocument();
   });
 
+  it('says when a guild may have another trader since its listing was seen', async () => {
+    const listing = (id, location, days) => ({ id, game_item_id: id, item_name: `Ring ${id}`, price: 100, quality: 4, guild_name: `Guild ${id}`, location, trait_matches: true, active_stacks: 1, seen_at: Date.now() / 1000 - days * 86400 });
+    deals({ slot_id: 9, slot_name: 'Ring 1', item_name: 'Old', is_tradeable: 1, status: 'missing', listings: [listing(1, 'Mournhold', 8)] },
+      { slot_id: 11, slot_name: 'Ring 2', item_name: 'New', is_tradeable: 1, status: 'missing', listings: [listing(2, 'Alinor', 0)] });
+    open();
+    expect(await screen.findByText('Guild 1, seen 8 days ago, may have moved since')).toBeVisible();
+    expect(screen.getByText(/^Guild 2, seen today/)).not.toHaveTextContent('moved');
+    expect(screen.getByText(/Guilds can have another trader every Tuesday/)).toBeVisible();
+  });
+
   it('names the materials that raise a listing to the quality the build wants', async () => {
     const listing = { id: 1, game_item_id: 5, item_name: 'Deadly Ring', price: 100, quality: 4, guild_name: 'G', location: 'Mournhold', trait_matches: true, active_stacks: 1 };
     mocks.fetchBuildDeals.mockResolvedValue({ success: true, deals_by_slot: [{ slot_id: 9, slot_name: 'Ring 1', item_name: 'Deadly Ring', is_tradeable: 1, status: 'missing', listings: [listing] }],
