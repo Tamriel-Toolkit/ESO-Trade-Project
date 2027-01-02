@@ -113,6 +113,8 @@ Pointing at item art with a mouse shows the item as the game does. Put `ref={tip
 
 A light from above and two layers of slow haze sit behind every page (`components/Backdrop.jsx`). They take the color in `--tint`: gold by default, the class color on builds and characters, and the quality color on item pages. Call `useTint("class-warden")` to set it for as long as a page shows something. A tint always means something; don't pick one for looks. Tests check text contrast in the brightest spot for every tint. People can stop the movement in Settings, and it stays still when their device asks for less motion. The texture is made by `docs/design/drifting-haze/haze.py`.
 
+On a class's pages that class has its own effect in the background (`lib/classEffects.js`): embers for a Dragonknight, leaves for a Warden, dust in sunlight for a Templar, a quick cut for a Nightblade, distant lightning for a Sorcerer, smoke for a Necromancer and loose pages for an Arcanist. Each one comes from what the class does in the game. Keep them small, faint and far apart, never flash the screen, and don't add one to a page that isn't about a class.
+
 ## Loading
 
 Lists keep their old results, dimmed, while new ones load, so the page doesn't jump (`Results` in `components/Results.jsx`). The first load shows empty slots and lines (`PlaceholderRows`). Both wait a moment, so a fast answer doesn't flicker. Keep the status line saying what is loading.
