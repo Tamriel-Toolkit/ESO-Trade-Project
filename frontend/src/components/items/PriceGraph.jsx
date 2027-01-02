@@ -86,7 +86,7 @@ export function PriceGraph({ days, ignored, lines, onLines }) {
       <Plot days={days} lines={lines} active={Math.min(active, days.length - 1)} onActive={setActive} />
     </> : <p className="price-empty">Switch on a line to see prices.</p>}
     <p className="market-detail-note">Asking prices for one item, not sales.{dayRuns(days).length > 1 && " Dotted lines cross days without listings."}
-      {ignored > 0 && ` ${listings(ignored)} left out for being more than 4 times above or below the usual price.`}</p>
+      {ignored > 0 && ` ${listings(ignored)} left out for being more than 4 times above or below the typical price.`}</p>
     <details className="price-numbers"><summary>Show the numbers</summary>
       <div tabIndex={0} role="region" aria-label="Prices by day"><table><thead><tr><th scope="col">Day</th>{Object.values(LINES).map(title => <th key={title} scope="col">{title}</th>)}<th scope="col">Listings</th></tr></thead>
         <tbody>{[...days].reverse().map(row => <tr key={row.date}><th scope="row">{full.format(new Date(row.date))}</th>
