@@ -1,5 +1,6 @@
 // What an item costs: price history, current offers and the builds that use it.
 const { nameMatch, offersSql, searchWords } = require('./marketplace_filters');
+const { closestWords } = require('./close_names');
 
 const DAY = 86400;
 const HISTORY_DAYS = 365;
@@ -181,12 +182,12 @@ function addSuggestionRoutes(app, { dbAll, cleanName, findSets }) {
         const { q = '', server = 'NA' } = req.query;
         if (!['NA', 'EU'].includes(server)) return res.status(400).json({ error: 'Choose a server.' });
         if (typeof q !== 'string' || q.length > 160) return res.status(400).json({ error: 'Type a shorter name.' });
-        const words = searchWords(q).map(word => word.toLowerCase());
-        if (words.join('').length < 2) return res.json({ success: true, sets: [], items: [] });
+        const typed = searchWords(q).map(word => word.toLowerCase());
+        if (typed.join('').length < 2) return res.json({ success: true, sets: [], items: [] });
         const plain = name => searchWords(name).join(' ').toLowerCase();
-        // Names that start with what was typed come first, then names with a word that does.
-        const rank = name => { const text = plain(name); return text.startsWith(words.join(' ')) ? 0 : ` ${text}`.includes(` ${words[0]}`) ? 1 : 2; };
-        try {
+        const find = async words => {
+            // Names that start with what was typed come first, then names with a word that does.
+            const rank = name => { const text = plain(name); return text.startsWith(words.join(' ')) ? 0 : ` ${text}`.includes(` ${words[0]}`) ? 1 : 2; };
             const sets = findSets().filter(set => !set.name.startsWith('Perfected ') && words.every(word => plain(set.name).includes(word)))
                 .sort((a, b) => rank(a.name) - rank(b.name) || b.is_tradeable - a.is_tradeable || a.name.localeCompare(b.name))
                 .slice(0, 3).map(({ name, icon_url, is_tradeable }) => ({ name, icon_url, is_tradeable }));
@@ -208,7 +209,15 @@ function addSuggestionRoutes(app, { dbAll, cleanName, findSets }) {
                 item.offers += offer?.offers || 0;
                 items.set(name, item);
             }
-            res.json({ success: true, sets, items: [...items.values()].sort((a, b) => rank(a.name) - rank(b.name) || b.offers - a.offers || a.name.localeCompare(b.name)).slice(0, 6) });
+            return { sets, items: [...items.values()].sort((a, b) => rank(a.name) - rank(b.name) || b.offers - a.offers || a.name.localeCompare(b.name)).slice(0, 6) };
+        };
+        try {
+            const found = await find(typed);
+            if (found.sets.length || found.items.length) return res.json({ success: true, ...found });
+            const listed = await dbAll('SELECT DISTINCT name FROM items WHERE game_item_id IN (SELECT game_item_id FROM listing_names)');
+            const names = new Set([...findSets().map(set => set.name), ...listed.map(row => cleanName(row.name))].map(plain));
+            const words = closestWords(typed, [...names].map(name => name.split(' ')));
+            res.json({ success: true, ...(words ? { ...await find(words), close: true } : found) });
         } catch (err) {
             console.error('Error loading search suggestions:', err.message);
             res.status(500).json({ error: 'Couldn’t load suggestions.' });

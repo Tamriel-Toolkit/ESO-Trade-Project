@@ -2,9 +2,9 @@
    index.css turns all of it off for people who ask for less motion. */
 
 /* Rows light up from the left, with the item's quality at the edge. */
-:is(.market-table tbody tr, .home-builds li, .closest-builds li, .item-builds li, .character-list li, .gear-piece summary, .ledger label) {
+:is(.market-table tbody tr, .home-builds li, .closest-builds li, .item-builds li, .character-list li, .closest-names li, .gear-piece summary, .ledger label) {
   background-image: linear-gradient(to right, var(--surface-elevated), transparent); background-repeat: no-repeat; background-size: 0 100%; transition: background-size .3s ease-out, box-shadow .2s; }
-:is(.market-table tbody tr, .home-builds li, .closest-builds li, .item-builds li, .character-list li, .gear-piece summary, .ledger label):hover, .gear-piece details[open] summary { background-size: 100% 100%; }
+:is(.market-table tbody tr, .home-builds li, .closest-builds li, .item-builds li, .character-list li, .closest-names li, .gear-piece summary, .ledger label):hover, .gear-piece details[open] summary { background-size: 100% 100%; }
 .market-table tbody tr:hover { box-shadow: inset 3px 0 var(--edge, var(--border-accent)); }
 
 /* Item art lifts out of its slot, and the slot takes on the quality color. data-pointed is set by ItemTooltip. */

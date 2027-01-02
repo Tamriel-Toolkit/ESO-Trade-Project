@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ClosestNames from "@/components/ClosestNames";
 import ItemSearch from "@/components/ItemSearch";
 import { useTheme } from "@/components/theme-provider";
 import "@/styles/marketplace.css";
@@ -19,5 +20,6 @@ export default function Missing({ title, text, words = "" }) {
     <form role="search" onSubmit={search}>
       <ItemSearch id="missing-item" aria-label="Item or set name" placeholder="Item or set name" value={query} onChange={setQuery} server={serverLocation} />
     </form>
+    {words && <ClosestNames words={words} server={serverLocation} always />}
   </div>;
 }
