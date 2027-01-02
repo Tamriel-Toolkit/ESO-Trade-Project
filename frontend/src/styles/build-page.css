@@ -117,5 +117,5 @@
   .gear-piece dl { padding-left: 6px; }
   .gear-piece .market-link { margin-left: 6px; }
 }
-.has-action .glyph-price { grid-area: 1 / 2 / span 2; align-self: center; white-space: nowrap; }
+.has-action .glyph-price { grid-area: 1 / 2 / span 3; align-self: center; white-space: nowrap; }
 .gear-piece-status .is-other { color: var(--status-warning); }

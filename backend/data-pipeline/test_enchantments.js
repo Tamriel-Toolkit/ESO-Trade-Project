@@ -50,7 +50,7 @@ test('a build page names the glyphs a character needs, with the cheapest one for
     }
     const listing = (uid, id, total_price) => ({ uid: String(uid), guild_id: '88', game_item_id: id, item_name: 'Glyph', seller_name: `@S${uid}`, total_price, quantity: 1, guild_name: 'Guild', location: 'City',
         level: 50, quality: 4, trait_id: 0, observed_at: Math.floor(Date.now() / 1000), time_remaining: 86400 });
-    assert.equal((await call('POST', '/api/market/upload-scans', { lifecycle_version: 1, server: 'NA', purchases: [], observations: [listing(1, 710001, 900), listing(2, 710001, 700), listing(3, 710002, 5)] })).status, 200);
+    assert.equal((await call('POST', '/api/market/upload-scans', { lifecycle_version: 1, server: 'NA', purchases: [], observations: [listing(1, 710001, 900), { ...listing(2, 710001, 700), guild_id: '89', guild_name: 'Cheap Guild', location: 'Cheap City' }, listing(3, 710002, 5)] })).status, 200);
     const [build] = await query(sandbox.dbPath, "INSERT INTO builds (title, class, role) VALUES ('Glyphs', 'Templar', 'Tank') RETURNING id");
     for (const [slot, name] of [[0, 'Head'], [2, 'Chest'], [3, 'Shoulders'], [6, 'Waist'], [16, 'Hands']]) {
         await query(sandbox.dbPath, "INSERT INTO build_items (build_id, slot_id, slot_name, item_name, set_name, item_type, trait_name, enchantment) VALUES (?, ?, ?, 'x', 'Glyph Test', 'Light Armor', 'Divines', 'Max Magicka')", [build.id, slot, name]);
@@ -62,7 +62,7 @@ test('a build page names the glyphs a character needs, with the cheapest one for
     const path = `/api/builds/${build.id}/diff/${character_id}`;
     const { body } = await call('GET', path);
     assert.equal(body.matched_count, 3, 'an enchantment never changes what counts as worn');
-    assert.deepEqual(body.glyphs, [{ name: 'Truly Superb Glyph of Magicka', wanted: 'Max Magicka', slots: [2, 3], offer: { game_item_id: 710001, price: 700 } }]);
+    assert.deepEqual(body.glyphs, [{ name: 'Truly Superb Glyph of Magicka', wanted: 'Max Magicka', slots: [2, 3], offer: { game_item_id: 710001, price: 700, location: 'Cheap City', guild_name: 'Cheap Guild' } }]);
     assert.equal((await call('GET', `${path}?server=EU`)).body.glyphs[0].offer, null);
     assert.equal((await call('GET', `${path}?server=XX`)).status, 400);
     await query(sandbox.dbPath, 'UPDATE characters SET level = 20 WHERE id = ?', [character_id]);
