@@ -43,7 +43,7 @@ beforeEach(() => {
 
 function card(props = {}) {
   const handlers = { onClaim: vi.fn(), onUnclaim: vi.fn(), onComplete: vi.fn(), onFulfill: vi.fn(), onCancel: vi.fn() };
-  render(<RequestCard request={request} currentUser={{ id: 1 }} {...handlers} {...props} />);
+  render(<MemoryRouter><RequestCard request={request} currentUser={{ id: 1 }} {...handlers} {...props} /></MemoryRouter>);
   return handlers;
 }
 
@@ -62,6 +62,14 @@ describe('request-card role and value parity', () => {
     const handlers = card({ request: { ...request, status }, currentUser: { id } });
     fireEvent.click(screen.getByRole('button', { name: label, exact: true }));
     expect(handlers[handler]).toHaveBeenCalledExactlyOnceWith(request.id);
+  });
+
+  it('lets only the buyer post an old request again, with the same item', () => {
+    const { unmount } = render(<MemoryRouter><RequestCard request={{ ...request, status: 'EXPIRED', server: 'EU' }} currentUser={{ id: 1 }} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Post again' })).toHaveAttribute('href', requestUrl({ item_name: request.item_name, trait_name: 'Divines', quality: 5 }, 'EU'));
+    unmount();
+    render(<MemoryRouter><RequestCard request={{ ...request, status: 'EXPIRED' }} currentUser={{ id: 2 }} /></MemoryRouter>);
+    expect(screen.queryByRole('link', { name: 'Post again' })).toBeNull();
   });
 
   it('keeps signed-out claims and pending owner cancellation disabled', () => {
