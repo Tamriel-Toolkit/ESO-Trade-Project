@@ -4,6 +4,7 @@ import { apiFetch, createTradeRequest, fetchCraftableSets, fetchItemMarket } fro
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import Gold from "@/components/Gold";
 import { MarketSelect } from "@/components/MarketSelect";
 import { ItemSlot } from "@/components/builds/GearSheet";
@@ -63,6 +64,7 @@ function MarketPrice({ item, choices, server }) {
 }
 
 export default function RequestEditor() {
+  useTitle("New request");
   const { user, loading: signingIn } = useAuth();
   const { serverLocation } = useTheme();
   const location = useLocation();

@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
+import { useTitle } from '../hooks/useTitle';
 import { PasswordField } from '../components/PasswordField';
 import { useAuth } from '../context/AuthContext';
 import { changePassword, confirmEmail, deleteAccount, exportAccount, requestPasswordReset, resetPassword, sendEmailLink } from '../api/api';
 
 function Page({ title, wide, children }) {
+  useTitle(title);
   return <div className={wide ? 'exchange-page exchange-auth is-account' : 'exchange-page exchange-auth'}>
     <Navbar />
     <main className="exchange-container auth-page"><h1>{title}</h1>{children}</main>

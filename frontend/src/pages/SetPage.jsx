@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { fetchSetMarket } from "@/api/api";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import Missing from "@/components/Missing";
 import Gold from "@/components/Gold";
 import { QUALITY } from "@/components/MarketOffer";
@@ -61,6 +62,7 @@ export default function SetPage() {
     return next;
   }, { replace: true });
   const { set, pieces = [], builds, error } = state.request === request ? state : {};
+  useTitle(set?.name);
   const traits = [...new Set(pieces.flatMap(piece => piece.offers.map(offer => offer.trait_name)).filter(Boolean))].sort();
   const trait = traits.includes(params.get("trait")) ? params.get("trait") : "";
   const offerFor = piece => piece.offers.find(offer => !trait || offer.trait_name === trait);

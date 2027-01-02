@@ -13,6 +13,7 @@ import { getEsoIconUrl } from "@/lib/utils";
 import Gold from "@/components/Gold";
 import { STATUS, TYPE, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 
@@ -42,6 +43,7 @@ function RequestRow({ request, location, onOpen }) {
 }
 
 export function RequestBoard() {
+  useTitle("Requests");
   const { user } = useAuth();
   const location = useLocation();
   const [filters, update] = useOrderFilters({
@@ -116,6 +118,7 @@ export function RequestDetails() {
   const from = location.state?.from;
   const back = ["/my-orders", "/requests/my-orders", "/requests"].includes(from?.pathname) ? from : "/requests";
   const { requests, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
+  useTitle(requests?.[0]?.item_name ? `Request for ${requests[0].item_name}` : "Request");
   return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk">
     <Link to={back} className="market-link">{String(back.pathname || back).includes("orders") ? "Back to my orders" : "Back to requests"}</Link>
     <div className="list-heading"><h1>Request details</h1></div>

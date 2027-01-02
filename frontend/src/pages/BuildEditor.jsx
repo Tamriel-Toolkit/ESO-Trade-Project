@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { createCustomBuild, fetchCharacterProfile, fetchCharacters, fetchSets, resolveSetItem } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { classColor } from "@/lib/characters";
 import { MarketSelect } from "@/components/MarketSelect";
@@ -34,6 +35,7 @@ function PieceRow({ slot, piece, weights, blocked, onPick, onChange, onClear }) 
 }
 
 export default function BuildEditor() {
+  useTitle("New build");
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

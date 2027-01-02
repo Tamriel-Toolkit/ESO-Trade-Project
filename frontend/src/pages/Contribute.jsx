@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
+import { useTitle } from '../hooks/useTitle';
 
 const STEPS = [
   ['Install the addon', <>Copy the ESOTrade addon into your AddOns folder and turn it on. <a href="https://github.com/Tamriel-Toolkit/ESO-Trade-Project/blob/main/docs/USER_CROWDSOURCING_GUIDE.md">Setup guide</a></>],
@@ -9,6 +10,7 @@ const STEPS = [
 ];
 
 export default function Contribute() {
+  useTitle('Share listings');
   return <div className="exchange-page"><Navbar />
     <main className="exchange-container text-page share-page">
       <h1>Share listings</h1>

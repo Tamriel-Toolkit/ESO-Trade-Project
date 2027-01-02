@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
 import { deleteCharacter, fetchCharacters } from "@/api/api";
 import ClassEmblem from "@/components/ClassEmblem";
@@ -23,6 +24,7 @@ function Worn({ gear = [] }) {
 }
 
 export default function CharacterManager() {
+  useTitle("Characters");
   const { user, loading: checkingUser } = useAuth();
   const location = useLocation();
   const [characters, setCharacters] = useState(null);
