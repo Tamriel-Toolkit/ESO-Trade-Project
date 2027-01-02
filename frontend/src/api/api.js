@@ -3,7 +3,10 @@ import { API_ORIGIN } from './origin';
 // The session is a cookie this code can't read. The header tells the server a change came from our own page.
 export async function apiFetch(path, options = {}) {
     const headers = { 'Content-Type': 'application/json', 'X-ESO-CSRF': '1', ...options.headers };
-    const response = await fetch(`${API_ORIGIN}${path}`, { credentials: 'include', ...options, headers });
+    const response = await fetch(`${API_ORIGIN}${path}`, { credentials: 'include', ...options, headers }).catch(error => {
+        // Each browser words a lost connection its own way, and pages show this text. A cancelled request keeps its own error.
+        throw error.name === 'AbortError' ? error : new Error('Check your connection and try again.', { cause: error });
+    });
     if (response.status === 401 && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event('auth:unauthorized'));
     return response;
 }
