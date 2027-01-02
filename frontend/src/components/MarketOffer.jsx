@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ImageOff, X } from "lucide-react";
 import { cleanEsoText, renderEsoFormattedText, getEsoIconUrl } from "@/lib/utils";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
+import { tipFor } from "@/lib/itemTip";
 import Gold from "@/components/Gold";
 import { itemUrl, setUrl } from "@/lib/marketplaceFilters";
 
@@ -39,7 +40,7 @@ function offerFacts(item) {
 function ItemArt({ item }) {
   const src = getEsoIconUrl(item.item_icon);
   const [failed, setFailed] = useState("");
-  return <span className="market-art" aria-hidden="true">{src && src !== failed
+  return <span className="market-art" ref={tipFor(item)} aria-hidden="true">{src && src !== failed
     ? <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
     : <ImageOff size={20} />}</span>;
 }

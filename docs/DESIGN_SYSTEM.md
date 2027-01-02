@@ -103,3 +103,7 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 - Check 375px and 1280px wide, plus loading, empty and error states. Nothing scrolls sideways.
 - Item icons go through `/api/icons/:filename`, never straight to another site.
 - Never add made-up listings to a real database to make a page look full.
+
+## Item tooltips
+
+Pointing at item art with a mouse shows the item as the game does. Put `ref={tipFor(item)}` from `lib/itemTip.js` on new item art; `ItemSlot` and the listing art already do. The tooltip is hidden from screen readers and never appears on touch, so everything in it must also be on the page that the item links to.

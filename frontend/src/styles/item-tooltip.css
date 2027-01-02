@@ -1,0 +1,5 @@
+/* The game's item tooltip, beside the art the mouse points at. */
+.item-tooltip { position: fixed; z-index: 80; width: min(340px, calc(100vw - 20px)); padding: 16px 20px 18px; pointer-events: none; font-size: 16px; line-height: 1.35; background: linear-gradient(var(--card), var(--recess) 65%); border: 1px solid var(--border-accent); box-shadow: 0 0 0 3px var(--recess), 0 12px 32px rgb(0 0 0 / .6); animation: item-tooltip .12s ease-out; }
+.item-tooltip > b { display: block; font-size: 20px; font-weight: 700; line-height: 1.2; text-transform: uppercase; overflow-wrap: anywhere; }
+.item-tooltip .tooltip-rule { margin-block: 10px; }
+@keyframes item-tooltip { from { opacity: 0; } }
