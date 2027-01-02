@@ -45,8 +45,8 @@ export function buildSets(items) {
   });
 }
 
-/** For a set's link beside a gear sheet: pointing at it or reaching it by keyboard marks the set. */
-export const markSet = (name, setMarked) => ({ onMouseEnter: () => setMarked(name), onMouseLeave: () => setMarked(null), onFocus: () => setMarked(name), onBlur: () => setMarked(null) });
+/** Props that mark a value while someone points at an element or reaches it by keyboard, to pick out what belongs to it elsewhere on the page. */
+export const marks = (value, mark) => ({ onMouseEnter: () => mark(value), onMouseLeave: () => mark(null), onFocus: () => mark(value), onBlur: () => mark(null) });
 
 /** What an item does, as [label, value] pairs. */
 export function gearFacts(item) {

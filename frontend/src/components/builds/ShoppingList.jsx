@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import Gold from "@/components/Gold";
+import { marks } from "@/lib/gear";
 import { bySource, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
@@ -25,7 +26,7 @@ function seenTogether({ pieces }) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought, onPoint }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -77,7 +78,7 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
           <p>{stop.guild || "Unknown guild"}{stop.done ? ", all bought" : stop.seen && `, ${stop.seen}`}</p>
           <ul>{stop.pieces.map(({ slot, listing }) => {
             const done = bought.has(slot.slot_id);
-            return <li key={slot.slot_id} className={done ? "is-bought" : undefined}>
+            return <li key={slot.slot_id} className={done ? "is-bought" : undefined} {...marks(slot.slot_id, onPoint)}>
               <label>
                 <input type="checkbox" checked={done} onChange={event => buy(event, slot.slot_id)} aria-label={`Bought ${listing.item_name}, ${slot.slot_name}`} />
                 <ItemSlot item={{ ...itemAt.get(slot.slot_id), quality: listing.quality }} size="small" />

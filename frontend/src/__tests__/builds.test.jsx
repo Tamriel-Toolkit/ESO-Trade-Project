@@ -115,6 +115,9 @@ describe('build page', () => {
     open();
     const list = (await screen.findByRole('heading', { name: 'Glyphs to add' })).closest('section');
     expect(list.querySelector('li')).toHaveTextContent('Glyph of Magicka RecoveryRing 1, Ring 2Mournhold, Glyph Guildfrom 700g each');
+    fireEvent.focus(screen.getByRole('button', { name: /^Leave out .*Ring 1/ })); // Shows where it goes.
+    expect([...document.querySelectorAll('.is-picked small')].map(name => name.textContent)[0]).toBe('Ring 1');
+    expect(document.querySelectorAll('.is-picked')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: /^Leave out .*Ring 2/ }));
     expect(list.querySelector('li')).toHaveTextContent('Glyph of Magicka RecoveryRing 1Mournhold, Glyph Guildfrom 700g');
     await userEvent.click(screen.getByRole('button', { name: /^Leave out .*Ring 1/ }));
