@@ -35,7 +35,7 @@
 .home-deals a::after { content: ''; position: absolute; inset: 0; }
 .home-deals b { margin-top: 4px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .home-deals small { font-size: 15px; color: var(--muted-foreground); }
-.home-deals b + small { color: var(--status-success); }
+.home-deals:not(.home-requests) b + small { color: var(--status-success); }
 @media (max-width: 900px) {
   .home-deals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-builds { grid-template-columns: minmax(0, 1fr); }

@@ -11,6 +11,7 @@ import { ItemSlot } from "@/components/builds/GearSheet";
 import { ItemText, MarketOfferDetails, MarketTable, QUALITY, TypicalPrice } from "@/components/MarketOffer";
 import { MarketSelect } from "@/components/MarketSelect";
 import { PriceGraph } from "@/components/items/PriceGraph";
+import { requestUrl } from "@/lib/requestForm";
 import { itemUrl } from "@/lib/marketplaceFilters";
 import { linesFromParam, linesToParam } from "@/lib/priceGraph";
 import { slotLabel } from "@/lib/buildDraft";
@@ -109,7 +110,7 @@ export default function ItemPage() {
             <div className="item-heading"><h2 id="offers-title">For sale now</h2><Link to={search} className="market-link">Every trait and quality</Link></div>
             {listings.length ? <><MarketTable label="For sale now" items={listings} onOpen={setSelected} />
               {total > listings.length && <p className="market-detail-note">The {listings.length} cheapest of {total}.</p>}</>
-              : <p className="market-detail-note">None for sale right now.</p>}
+              : <p className="market-detail-note">None for sale right now. <Link className="market-link" to={requestUrl({ ...shown, item_name: item.item_name }, server)}>Request it from other players</Link></p>}
           </section>
           {builds.length > 0 && <section className="item-builds" aria-labelledby="builds-title">
             <h2 id="builds-title">Used in these builds</h2>

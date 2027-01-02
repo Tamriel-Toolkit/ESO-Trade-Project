@@ -4,14 +4,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
-import fetchCategories, { fetchBuildCosts, fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions } from '../api/api';
+import fetchCategories, { fetchBuildCosts, fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions, fetchTradeRequests } from '../api/api';
 import { saveLastShopping } from '../lib/shoppingMemory';
 
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main navigation" /> }));
 vi.mock('../components/theme-provider', () => ({ useTheme: () => ({ platform: 'PC', serverLocation: 'NA' }) }));
 const auth = vi.hoisted(() => ({ user: null }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchBuildCosts: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn() }));
+vi.mock('../api/api', () => ({ default: vi.fn(), fetchMarketListings: vi.fn(), fetchBuilds: vi.fn(), fetchBuildCosts: vi.fn(), fetchCharacters: vi.fn(), fetchSearchSuggestions: vi.fn(), fetchTradeRequests: vi.fn() }));
 const example = (id, title, tradeable_items) => ({ id, title, class: 'Templar', role: 'Tank', is_curated: 1, tradeable_items, total_items: 13, pieces: [{ slot_id: 0, item_icon: 'hat.png', quality: 4 }] });
 beforeEach(() => {
   auth.user = null;
@@ -19,6 +19,7 @@ beforeEach(() => {
   fetchSearchSuggestions.mockReset().mockResolvedValue({ success: true, sets: [], items: [] });
   fetchCategories.mockResolvedValue({ Weapons: [] });
   fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });
+  fetchTradeRequests.mockResolvedValue({ requests: [], total: 0 });
   fetchBuilds.mockResolvedValue({ success: true, builds: [example(1, 'Few to buy', 2), example(2, 'Most to buy', 10)] });
   fetchBuildCosts.mockReset().mockResolvedValue({ success: false });
   fetchCharacters.mockReset().mockResolvedValue({ success: true, characters: [{ id: 7, name: 'First Hero' }] });
@@ -135,4 +136,17 @@ it('still lists builds when their costs cannot be loaded', async () => {
   await screen.findByText('Most to buy');
   expect(screen.getByText('10 of 13 pieces can be bought')).toBeVisible();
   expect(screen.queryByText(/for sale now/)).toBeNull();
+});
+
+it('shows what players want to buy, and nothing when nobody has asked', async () => {
+  const first = render(<MemoryRouter><Home /></MemoryRouter>);
+  await screen.findByText('Most to buy');
+  expect(screen.queryByText('Players want to buy')).toBeNull();
+  first.unmount();
+  fetchTradeRequests.mockResolvedValue({ requests: [{ id: 4, item_name: 'Dreugh Wax', quality: 5, quantity: 8, offered_gold_price: 5000, category: 'Materials' }], total: 1 });
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  const item = await screen.findByRole('link', { name: '8 × Dreugh Wax' });
+  expect(item).toHaveAttribute('href', '/requests/4');
+  expect(item.closest('li')).toHaveTextContent('40,000g');
+  expect(fetchTradeRequests).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', status: 'OPEN' }));
 });
