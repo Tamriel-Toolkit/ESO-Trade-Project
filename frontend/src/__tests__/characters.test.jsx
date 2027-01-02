@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import { buildSets, countSets, gearQuality, gearTrait } from '../lib/gear';
+import { buildSets, countSets, gearFacts, gearQuality, gearTrait } from '../lib/gear';
 import { shortGold, shortTime } from '../lib/research';
 import { researchMarketplaceUrl as getMarketplaceUrlForTrait } from '../lib/marketplaceFilters';
 import CharacterManager from '../pages/CharacterManager';
@@ -268,9 +268,14 @@ describe('gear facts', () => {
     expect(buildSets([...body, piece(4, 'Wrath', 'Dagger'), piece(5, 'Wrath', 'Dagger')])).toEqual([
       { name: 'Rallying Cry', count: 3, note: '' }, { name: 'Wrath', count: 2, note: '' }]);
   });
+  it('says the level of worn gear only when it is below 50', () => {
+    const level = item_link => gearFacts({ item_link }).filter(([label]) => label === 'Level');
+    expect(level('|H1:item:1:30:42:0:0|h|h')).toEqual([['Level', 42]]);
+    for (const link of ['|H1:item:1:364:50:0:0|h|h', '|H0:item:1|h|h', '', undefined]) expect(level(link)).toEqual([]);
+  });
   it('never invents a quality or trait', () => {
     expect(gearQuality({ quality: 26848, item_link: '' }).name).toBe('');
-    expect(gearQuality({ item_link: 'a:b:c:d:e:4' }).name).toBe('Epic');
+    expect(gearQuality({ item_link: '|H1:item:1:364:50:5:22|h|h' }).name).toBe(''); // The 5 is an enchantment.
     expect([gearTrait({ trait_id: 3 }), gearTrait({ trait_id: 370 }), gearTrait({ trait_name: 'None' })]).toEqual(['Precise', '', '']);
   });
 });

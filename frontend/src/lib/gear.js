@@ -4,8 +4,7 @@ import { TRAIT_NAMES, traitEffect } from "@/lib/traits";
 const QUALITY = ["", "Normal", "Fine", "Superior", "Epic", "Legendary"];
 
 export function gearQuality(item) {
-  // The item link also carries the quality, for records saved without one.
-  const value = [item.quality, item.item_link?.split(":")[5]].map(Number).find(number => QUALITY[number]) || 0;
+  const value = QUALITY[item.quality] ? Number(item.quality) : 0;
   return { value, name: QUALITY[value] };
 }
 
@@ -48,11 +47,18 @@ export function buildSets(items) {
 /** Props that mark a value while someone points at an element or reaches it by keyboard, to pick out what belongs to it elsewhere on the page. */
 export const marks = (value, mark) => ({ onMouseEnter: () => mark(value), onMouseLeave: () => mark(null), onFocus: () => mark(value), onBlur: () => mark(null) });
 
+/** The level of a worn item from its link, |H1:item:id:subtype:level:..., when it is below 50. */
+function lowLevel(item) {
+  const level = Number(item.item_link?.split(":")[4]);
+  return level > 0 && level < 50 ? level : 0;
+}
+
 /** What an item does, as [label, value] pairs. */
 export function gearFacts(item) {
   const trait = gearTrait(item);
   const effect = item.trait_description ? renderEsoFormattedText(item.trait_description) : traitEffect(trait, item.trait_id);
   return [
+    lowLevel(item) && ["Level", lowLevel(item)],
     trait && effect && [trait, effect],
     item.enchantment_description && ["Enchantment", renderEsoFormattedText(item.enchantment_description)],
     item.enchantment && ["Enchantment", item.enchantment],
