@@ -291,6 +291,37 @@ describe('request workflow parity', () => {
       subcategory: 'Style Material', quantity: 8, quality: 3, trait_name: null, style_name: null, set_name: null, level_req: 50, cp_req: 160, offered_gold_price: 2100, delivery_notes: 'C.O.D. please' });
   });
 
+  it('keeps a half-written request while the same person signs in again', async () => {
+    const buyer = mocks.auth.user;
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [{ game_item_id: 1, name: 'Kuta', category: 'Materials', rarity: 5 }] }) });
+    const page = () => <MemoryRouter initialEntries={['/requests/new?server=EU']}><Routes><Route path="/requests/new" element={<RequestEditor />} /></Routes></MemoryRouter>;
+    const write = async () => {
+      mocks.auth.user = buyer;
+      const { rerender, unmount } = render(page());
+      await find('kuta', /Kuta/);
+      set('textbox', 'Gold offer per item', '1500');
+      set('textbox', 'Note (optional)', 'Evenings');
+      mocks.auth.user = null;
+      rerender(page());
+      expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
+      unmount();
+    };
+    await write();
+    mocks.auth.user = buyer;
+    const back = render(page());
+    expect(screen.getByText('Kuta', { selector: '.order-item > div > b' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Gold offer per item' })).toHaveValue('1500');
+    expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Evenings');
+    back.unmount();
+
+    await write();
+    mocks.auth.user = { ...buyer, id: buyer.id + 1 };
+    render(page());
+    expect(screen.getByRole('textbox', { name: 'Gold offer per item' })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: 'Item' })).toHaveValue('');
+    mocks.auth.user = buyer;
+  });
+
   it('lists a piece of gear once, sends the item with the chosen trait and keeps the level', async () => {
     const dagger = (game_item_id, trait_id) => ({ game_item_id, name: 'Deadly Dagger', category: 'Weapons', subcategory: 'Dagger', item_type: 'Weapon', rarity: 5, metadata: { trait_id, set: { name: 'Deadly Strike' } } });
     mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [dagger(10, 4), dagger(11, 3), dagger(12, 7)] }) });

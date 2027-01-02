@@ -6,6 +6,7 @@ import SignInFirst from "@/components/SignInFirst";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import Gold from "@/components/Gold";
 import { MarketSelect } from "@/components/MarketSelect";
 import MarketNow from "@/components/requests/MarketNow";
@@ -81,6 +82,14 @@ export default function RequestEditor() {
   const fields = { item: useRef(null), quantity: useRef(null), offer: useRef(null), handle: useRef(null) };
 
   useEffect(() => { if (user) setHandle(user.eso_handle || user.username || ""); }, [user?.id]);
+  useUnsaved("request", user?.id, item || offer || note ? { server, item, choices, offer, handle, note } : null, kept => {
+    setServer(kept.server);
+    setItem(kept.item);
+    setChoices(kept.choices);
+    setOffer(kept.offer);
+    setHandle(kept.handle);
+    setNote(kept.note);
+  });
   useEffect(() => { fetchCraftableSets().then(result => { if (Array.isArray(result)) setSets(result); }); }, []);
 
   // Sets that bind to whoever finds them. Only a warning, because a few of their pieces can still be traded.
