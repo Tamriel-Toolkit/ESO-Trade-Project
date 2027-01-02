@@ -15,6 +15,7 @@ import { GearBoard } from '../components/builds/GearBoard';
 import { requestSpecs, timeLeft, totalOffer } from '../lib/requests';
 import { MarketTable } from '../components/MarketOffer';
 import { PriceChanges } from '../components/items/PriceChanges';
+import { SavedPrices } from '../components/SavedPrices';
 import ItemSearch from '../components/ItemSearch';
 import CategoryTabs from '../components/CategoryTabs';
 import { useTheme } from '../components/theme-provider';
@@ -225,6 +226,7 @@ export default function Home() {
       {shopping.last ? <Continue last={shopping.last} /> : shopping.example ? <Example build={shopping.example} /> : shopping.loading && <div className="gear-board" />}
       </div>
       <MovingOrders />
+      <SavedPrices />
       <GearShopping shopping={shopping} />
       {hasListings && <GoodDeals />}
       {platform === 'PC' && <PriceChanges server={serverLocation} />}

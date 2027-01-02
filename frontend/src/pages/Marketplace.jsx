@@ -17,7 +17,7 @@ import { useSettings } from "@/context/SettingsContext";
 import { useMarketplaceFilters } from "@/hooks/useMarketplaceFilters";
 import { useNeeded } from "@/hooks/useNeeded";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
-import { MARKET_CATEGORIES, filterLabel, gearOptions, isGearCategory, normalizeMarketFilters, savedMarketFilters, hasMarketCriteria, dealLabel } from "@/lib/marketplaceFilters";
+import { MARKET_CATEGORIES, filterLabel, gearOptions, isGearCategory, listingParams, normalizeMarketFilters, savedMarketFilters, hasMarketCriteria, dealLabel } from "@/lib/marketplaceFilters";
 import { fetchTaxonomy, fetchMarketListings, fetchSavedSearches, createSavedSearch, setSavedSearchPinned, deleteSavedSearch } from "@/api/api";
 import "@/styles/marketplace.css";
 
@@ -100,9 +100,7 @@ export default function Marketplace() {
     priorSize.current = size;
     if (resizing) updateFilters({ page: 1 }, { replace: true });
   }, [size, resizing, updateFilters]);
-  const params = { limit: size, offset: (filters.page - 1) * size, server: filters.server, platform: filters.platform, sort: filters.sort };
-  for (const key of Object.keys(LABELS)) if (filters[key]) params[key] = filters[key];
-  if (filters.deals) params.min_value_index = Number(filters.min_value_index);
+  const params = { limit: size, offset: (filters.page - 1) * size, ...listingParams(filters) };
   const query = supported && !resizing ? JSON.stringify(params) : "";
   const { result, error, pending, retry, apply } = useMarketResults(query, filters.page, size, autoRefreshInterval, updateFilters);
   const loading = Boolean(query) && !result && !error;

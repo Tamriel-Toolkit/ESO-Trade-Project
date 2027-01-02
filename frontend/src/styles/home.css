@@ -72,6 +72,18 @@
 @media (max-width: 480px) { .home-deals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .exchange-home .category-tabs a { font-size: 14px; padding-inline: 0; } }
 @media (max-width: 359px) { .exchange-home .category-tabs a { font-size: 13px; } }
 
+.home-saved li { grid-template-columns: 40px minmax(0, 1fr) auto; }
+.home-saved a { color: var(--foreground); }
+.saved-price { text-align: right; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.saved-price b { font-size: 18px; font-weight: 600; }
+.saved-price small.is-lower { color: var(--status-success); }
+@media (max-width: 600px) {
+  .home-saved li { row-gap: 0; }
+  .home-saved .item-slot { grid-row: 1 / span 2; }
+  .saved-price { display: contents; }
+  .saved-price small { grid-area: 2 / 2 / auto / -1; text-align: left; }
+}
+
 /* Prices that moved. The colors are those of the highest and lowest line in the price graph. */
 .home-heading > span { font-size: 16px; color: var(--muted-foreground); }
 .price-changes-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; margin-top: 4px; }

@@ -48,6 +48,17 @@ export function saveLastShopping(userId, last) {
   save({ ...all, [owner(userId)]: { ...all[owner(userId)], last } });
 }
 
+/** Remembers the cheapest price of a saved search today. Returns the last one from an earlier day as { day, price }, or null. */
+export function notePrice(userId, searchId, price) {
+  const all = readAll();
+  const mine = all[owner(userId)] || {};
+  const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  const noted = mine.prices?.[searchId];
+  const before = (noted?.day === today ? noted.before : noted && { day: noted.day, price: noted.price }) || null;
+  save({ ...all, [owner(userId)]: { ...mine, prices: { ...mine.prices, [searchId]: { day: today, price, before } } } });
+  return before;
+}
+
 /** Signing out leaves nothing about the account behind. */
 export function forgetShopping(userId) {
   const { [owner(userId)]: _, ...others } = readAll();
