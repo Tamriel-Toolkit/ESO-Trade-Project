@@ -41,6 +41,10 @@ The publisher validates the generated branch before replacing it and refuses non
 
 GitHub must permit Actions to create PRs for the default `GITHUB_TOKEN` path. This setting also permits review approval at the platform level, but neither workflow issues approval events. Bot-created PR workflows may require clicking **Approve and run**; merge only after CI passes. If organization policy forbids that setting, supply `QUEUE_PR_TOKEN` from a narrowly scoped GitHub App/token with contents and pull-request write plus issues read/write for this repository. Do not grant branch bypass. For automatic App token rotation, add a dedicated App-token step rather than storing an expiring installation token as a long-lived secret.
 
+## Screenshots in pull requests
+
+Keep them out of `main`, where every clone carries them for good. Commit them under `docs/design/` on the branch, link them in the PR by that commit's full hash, and delete them in the next commit. The squash merge leaves them out, and the links keep working after the branch is gone. Only pictures that a document shows, such as the one in `README.md`, belong in `main`.
+
 ## Failure recovery
 
 - Missing key/quota/model access: review reports incomplete; correct the secret/provider configuration and request `/review` again.
