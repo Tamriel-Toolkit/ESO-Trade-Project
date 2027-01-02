@@ -16,7 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useMarketplaceFilters } from "@/hooks/useMarketplaceFilters";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
-import { MARKET_CATEGORIES, SLOT_IDS, WEAPON_IDS, TRAITS, normalizeMarketFilters, savedMarketFilters, hasMarketCriteria, dealLabel } from "@/lib/marketplaceFilters";
+import { MARKET_CATEGORIES, filterLabel, gearOptions, isGearCategory, normalizeMarketFilters, savedMarketFilters, hasMarketCriteria, dealLabel } from "@/lib/marketplaceFilters";
 import { fetchTaxonomy, fetchMarketListings, fetchSavedSearches, createSavedSearch, setSavedSearchPinned, deleteSavedSearch } from "@/api/api";
 import "@/styles/marketplace.css";
 
@@ -148,6 +148,11 @@ export default function Marketplace() {
   }
   const filterChips = Object.entries(LABELS).filter(([key]) => filters[key]);
   const hiddenFilters = filterChips.filter(([key]) => key !== "search" && key !== "category").length + (filters.deals ? 1 : 0);
+  /** A filter for gear, left out where the category has nothing of the kind. */
+  function gearFilter(label, key) {
+    const options = gearOptions(key, filters);
+    return Object.keys(options).length > 0 && <MarketSelect label={label} empty="Any" value={filters[key]} options={options} onChange={value => updateFilters({ [key]: value })} />;
+  }
   function clearField(key) {
     const patch = { [key]: "" };
     if (key === "category") Object.assign(patch, { subcategory: "", slot: "", weight: "", weapon: "" });
@@ -164,7 +169,7 @@ export default function Marketplace() {
     <main className="exchange-container market-desk">
       <h1 className="sr-only">Prices</h1>
       <CategoryTabs value={filters.category} categories={Object.keys(taxonomy).length ? Object.keys(taxonomy) : MARKET_CATEGORIES}
-        onChange={category => updateFilters({ category, subcategory: "", slot: "", weight: "", weapon: "" })} />
+        onChange={category => updateFilters({ category, subcategory: "", slot: "", weight: "", weapon: "", ...(!gearOptions("trait", { category })[filters.trait] && { trait: "" }), ...(!isGearCategory(category) && { set: "" }) })} />
       <section aria-label="Search listings" className="market-controls">
         <form role="search" className="market-search-form" onSubmit={event => {
           event.preventDefault();
@@ -183,21 +188,19 @@ export default function Marketplace() {
       </section>
       {advanced && <div className="market-advanced" id="market-advanced">
         <MarketSelect label="Subcategory" empty="Any" value={filters.subcategory} options={taxonomy[filters.category] || []} disabled={!filters.category} onChange={subcategory => updateFilters({ subcategory, slot: "", weight: "", weapon: "" })} />
-        <MarketSelect label="Trait" empty="Any" value={filters.trait} options={TRAITS} onChange={trait => updateFilters({ trait })} />
+        {gearFilter("Trait", "trait")}
         <MarketSelect label="Quality" empty="Any" value={filters.rarity} options={QUALITY} onChange={rarity => updateFilters({ rarity })} />
         <MarketSelect label="Location" empty="Any" value={filters.location} options={HUBS} onChange={location => updateFilters({ location })} />
         <MarketSelect label="Last seen" empty="Any time" value={filters.max_age} options={AGE} onChange={max_age => updateFilters({ max_age })} />
-        <MarketSelect label="Slot" empty="Any" value={filters.slot} options={Object.keys(SLOT_IDS)} onChange={slot => updateFilters({ slot })} />
-        <MarketSelect label="Weight" empty="Any" value={filters.weight} options={["light","medium","heavy"]} onChange={weight => updateFilters({ weight })} />
-        <MarketSelect label="Weapon" empty="Any" value={filters.weapon} options={Object.keys(WEAPON_IDS)} onChange={weapon => updateFilters({ weapon })} />
-        <form className="market-set-form" onSubmit={event => { event.preventDefault(); updateFilters({ set: new FormData(event.currentTarget).get("set") }); }}>
-          <label className="market-field"><span>Set name</span><input className="market-input" name="set" maxLength={160} key={filters.set} defaultValue={filters.set} /></label><button className="market-link">Apply set</button></form>
+        {gearFilter("Slot", "slot")}{gearFilter("Weight", "weight")}{gearFilter("Weapon", "weapon")}
+        {(isGearCategory(filters.category) || filters.set) && <form className="market-set-form" onSubmit={event => { event.preventDefault(); updateFilters({ set: new FormData(event.currentTarget).get("set") }); }}>
+          <label className="market-field"><span>Set name</span><input className="market-input" name="set" maxLength={160} key={filters.set} defaultValue={filters.set} /></label><button className="market-link">Apply set</button></form>}
         <label className="market-check"><input type="checkbox" checked={filters.deals} onChange={event => updateFilters({ deals: event.target.checked, min_value_index: String(threshold) })} />Deals only ({dealLabel(threshold)})</label>
       </div>}
       <div className="market-bar">
         <p className="market-status" role="status">{!supported ? "" : result ? `${result.total.toLocaleString()} ${result.total === 1 ? "listing" : "listings"}` : error ? "" : "Loading listings…"}</p>
         {(filterChips.length > 0 || filters.deals || filters.sort !== "newest") && <div className="market-chips" aria-label="Active filters">
-          {filterChips.map(([key, label]) => <button key={key} type="button" onClick={() => clearField(key)} aria-label={`Remove ${key} filter`}>{label}: {key === "rarity" ? QUALITY[filters[key]] : key === "max_age" ? AGE[filters[key]] : filters[key]}<X size={12} /></button>)}
+          {filterChips.map(([key, label]) => <button key={key} type="button" onClick={() => clearField(key)} aria-label={`Remove ${key} filter`}>{label}: {key === "rarity" ? QUALITY[filters[key]] : key === "max_age" ? AGE[filters[key]] : ["slot", "weight", "weapon"].includes(key) ? filterLabel(filters[key]) : filters[key]}<X size={12} /></button>)}
           {filters.deals && <button type="button" onClick={() => updateFilters({ deals: false })}>Deals only<X size={12} /></button>}
           <button type="button" className="market-link" onClick={reset}>Clear filters</button>
         </div>}
