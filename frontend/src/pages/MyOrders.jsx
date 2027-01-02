@@ -9,6 +9,7 @@ import { PlaceholderRows, Results } from "@/components/Results";
 import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
 import { Pager } from "@/components/Pager";
+import Tabs from "@/components/Tabs";
 import Navbar from "@/components/ui/navbar";
 import { useTitle } from "@/hooks/useTitle";
 import { REQUEST_SORTS } from "./RequestBoard";
@@ -42,9 +43,7 @@ export function MyOrders() {
         <Link to="/requests" className="market-link">All requests</Link>
       </div>
       {!user ? <SignInFirst title="Sign in to see your orders">You’ll see what you asked for and what you agreed to deliver.</SignInFirst> : <>
-        <div className="rb-order-tabs" role="group" aria-label="Order views">
-          {Object.entries(VIEWS).map(([key, label]) => <button key={key} aria-pressed={view === key} onClick={() => update({ view: key })}>{label}</button>)}
-        </div>
+        <Tabs label="Order views" value={view} options={Object.entries(VIEWS)} onChange={value => update({ view: value })} />
         <section className="market-controls is-short" role="search" aria-label="Filter your orders">
           <SearchField label="Item, set or note" value={search} onSearch={search => update({ search })} />
           <MarketSelect label="Server" value={server} options={SERVERS} onChange={server => update({ server })} />

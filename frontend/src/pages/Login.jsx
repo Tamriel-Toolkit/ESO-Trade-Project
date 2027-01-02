@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/ui/navbar';
 import { useTitle } from '../hooks/useTitle';
 import { useAuth } from '../context/AuthContext';
+import Tabs from '../components/Tabs';
 import { PasswordField } from '../components/PasswordField';
 
 export default function Login() {
@@ -167,10 +168,7 @@ export default function Login() {
     <Navbar />
     <main className="exchange-container auth-page">
       <h1>{tab === 'login' ? 'Sign in' : 'Create an account'}</h1>
-      <div className="auth-tabs">
-        <button type="button" aria-pressed={tab === 'login'} onClick={() => showTab('login')}>I have an account</button>
-        <button type="button" aria-pressed={tab === 'register'} onClick={() => showTab('register')}>I’m new here</button>
-      </div>
+      <Tabs className="auth-tabs" label="Account" value={tab} options={[['login', 'I have an account'], ['register', 'I’m new here']]} onChange={showTab} />
       {error && <p role="alert" className="auth-error">{error}</p>}
       {successMsg && <p role="status">{successMsg}</p>}
       <form onSubmit={handleSubmit}>

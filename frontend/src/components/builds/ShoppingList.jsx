@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRegroup } from "@/hooks/useRegroup";
 import { X } from "lucide-react";
+import Tabs from "@/components/Tabs";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
 import { bySource, glyphsFor, planShopping, shoppingText } from "@/lib/shopping";
@@ -70,9 +71,9 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     {wrongTrait(false) && <p className="shopping-note">Already worn with another trait: {wrongTrait(false)}. To change it at a Transmute Station, this character has to <Link to={`/traits?character=${characterId}`}>research the trait</Link> first.</p>}
     {wrongTrait(null) && <p className="shopping-note">Already worn with another trait: {wrongTrait(null)}. A Transmute Station can change it if the character knows the trait.</p>}
     {plan.stops.length > 0 ? <>
-      {choices[0].stops.length !== choices[1].stops.length && <div className="shopping-modes" role="group" aria-label="Plan the trip by">
-        {choices.map(({ key, label, stops, total }) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => { remember(); setMode(key); }}>{label}
-          <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></button>)}</div>}
+      {choices[0].stops.length !== choices[1].stops.length && <Tabs className="shopping-modes" label="Plan the trip by" value={mode} onChange={key => { remember(); setMode(key); }}
+        options={choices.map(({ key, label, stops, total }) => [key, <>{label}
+          <small>{stops.length} {stops.length === 1 ? "trader" : "traders"}, <Gold value={total} /></small></>])} />}
       <ol className="ledger" ref={ledger}>
         {plan.stops.map(stop => ({ ...stop, seen: seenTogether(stop), done: stop.pieces.every(({ slot }) => bought.has(slot.slot_id)) })).map(stop => <li key={stop.key} className={stop.done ? "is-done" : undefined}>
           <h3 data-row={`${stop.key}:name`}>{stop.location || "Unknown location"}</h3>
