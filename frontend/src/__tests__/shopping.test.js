@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planShopping, shoppingText } from '../lib/shopping';
+import { bySource, pieceOffers, planShopping, shoppingText } from '../lib/shopping';
 
 const offer = (id, price, location, changes) => ({ id, price, location, guild_name: 'Guild', item_name: `Item ${id}`, trait_name: 'Divines', trait_matches: true, active_stacks: 1, ...changes });
 const slot = (slot_id, ...listings) => ({ slot_id, slot_name: `Slot ${slot_id}`, is_tradeable: 1, listings });
@@ -26,6 +26,18 @@ describe('planShopping', () => {
     expect(planShopping([slot(9, ring), slot(11, ring)], mode).notListed).toHaveLength(1);
     const pair = { ...ring, active_stacks: 2 };
     expect(route(planShopping([slot(9, pair), slot(11, pair)], mode))).toEqual([['A', [1, 1], 20]]);
+  });
+
+  it('says what each piece costs, and never offers one listing for two slots', () => {
+    const ring = offer(1, 10, 'A');
+    expect([...pieceOffers([slot(9, ring), slot(11, ring), slot(5, offer(3, 7, 'A', { trait_matches: false })), slot(3), { ...slot(0, offer(2, 5, 'A')), is_tradeable: 0 }])])
+      .toEqual([[9, { price: 10, otherTrait: false }], [11, { text: 'None listed' }], [5, { price: 7, otherTrait: true }], [3, { text: 'None listed' }], [0, { text: 'Not sold' }]]);
+  });
+
+  it('groups what nobody can sell by where it comes from', () => {
+    const from = (slot_id, source_location) => ({ ...slot(slot_id), source_location });
+    expect(bySource([from(0, 'Dungeon'), from(1, 'Trial'), from(2, 'Trial'), from(3)]).map(([place, pieces]) => [place, pieces.map(({ slot_id }) => slot_id)]))
+      .toEqual([['Trial', [1, 2]], ['Dungeon', [0]], ['Dungeon, trial or arena', [3]]]);
   });
 
   it('copies what is still to be bought', () => {

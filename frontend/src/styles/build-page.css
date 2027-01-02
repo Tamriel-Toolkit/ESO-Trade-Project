@@ -27,7 +27,10 @@
 .gear-piece-text { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
 .gear-piece-name { font-size: 18px; font-weight: 550; }
 .gear-piece small { font-size: 15px; color: var(--muted-foreground); }
-.gear-piece-status { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; color: var(--muted-foreground); }
+.gear-piece-status { display: grid; justify-items: end; font-size: 15px; line-height: 1.35; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.gear-piece-status > span { display: inline-flex; align-items: center; gap: 4px; }
+.gear-piece-status b { font-weight: 400; color: var(--muted-foreground); }
+.gear-piece-status .gold { font-weight: 600; color: var(--foreground); }
 .is-matched .gear-piece-status { color: var(--status-success); }
 .is-trait_mismatch .gear-piece-status { color: var(--status-warning); }
 .is-matched .gear-piece-text, .is-matched .item-slot img { opacity: .62; }

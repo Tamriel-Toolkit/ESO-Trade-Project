@@ -159,6 +159,22 @@ describe('build page', () => {
     expect(await screen.findByRole('checkbox', { name: /Ring 1/ })).not.toBeChecked();
   });
 
+  it('says on each missing piece what it costs, or where it comes from', async () => {
+    const robe = { ...item, slot_id: 2, slot_name: 'Chest', item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest' };
+    const hat = { ...item, slot_id: 0, slot_name: 'Head', item_name: 'Deadly Hat' };
+    mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item, robe, hat] } });
+    mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, status: 'trait_mismatch' }, { slot_id: 2, status: 'missing' }, { slot_id: 0, status: 'matched' }] });
+    deals(needed({}, offer()), needed({ slot_id: 2, item_name: 'Trial Robe', is_tradeable: 0, source_location: 'Trial - Cloudrest' }));
+    open();
+    const gear = within(await screen.findByRole('region', { name: 'Gear' }));
+    const row = name => gear.getByText(name).closest('summary');
+    await waitFor(() => expect(row('Deadly Ring')).toHaveTextContent(/Wrong trait.*from 900g/));
+    expect(row('Trial Robe')).toHaveTextContent('Not sold');
+    expect(row('Deadly Hat')).toHaveTextContent(/Worn$/);
+    await userEvent.click(gear.getByText('Trial Robe'));
+    expect(gear.getByText('Comes from').nextSibling).toHaveTextContent('Trial - Cloudrest');
+  });
+
   it('says when nothing is for sale, when everything is worn and when loading fails', async () => {
     deals(needed({}));
     const first = open();

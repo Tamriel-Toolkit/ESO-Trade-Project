@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Gold from "@/components/Gold";
-import { planShopping, shoppingText } from "@/lib/shopping";
+import { bySource, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { boughtSlots, saveBoughtSlots } from "@/lib/shoppingMemory";
 import { ItemSlot } from "./GearSheet";
@@ -72,6 +72,6 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, items
     {plan.notListed.length > 0 && <section className="shopping-rest"><h3>Not listed right now</h3>
       <ul>{plan.notListed.map(slot => <li key={slot.slot_id}><Link to={buildMarketplaceUrl({ ...itemAt.get(slot.slot_id), trait_name: "" }, server)}>{slot.item_name}</Link><small>{slot.slot_name}{slot.wanted_trait && `, ${slot.wanted_trait}`}</small></li>)}</ul></section>}
     {plan.notSold.length > 0 && <section className="shopping-rest"><h3>Can’t be bought</h3>
-      <ul>{plan.notSold.map(slot => <li key={slot.slot_id}><span>{slot.item_name}</span><small>{slot.source_location || "Dungeon, trial or arena"}</small></li>)}</ul></section>}
+      <ul>{bySource(plan.notSold).map(([place, pieces]) => <li key={place}><span>{place}</span><small>{pieces.map(slot => slot.item_name).join(", ")}</small></li>)}</ul></section>}
   </>;
 }

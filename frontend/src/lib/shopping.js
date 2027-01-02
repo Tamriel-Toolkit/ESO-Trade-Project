@@ -71,6 +71,23 @@ export function planShopping(slots, mode = 'cheapest') {
   };
 }
 
+/** What the gear list says about each piece still needed: its cheapest price, "None listed" or "Not sold". */
+export function pieceOffers(slots) {
+  const { picks } = planShopping(slots);
+  return new Map(slots.map(slot => [slot.slot_id, !slot.is_tradeable ? { text: 'Not sold' }
+    : picks.has(slot.slot_id) ? { price: picks.get(slot.slot_id).price, otherTrait: !picks.get(slot.slot_id).trait_matches } : { text: 'None listed' }]));
+}
+
+/** Pieces nobody can sell, by where they come from, the place with the most pieces first. */
+export function bySource(slots) {
+  const places = new Map();
+  for (const slot of slots) {
+    const place = slot.source_location || 'Dungeon, trial or arena';
+    places.set(place, [...(places.get(place) || []), slot]);
+  }
+  return [...places].sort((a, b) => b[1].length - a[1].length);
+}
+
 /** The list as plain text, for a notes app or a message to a friend. */
 export function shoppingText(title, plan, bought = new Set()) {
   const lines = plan.stops.map(stop => {
