@@ -40,7 +40,7 @@ export default function SettingsModal({ onClose, syncStatus, onOpenDevModal }) {
         <Choice label="Refresh results" value={settings.autoRefreshInterval} onChange={settings.setAutoRefreshInterval}
           options={[['off', 'Never'], ['15', 'Every 15 seconds'], ['30', 'Every 30 seconds'], ['60', 'Every minute']]} />
         <Choice label="Count as a deal" value={settings.defaultMinDealScore} onChange={settings.setDefaultMinDealScore}
-          options={['1.0', '1.2', '1.25', '1.5'].map(value => [value, dealLabel(value)])} />
+          options={['1.0', '1.2', '1.25', '1.5'].map(value => [value, dealLabel(value, '')])} />
         <p className="settings-status">{status === 'online' ? `Newest listing: ${syncStatus.latestScan || 'none yet'}`
           : status === 'checking' ? 'Checking the server…' : 'Can’t reach the server.'}</p>
         {user && <UploadKeys key={user.id} />}

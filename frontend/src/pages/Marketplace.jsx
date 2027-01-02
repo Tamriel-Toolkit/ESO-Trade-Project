@@ -153,6 +153,7 @@ export default function Marketplace() {
     const options = gearOptions(key, filters);
     return Object.keys(options).length > 0 && <MarketSelect label={label} empty="Any" value={filters[key]} options={options} onChange={value => updateFilters({ [key]: value })} />;
   }
+  const chipText = key => (key === "rarity" ? QUALITY[filters[key]] : key === "max_age" ? AGE[filters[key]] : ["slot", "weight", "weapon"].includes(key) ? filterLabel(filters[key]) : filters[key]);
   function clearField(key) {
     const patch = { [key]: "" };
     if (key === "category") Object.assign(patch, { subcategory: "", slot: "", weight: "", weapon: "" });
@@ -200,7 +201,7 @@ export default function Marketplace() {
       <div className="market-bar">
         <p className="market-status" role="status">{!supported ? "" : result ? `${result.total.toLocaleString()} ${result.total === 1 ? "listing" : "listings"}` : error ? "" : "Loading listings…"}</p>
         {(filterChips.length > 0 || filters.deals || filters.sort !== "newest") && <div className="market-chips" aria-label="Active filters">
-          {filterChips.map(([key, label]) => <button key={key} type="button" onClick={() => clearField(key)}>{label}: {key === "rarity" ? QUALITY[filters[key]] : key === "max_age" ? AGE[filters[key]] : ["slot", "weight", "weapon"].includes(key) ? filterLabel(filters[key]) : filters[key]}<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>)}
+          {filterChips.map(([key, label]) => <button key={key} type="button" onClick={() => clearField(key)}>{label}: {chipText(key)}<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>)}
           {filters.deals && <button type="button" onClick={() => updateFilters({ deals: false })}>Deals only<X size={12} aria-hidden="true" /><span className="sr-only">, remove filter</span></button>}
           <button type="button" className="market-link" onClick={reset}>Clear filters</button>
         </div>}
@@ -231,7 +232,7 @@ export default function Marketplace() {
       <MarketOfferDetails item={latestSelection || selected} changed={!latestSelection} onClose={() => setSelection(null)} /></RecoveryBoundary>}
     {savedPanel && userId && <div className="market-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setSavedPanel(""); }}>
       <section className="market-dialog" role="dialog" aria-modal="true" aria-label={savedPanel === "save" ? "Save this search" : "Saved searches"} ref={savedRef} tabIndex={-1}>
-        <SavedSearchesCard mode={savedPanel} user={user} searches={savedForUser.list} isLoading={savedForUser.loading} isMutating={mutating} error={savedForUser.error}
+        <SavedSearchesCard mode={savedPanel} suggestedName={[...filterChips.map(([key]) => chipText(key)), filters.deals && "deals"].filter(Boolean).join(", ")} user={user} searches={savedForUser.list} isLoading={savedForUser.loading} isMutating={mutating} error={savedForUser.error}
           onClose={() => setSavedPanel("")} onLogin={login} onApply={applySaved}
           onSave={name => changeSaved(() => createSavedSearch(name, savedMarketFilters(filters)), response => {
             setSaved(last => ({ userId, list: [response.saved_search, ...last.list] })); setSavedPanel("list");

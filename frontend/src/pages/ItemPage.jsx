@@ -98,11 +98,7 @@ export default function ItemPage() {
                 {chosen && <VariantPicker variants={variants} chosen={chosen} onChoose={choose} />}
                 <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => change("server", value)} />
               </div>
-              {chosen ? <>
-                <TypicalPrice item={chosen} />
-                <h3>Price history</h3>
-                <PriceGraph key={`${chosen.game_item_id}-${chosen.quality}-${chosen.trait_id}-${chosen.level}-${server}`} days={history} ignored={ignored} lines={lines} onLines={value => change("lines", linesToParam(value))} />
-              </> : <p className="market-detail-note">{variants.length ? "This combination hasn’t been seen for sale." : `Nobody has shared a listing for this item in ${SERVERS[server]} yet.`}
+              {chosen ? <TypicalPrice item={chosen} /> : <p className="market-detail-note">{variants.length ? "This combination hasn’t been seen for sale." : `Nobody has shared a listing for this item in ${SERVERS[server]} yet.`}
                 {variants.length > 0 && <> <button type="button" className="market-link" onClick={() => choose(variants[0])}>Show the most common one</button></>}</p>}
             </section>
           </div>
@@ -112,6 +108,10 @@ export default function ItemPage() {
               {total > listings.length && <p className="market-detail-note">The {listings.length} cheapest of {total}.</p>}</>
               : <p className="market-detail-note">None for sale right now. <Link className="market-link" to={requestUrl({ ...shown, item_name: item.item_name }, server)}>Request it from other players</Link></p>}
           </section>
+          {chosen && <section className="item-history" aria-labelledby="history-title">
+            <h2 id="history-title">Price history</h2>
+            <PriceGraph key={`${chosen.game_item_id}-${chosen.quality}-${chosen.trait_id}-${chosen.level}-${server}`} days={history} ignored={ignored} lines={lines} onLines={value => change("lines", linesToParam(value))} />
+          </section>}
           {builds.length > 0 && <section className="item-builds" aria-labelledby="builds-title">
             <h2 id="builds-title">Used in these builds</h2>
             <ul>{builds.map(build => <li key={build.id}><Link to={`/builds/${build.id}`}>{build.title}</Link><small>{[build.class === "All" ? "Any class" : build.class, build.role, slotLabel(build.slot_name)].join(", ")}</small></li>)}</ul>

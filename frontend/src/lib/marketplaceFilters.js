@@ -114,9 +114,9 @@ export function researchMarketplaceUrl(craftingType, equipmentType, trait, serve
 }
 
 // The threshold is the typical asking price divided by listing price; people read it as a discount.
-export function dealLabel(threshold) {
+export function dealLabel(threshold, orBetter = ' or better') {
   const percent = Math.round((1 - 1 / Number(threshold)) * 100);
-  return percent > 0 ? `${percent}% below typical or better` : 'Typical price or better';
+  return percent > 0 ? `${percent}% below typical${orBetter}` : `Typical price${orBetter}`;
 }
 
 /** The page for an item in one trait, quality and level. Takes a listing or a variant. */

@@ -1,15 +1,15 @@
 import { useId, useState } from "react";
 import { Pin, Trash2, X } from "lucide-react";
 
-export default function SavedSearchesCard({ mode, searches, isLoading, isMutating, error, onSave, onApply, onTogglePin, onDelete, onClose }) {
-  const [name, setName] = useState("");
+export default function SavedSearchesCard({ mode, suggestedName = "", searches, isLoading, isMutating, error, onSave, onApply, onTogglePin, onDelete, onClose }) {
+  const [name, setName] = useState(suggestedName.slice(0, 80));
   const id = useId();
   return <div className="market-saved">
     <div className="market-dialog-heading"><h2>{mode === "save" ? "Save this search" : "Saved searches"}</h2>
       {onClose && <button type="button" className="market-icon-button" aria-label="Close saved searches" onClick={onClose}><X size={19} /></button>}</div>
     {mode !== "list" && <form onSubmit={async event => { event.preventDefault(); if (await onSave(name.trim())) setName(""); }}>
       <label className="market-field" htmlFor={id}><span>Search name</span></label>
-      <input id={id} className="market-input" value={name} onChange={event => setName(event.target.value)} maxLength={80} required />
+      <input id={id} className="market-input" value={name} onChange={event => setName(event.target.value)} onFocus={event => event.target.select()} maxLength={80} required />
       <button type="submit" className="market-secondary" disabled={isMutating || !name.trim()}>Save search</button>
     </form>}
     {error && <p role="alert">{error}</p>}
