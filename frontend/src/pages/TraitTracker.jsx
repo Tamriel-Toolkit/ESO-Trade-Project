@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import { PlaceholderRows } from "@/components/Results";
 import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
 import SignInFirst from "@/components/SignInFirst";
@@ -98,7 +99,7 @@ export function TraitTracker() {
           <button className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
           : characters && !characters.length ? <div className="market-message"><h2>No characters yet</h2><p>Research comes from the game, together with your characters.</p>
             <Link to="/characters" className="market-secondary character-sign-in">Add your characters</Link></div>
-            : !research ? <p role="status" className="market-status">Loading research…</p> : <>
+            : !research ? <><p role="status" className="market-status">Loading research…</p><PlaceholderRows /></> : <>
               <section className="market-controls character-filters" aria-label="Character and server">
                 <MarketSelect label="Character" value={String(selected.id)} options={Object.fromEntries(characters.map(character => [character.id, character.name]))} onChange={character => update({ character })} />
                 <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => update({ server: value })} />

@@ -116,6 +116,14 @@ a.row-open { display: inline-flex; align-items: center; }
 .placeholder-rows i { width: 42px; height: 42px; border: 1px solid var(--border); background: var(--surface-subtle); }
 .placeholder-rows b { height: 10px; max-width: 220px; background: var(--surface-elevated); }
 .placeholder-rows li:nth-child(even) b { max-width: 150px; }
+.placeholder-page { animation: appear .2s .15s backwards; }
+.placeholder-heading { min-height: 92px; }
+.placeholder-page .item-slot::after { content: none; }
+.placeholder-page .gear-piece { border-color: var(--border); }
+.placeholder-lines { display: grid; gap: 12px; padding-block: 6px; }
+.placeholder-lines b { height: 10px; max-width: 75%; background: var(--surface-elevated); }
+.placeholder-lines b:nth-child(even) { max-width: 50%; }
+.item-card .placeholder-lines b { width: 75%; margin-inline: auto; }
 @keyframes appear { from { opacity: 0; } }
 .market-pager { justify-content: center; gap: 18px; margin-block: 22px; font-size: 16px; }
 .market-pager button:disabled { opacity: .45; cursor: default; }

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { fetchSetMarket } from "@/api/api";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import PagePlaceholder from "@/components/PagePlaceholder";
 import { useTitle } from "@/hooks/useTitle";
 import Missing from "@/components/Missing";
 import Gold from "@/components/Gold";
@@ -84,7 +85,7 @@ export default function SetPage() {
       {error === "Set not found." ? <Missing key={setName} title="No set with that name" text="Check the spelling, or search for a piece of it." words={setName} />
         : error ? <div role="alert" className="market-message"><h1>Couldn’t open this set</h1><p>{error}</p>
           <button type="button" className="market-secondary" onClick={() => { setState({}); setAttempt(value => value + 1); }}>Try again</button></div>
-        : !set ? <p role="status">Loading set…</p> : <>
+        : !set ? <PagePlaceholder shape="set">Loading set…</PagePlaceholder> : <>
           <header className="set-heading">
             <div><h1>{set.name}</h1>
               <p>{NAMED.includes(set.category) && `${set.category} set. `}{set.is_tradeable ? "Can be bought." : "Can’t be bought. Comes from:"} {set.source}</p></div>

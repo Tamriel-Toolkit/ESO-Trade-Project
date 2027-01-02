@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { fetchItemMarket } from "@/api/api";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
+import PagePlaceholder from "@/components/PagePlaceholder";
 import { useTitle } from "@/hooks/useTitle";
 import Missing from "@/components/Missing";
 import { useTint } from "@/components/Backdrop";
@@ -83,7 +84,7 @@ export default function ItemPage() {
       {error === "Item not found." && !loading ? <Missing title="No such item" text="The link may be wrong. Search for the item by name." />
         : error && !loading ? <div role="alert" className="market-message"><h1>Couldn’t open this item</h1><p>{error}</p>
         <button type="button" className="market-secondary" onClick={() => { setState({}); setAttempt(value => value + 1); }}>Try again</button></div>
-        : !item ? <p role="status">Loading item…</p> : <div className="item-columns" aria-busy={loading}>
+        : !item ? <PagePlaceholder shape="item">Loading item…</PagePlaceholder> : <div className="item-columns" aria-busy={loading}>
           <section className="item-card" aria-labelledby="item-name">
             <ItemSlot item={shown} size="large" />
             <p>{[item.item_subcategory || item.item_category, shown.level > 0 && `Item level ${shown.level}`].filter(Boolean).join(", ")}</p>

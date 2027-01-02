@@ -4,8 +4,8 @@ import { changeGameAccount, fetchGameAccounts, restoreCharacter } from '@/api/ap
 const people = count => `${count} ${count === 1 ? 'character' : 'characters'}`;
 const SERVERS = { NA: 'North America', EU: 'Europe' };
 
-/** ESO accounts the uploader found, around the character list. `setup` shows when there is nothing to list or confirm. Nothing from one appears on the site until its owner adds it here. */
-export function GameAccounts({ version, onChange, setup, children }) {
+/** ESO accounts the uploader found, around the character list. `setup` shows when there is nothing to list or confirm. When the list itself has `failed`, that is the only error shown. Nothing from one appears on the site until its owner adds it here. */
+export function GameAccounts({ version, onChange, failed, setup, children }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export function GameAccounts({ version, onChange, setup, children }) {
     else setError(result.error);
     setBusy(false);
   };
-  if (!data) return <>{error && <p role="alert" className="game-account-error">{error}</p>}{setup || children}</>;
+  if (!data) return <>{error && !failed && <p role="alert" className="game-account-error">{error}</p>}{setup || children}</>;
   const waiting = data.accounts.some(account => account.status === 'waiting');
   const linked = data.accounts.filter(account => account.status === 'linked');
   const name = account => `${account.account_name} (${SERVERS[account.server]})`;

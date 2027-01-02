@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
+import { PlaceholderRows } from "@/components/Results";
 import { useTitle } from "@/hooks/useTitle";
 import { useAuth } from "@/context/AuthContext";
 import SignInFirst from "@/components/SignInFirst";
@@ -70,7 +71,7 @@ export default function CharacterManager() {
         {user && <Link to="/traits" className="market-link">Trait research</Link>}
       </div>
       {!user ? <SignInFirst title="Sign in to see your characters">They come from the game, with their gear and trait research.</SignInFirst> : <>
-        <GameAccounts version={version} onChange={changed} setup={characters && !characters.length && !error && <AddCharacters onReturn={look} />}>
+        <GameAccounts version={version} failed={Boolean(error)} onChange={changed} setup={characters && !characters.length && !error && <AddCharacters onReturn={look} />}>
         {characters?.length > 1 && <section className="market-controls character-filters" aria-label="Filter characters">
           <MarketSelect label="Class" empty="Any" value={filters.class} options={CLASSES} onChange={value => setFilters({ ...filters, class: value })} />
           <MarketSelect label="Alliance" empty="Any" value={filters.alliance} options={ALLIANCES} onChange={alliance => setFilters({ ...filters, alliance })} />
@@ -79,6 +80,7 @@ export default function CharacterManager() {
           <p className="market-status" role="status">{characters ? `${shown.length} ${shown.length === 1 ? "character" : "characters"}` : error ? "" : "Loading characters…"}</p>
           {filtered && <button type="button" className="market-link" onClick={() => setFilters({ class: "", alliance: "" })}>Clear filters</button>}
         </div>
+        {!characters && !error && <PlaceholderRows count={4} />}
         {error && <div role="alert" className="market-message"><h2>{characters ? "That didn’t work" : "Couldn’t load your characters"}</h2><p>{error}</p>
           <button className="market-secondary" onClick={load}>Try again</button></div>}
         {characters && (shown.length ? <ul className="character-list" aria-label="Characters">{shown.map(character => <li key={character.id} style={{ "--class": classColor(character.class) && `var(--${classColor(character.class)})` }}>
