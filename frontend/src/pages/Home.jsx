@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { lastShopping } from '../lib/shoppingMemory';
 import { itemUrl } from '../lib/marketplaceFilters';
 import Gold from '../components/Gold';
+import ClassEmblem from '../components/ClassEmblem';
 import { ItemSlot } from '../components/builds/GearSheet';
 import { BuildCost, useBuildCosts } from '../components/builds/BuildCost';
 import { GearStrip } from '../components/builds/PieceCount';
@@ -57,7 +58,7 @@ function GearShopping() {
     {characters.length > 0 && <p className="home-characters">Start with {characters.slice(0, 6).map(({ id, name }) => <Link key={id} to={`/characters/${id}`}>{name}</Link>)}</p>}
     <ul className="home-builds">{builds.map(build => <li key={build.id}>
       <Link to={`/builds/${build.id}`}>{build.title}</Link>
-      <small>{build.class === 'All' ? 'Any class' : build.class}, {build.role}</small>
+      <small><ClassEmblem name={build.class} />{build.class === 'All' ? 'Any class' : build.class}, {build.role}</small>
       <small>{costs[build.id] ? <BuildCost cost={costs[build.id]} /> : `${build.tradeable_items} of ${build.total_items} pieces can be bought`}</small>
       <GearStrip pieces={build.pieces} />
     </li>)}</ul>

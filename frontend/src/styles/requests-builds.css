@@ -4,7 +4,8 @@
 .market-table.is-builds td { padding-block: 8px; }
 .market-table .cell-build { width: 39%; }
 .market-table .cell-build a { font: 400 21px/1.25 var(--title); }
-.market-table :is(.cell-class, .cell-role) { width: 10%; }
+.market-table .cell-class { width: 13%; }
+.market-table .cell-role { width: 10%; }
 .market-table .cell-author { width: 8%; }
 .market-table .cell-cost { width: 14%; color: var(--muted-foreground); }
 :is(.market-table .cell-cost, .home-builds small, .closest-builds small) b { color: var(--foreground); font-weight: 600; }
@@ -54,11 +55,11 @@
 @media (max-width: 1000px) {
   .market-controls.is-short { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .market-table:is(.is-builds, .is-requests) :is(.cell-sets, .cell-type) { display: none; }
-  .market-table.is-builds :is(.cell-class, .cell-role) { width: 13%; }
+  .market-table.is-builds :is(.cell-class, .cell-role) { width: 14%; }
 }
 @media (max-width: 900px) {
   .market-table:is(.is-builds, .is-requests) tbody td[class] { width: auto; padding: 0; }
-  .market-table.is-builds tbody tr { grid-template-columns: auto minmax(0, 1fr); column-gap: 0; padding-left: 0; }
+  .market-table.is-builds tbody tr { grid-template-columns: auto minmax(0, 1fr); column-gap: 0; padding-left: 8px; }
   .market-table.is-builds tbody td.cell-class::after { content: ',\00a0'; }
   .market-table:is(.is-builds, .is-requests) tbody td:is(.cell-build, .cell-class, .cell-role, .cell-status, .cell-seen) { display: block; padding: 0; }
   .market-table.is-builds tbody td.cell-build { grid-column: 1 / -1; }
