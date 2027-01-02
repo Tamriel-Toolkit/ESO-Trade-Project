@@ -183,7 +183,8 @@ function addPriceChangeRoutes(app, { dbAll, traitNames, cleanName }) {
                 // A failed look is not kept.
                 found.result.catch(() => { if (kept[server] === found) delete kept[server]; });
             }
-            res.json({ success: true, server, ...await kept[server].result });
+            const result = await kept[server].result;
+            res.set('Cache-Control', 'private, max-age=300').json({ success: true, server, ...result });
         } catch (err) {
             console.error('Error comparing prices:', err.message);
             res.status(500).json({ error: 'Couldn’t compare prices.' });

@@ -187,12 +187,17 @@ test('price changes compare this week with the three weeks before', async t => {
     await add(910004, 'Rare Dust', five(100), [300, 300]);
     await add(910005, 'Cheap Jute', five(2), five(9));
     await add(910006, 'Other Server', five(100), five(900), { server: 'EU' });
-    const { up, down } = await (await fetch(`${base}/api/price-changes`)).json();
+    const answer = await fetch(`${base}/api/price-changes`);
+    assert.equal(answer.headers.get('cache-control'), 'private, max-age=300', 'browsers ask again after five minutes');
+    const { up, down } = await answer.json();
     assert.deepEqual(up.map(item => [item.item_name, item.was, item.price, item.change]), [['Rising Ore', 100, 150, 0.5]], 'one absurd price changes nothing');
     assert.deepEqual(down.map(item => [item.item_name, item.change, item.days.length]), [['Falling Wax', -0.5, 10]]);
     assert.ok(up[0].days.every((day, index, all) => !index || day.day > all[index - 1].day));
     assert.deepEqual((await (await fetch(`${base}/api/price-changes?server=EU`)).json()).up.map(item => item.item_name), ['Other Server']);
-    assert.equal((await fetch(`${base}/api/price-changes?server=XX`)).status, 400);
+    const refused = await fetch(`${base}/api/price-changes?server=XX`);
+    assert.deepEqual([refused.status, refused.headers.get('cache-control')], [400, null], 'a failure is not kept');
+    const categories = await fetch(`${base}/api/taxonomy`);
+    assert.deepEqual([categories.status, categories.headers.get('cache-control')], [200, 'private, max-age=300']);
 });
 
 test('closest names forgive a letter or two, and short words have to be right', () => {
