@@ -192,3 +192,28 @@ test('costs refuse bad requests and other people\'s characters', async t => {
     assert.deepEqual([response.status, response.headers.get('cache-control')], [200, 'private, no-store']);
     assert.deepEqual((await (await fetch(`${base}/api/build-costs?ids=999999`)).json()).costs, {});
 });
+
+test('a new build gets the right piece for every slot, or none', async t => {
+    const { sandbox, base, sell } = await fixture(t);
+    await query(sandbox.dbPath, `UPDATE items SET metadata = json_set(metadata, '$.set.name', set_name) WHERE game_item_id BETWEEN 700001 AND 700009`);
+    const { headers } = await signIn(base, { user_id: 1 });
+    const piece = (slot_id, slot_name, kind) => ({ slot_id, slot_name, set_name: SET, trait_name: 'Divines', is_tradeable: 1, ...kind });
+    const response = await fetch(`${base}/api/builds`, { method: 'POST', headers: headers('/api/builds'), body: JSON.stringify({ title: 'Every slot', class: 'Templar', role: 'Tank', items: [
+        piece(0, 'Head', { armor_weight: 'Light' }), piece(3, 'Shoulders', { armor_weight: 'Light' }),
+        piece(11, 'Ring 2'), piece(1, 'Neck'), piece(12, 'Main Hand 2', { weapon_type: 'Greatsword' }), piece(13, 'Off Hand 2', { weapon_type: 'Dagger' }), piece(5, 'Off Hand 1', { weapon_type: 'Shield' }),
+    ] }) });
+    const created = await response.json();
+    assert.ok(response.ok, JSON.stringify(created));
+    const id = created.build_id;
+    const saved = await query(sandbox.dbPath, 'SELECT item_name, game_item_id FROM build_items WHERE build_id = ? ORDER BY rowid', [id]);
+    assert.deepEqual(saved.map(row => [row.item_name, row.game_item_id]), [
+        ['Test Hat', 700002], [`${SET} Shoulders`, null], ['Test Ring', 700005], [`${SET} Neck`, null],
+        ['Test Greatsword', 700007], ['Test Dagger', 700006], [`${SET} Shield`, null],
+    ]);
+    const medium = await (await fetch(`${base}/api/sets/resolve-item?set=${encodeURIComponent(SET)}&slot_id=0&weight=Medium`)).json();
+    assert.deepEqual([medium.item_name, medium.game_item_id], ['Test Helmet', 700001]);
+    // Nobody is sent to buy a ring for an empty neck.
+    await sell([[700005, 1000, 18]]);
+    const { deals_by_slot: slots } = await (await fetch(`${base}/api/builds/${id}/deals`)).json();
+    assert.deepEqual(slots.filter(slot => slot.listings.length).map(slot => slot.slot_name), ['Ring 2']);
+});

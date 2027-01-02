@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const dotenv = require("dotenv");
 const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLike, wordsMatch, searchWords } = require('./marketplace_filters');
-const { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchingItems, traitIds, traitName } = require('./build_gear');
+const { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchingItems, setToFind, traitIds, traitName } = require('./build_gear');
 const { addItemMarketRoutes, addSuggestionRoutes, addSetMarketRoutes } = require('./item_market');
 const { addSharePages } = require('./share_pages');
 const { dropUnmentionedRows, ensureResearchRows, findResearchListings } = require('./trait_research');
@@ -1227,7 +1227,7 @@ addSuggestionRoutes(app, { dbAll, cleanName: cleanEsoItemName, findSets: () => a
 const findSet = name => allEsoSets.find(set => set.name.toLowerCase() === name.trim().toLowerCase());
 addSharePages(app, { dbGet, dbAll, notSuspended, cleanName: cleanEsoItemName, findSet, siteUrl: process.env.FRONTEND_URL || "http://localhost:5173" });
 
-addSetMarketRoutes(app, { dbAll, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName, findSet });
+const piecesOf = addSetMarketRoutes(app, { dbAll, notSuspended, traitNames: ESO_TRAIT_ID_TO_NAME, cleanName: cleanEsoItemName, findSet });
 
 /**
  * GET /api/market/listings
@@ -2234,236 +2234,31 @@ const SAFE_SLOT_DEFAULTS = {
     21: "https://esoicons.uesp.net/esoui/art/icons/gear_breton_dagger_d.png"
 };
 
-const WEIGHT_SLOT_KEYWORDS = {
-    0: { // Head
-        Light: ["hat", "cap", "hood", "cowl"],
-        Medium: ["helmet", "mask", "visage", "gaze", "cowl", "head"],
-        Heavy: ["helm", "great helm"]
-    },
-    3: { // Shoulders
-        Light: ["epaulet", "mantle", "shawl"],
-        Medium: ["arm cop", "spaulder", "shoulder"],
-        Heavy: ["pauldron"]
-    },
-    2: { // Chest
-        Light: ["jerkin", "robe", "tunic", "vest", "shirt"],
-        Medium: ["jack", "harness", "chest"],
-        Heavy: ["cuirass", "breastplate", "mail"]
-    },
-    16: { // Hands
-        Light: ["glove", "mitts"],
-        Medium: ["bracer", "touch", "hands"],
-        Heavy: ["gauntlet"]
-    },
-    6: { // Waist
-        Light: ["sash", "cord"],
-        Medium: ["belt", "strap", "waist"],
-        Heavy: ["girdle", "cincture"]
-    },
-    7: { // Legs
-        Light: ["breeche", "pants", "trousers", "skirt"],
-        Medium: ["guard", "chausse", "legs"],
-        Heavy: ["greave", "poleyn"]
-    },
-    8: { // Feet
-        Light: ["shoe", "sandals"],
-        Medium: ["boot", "feet"],
-        Heavy: ["sabaton"]
-    }
-};
-
-const WEAPON_KEYWORDS = {
-    "Dagger": ["dagger"],
-    "Sword": ["sword"],
-    "Axe": ["axe"],
-    "Mace": ["mace", "hammer"],
-    "Bow": ["bow"],
-    "Inferno Staff": ["inferno staff", "fire staff", "staff"],
-    "Lightning Staff": ["lightning staff", "shock staff", "staff"],
-    "Ice Staff": ["ice staff", "frost staff", "staff"],
-    "Restoration Staff": ["restoration staff", "healing staff", "staff"],
-    "Greatsword": ["greatsword", "2hsword"],
-    "Battleaxe": ["battle axe", "battleaxe", "2haxe"],
-    "Maul": ["maul", "2hhammer"],
-    "Shield": ["shield"]
-};
-
-function getSetSearchTokens(setName) {
-    if (!setName) return [];
-    const clean = setName.replace(/Perfected /gi, "").trim();
-    const tokens = [clean];
-    const suffixes = [/'s Art/gi, /'s Blessing/gi, / Strike/gi, /'s Wrath/gi, /'s Torment/gi, / Touch/gi, / Legacy/gi, /'s Sorrow/gi, / Set/gi];
-    for (const s of suffixes) {
-        const stripped = clean.replace(s, "").trim();
-        if (stripped && stripped !== clean) {
-            tokens.push(stripped);
-        }
-    }
-    for (const t of [...tokens]) {
-        const noQuote = t.replace(/['’]/g, "");
-        if (!tokens.includes(noQuote)) tokens.push(noQuote);
-    }
-    return tokens;
-}
-
-async function resolveSetSlotItem(setName, slotId, slotName, armorWeight = "Medium", weaponType = "Dagger", providedItemName, providedIcon, all = dbAll) {
+/** The name, art and number of a set's piece for one slot. Names no exact item when the catalog doesn't have it. */
+async function resolveSetSlotItem(setName, slotId, slotName, armorWeight = "Medium", weaponType = "Dagger", providedItemName, providedIcon) {
     const defaultIcon = SAFE_SLOT_DEFAULTS[slotId] || SAFE_SLOT_DEFAULTS[0];
-
     if (providedIcon && typeof providedIcon === "string" && providedIcon.startsWith("http") && !providedIcon.includes("quest_container")) {
-        return {
-            itemName: providedItemName || `${setName || 'Custom'} ${slotName}`,
-            itemIcon: providedIcon.replace(".dds", ".png"),
-            gameItemId: null,
-            effectiveWeight: armorWeight
-        };
+        return { itemName: providedItemName || `${setName || "Custom"} ${slotName}`, itemIcon: providedIcon.replace(".dds", ".png"), gameItemId: null, effectiveWeight: armorWeight };
     }
-
-    if (!setName) {
-        return {
-            itemName: providedItemName || slotName,
-            itemIcon: defaultIcon,
-            gameItemId: null,
-            effectiveWeight: armorWeight
-        };
-    }
+    if (!setName) return { itemName: providedItemName || slotName, itemIcon: defaultIcon, gameItemId: null, effectiveWeight: armorWeight };
 
     const allowedWeights = setWeightsMap[setName] || ["Light", "Medium", "Heavy"];
     const effectiveWeight = allowedWeights.includes(armorWeight) ? armorWeight : (allowedWeights[0] || "Medium");
-    const tokens = getSetSearchTokens(setName);
-
+    const wanted = { slot_id: slotId, armor_weight: effectiveWeight, weapon_type: weaponType };
     try {
-        let matchingItems = [];
-        for (const token of tokens) {
-            const rows = await all(`
-                SELECT game_item_id, name, icon_url
-                FROM items
-                WHERE (LOWER(name) LIKE ? OR LOWER(metadata) LIKE ?)
-                  AND icon_url IS NOT NULL
-                  AND icon_url NOT LIKE '%quest_container%'
-                  AND icon_url NOT LIKE '%crate%'
-                  AND icon_url NOT LIKE '%quest_letter%'
-                  AND icon_url NOT LIKE '%station%'
-                LIMIT 60;
-            `, [`%${token.toLowerCase()}%`, `%${token.toLowerCase()}%`]);
-
-            if (rows.length > 0) {
-                matchingItems = rows;
-                break;
+        // A perfected piece may only be known under the set's plain name.
+        for (const name of new Set([setName, setToFind({ set_name: setName })])) {
+            const piece = (await piecesOf(name)).find(item => fitsSlot(wanted, item));
+            if (piece) {
+                const art = piece.item_icon && !piece.item_icon.includes("quest_container") ? piece.item_icon : defaultIcon;
+                return { itemName: piece.item_name, itemIcon: art.replace(".dds", ".png"), gameItemId: piece.game_item_id, effectiveWeight };
             }
-        }
-
-        // Armor slots with weight
-        if (WEIGHT_SLOT_KEYWORDS[slotId]) {
-            const weightKws = WEIGHT_SLOT_KEYWORDS[slotId][effectiveWeight] || WEIGHT_SLOT_KEYWORDS[slotId]["Medium"] || [];
-            for (const kw of weightKws) {
-                for (const it of matchingItems) {
-                    if (it.name.toLowerCase().includes(kw)) {
-                        return {
-                            itemName: it.name,
-                            itemIcon: (it.icon_url || defaultIcon).replace(".dds", ".png"),
-                            gameItemId: it.game_item_id,
-                            effectiveWeight
-                        };
-                    }
-                }
-            }
-            // General slot fallback
-            for (const w of Object.keys(WEIGHT_SLOT_KEYWORDS[slotId])) {
-                for (const kw of WEIGHT_SLOT_KEYWORDS[slotId][w]) {
-                    for (const it of matchingItems) {
-                        if (it.name.toLowerCase().includes(kw)) {
-                            return {
-                                itemName: it.name,
-                                itemIcon: (it.icon_url || defaultIcon).replace(".dds", ".png"),
-                                gameItemId: it.game_item_id,
-                                effectiveWeight
-                            };
-                        }
-                    }
-                }
-            }
-        }
-
-        // Weapon slots with weaponType
-        if ([4, 5, 12, 20, 21].includes(slotId)) {
-            const wpnKws = WEAPON_KEYWORDS[weaponType] || WEAPON_KEYWORDS["Dagger"] || ["dagger"];
-            for (const kw of wpnKws) {
-                for (const it of matchingItems) {
-                    if (it.name.toLowerCase().includes(kw)) {
-                        return {
-                            itemName: it.name,
-                            itemIcon: (it.icon_url || defaultIcon).replace(".dds", ".png"),
-                            gameItemId: it.game_item_id,
-                            effectiveWeight
-                        };
-                    }
-                }
-            }
-            for (const wpn of Object.keys(WEAPON_KEYWORDS)) {
-                for (const kw of WEAPON_KEYWORDS[wpn]) {
-                    for (const it of matchingItems) {
-                        if (it.name.toLowerCase().includes(kw)) {
-                            return {
-                                itemName: it.name,
-                                itemIcon: (it.icon_url || defaultIcon).replace(".dds", ".png"),
-                                gameItemId: it.game_item_id,
-                                effectiveWeight
-                            };
-                        }
-                    }
-                }
-            }
-        }
-
-        // Jewelry slots
-        if (slotId === 1) {
-            const neckKws = ["necklace", "amulet", "pendant", "choker", "collar", "talisman", "chain", "beads"];
-            for (const kw of neckKws) {
-                for (const it of matchingItems) {
-                    if (it.name.toLowerCase().includes(kw)) {
-                        return {
-                            itemName: it.name,
-                            itemIcon: (it.icon_url || defaultIcon).replace(".dds", ".png"),
-                            gameItemId: it.game_item_id,
-                            effectiveWeight
-                        };
-                    }
-                }
-            }
-        } else if ([9, 10, 11].includes(slotId)) {
-            const ringKws = ["ring", "band", "loop", "signet"];
-            for (const kw of ringKws) {
-                for (const it of matchingItems) {
-                    if (it.name.toLowerCase().includes(kw)) {
-                        return {
-                            itemName: it.name,
-                            itemIcon: (it.icon_url || defaultIcon).replace(".dds", ".png"),
-                            gameItemId: it.game_item_id,
-                            effectiveWeight
-                        };
-                    }
-                }
-            }
-        }
-
-        if (matchingItems.length > 0) {
-            return {
-                itemName: matchingItems[0].name,
-                itemIcon: (matchingItems[0].icon_url || defaultIcon).replace(".dds", ".png"),
-                gameItemId: matchingItems[0].game_item_id,
-                effectiveWeight
-            };
         }
     } catch (e) {
         console.error("Error resolving set slot item:", e.message);
     }
-
-    return {
-        itemName: providedItemName || `${setName} ${slotName}`,
-        itemIcon: defaultIcon,
-        gameItemId: null,
-        effectiveWeight
-    };
+    const kind = [4, 5, 12, 13, 20, 21].includes(slotId) ? weaponType : slotName.replace(/ \d$/, "");
+    return { itemName: providedItemName || `${setName} ${kind}`, itemIcon: defaultIcon, gameItemId: null, effectiveWeight };
 }
 
 /**
@@ -2585,7 +2380,11 @@ app.post("/api/builds", async (req, res) => {
     }
 
     try {
-        const buildId = await withTransaction(dbPath, async (run, get, all) => {
+        // Looked up first, so reading the catalog never holds up other writes.
+        const pieces = [];
+        for (const it of items) pieces.push(await resolveSetSlotItem(it.set_name, it.slot_id ?? 0, it.slot_name || "Slot", it.armor_weight || "Medium", it.weapon_type || "Dagger", it.item_name, it.item_icon));
+
+        const buildId = await withTransaction(dbPath, async (run, get) => {
             const user = await get(`SELECT username FROM users WHERE id = ?;`, [userId]);
             const authorName = user ? `@${user.username}` : "Unknown";
 
@@ -2600,14 +2399,13 @@ app.post("/api/builds", async (req, res) => {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 `;
 
-                for (const it of items) {
+                for (const [index, it] of items.entries()) {
                     const slotId = it.slot_id !== undefined ? it.slot_id : 0;
                     const slotName = it.slot_name || "Slot";
                     const armorWeight = it.armor_weight || "Medium";
                     const weaponType = it.weapon_type || "Dagger";
 
-                    // Intelligently resolve authentic name, game_item_id, and icon
-                    const resolved = await resolveSetSlotItem(it.set_name, slotId, slotName, armorWeight, weaponType, it.item_name, it.item_icon, all);
+                    const resolved = pieces[index];
 
                     await run(insertItemSql, [
                         buildId,
