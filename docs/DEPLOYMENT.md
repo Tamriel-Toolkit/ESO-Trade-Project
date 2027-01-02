@@ -184,3 +184,7 @@ The backend applies multi-tier IP rate limits via `express-rate-limit` based on 
    - Purpose: Protects SQLite transactional write pipelines from ingestion storms.
 
 When `TRUST_PROXY` is configured correctly, rate limits apply to the genuine client's IP address rather than the reverse proxy's address.
+
+## Link previews
+
+Apps such as Discord don't run scripts, so Caddy sends their requests for a build, item or set to `/api/share/...`, which answers with a small page holding the name, a summary and a picture. Everyone else gets the website. The list of apps is in `deploy/Caddyfile`. To see a preview page, run `curl -A Discordbot https://your-address/builds/1`.

@@ -39,6 +39,7 @@ const SANDBOX_FILES = [
     'trait_research.js',
     'item_market.js',
     'close_names.js',
+    'share_pages.js',
     'eso_sets.json',
     'set_weights.json',
 ];
