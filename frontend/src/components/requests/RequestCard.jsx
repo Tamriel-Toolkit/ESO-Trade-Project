@@ -73,6 +73,7 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
   const isOwner = Boolean(currentUser) && currentUser.id === request.user_id;
   const isClaimer = Boolean(currentUser) && currentUser.id === request.claimed_by_user_id;
   const amount = `${request.quantity > 1 ? `${request.quantity}x ` : ""}${request.item_name || "Item"}`;
+  const title = `${request.quantity > 1 ? `${request.quantity.toLocaleString()} × ` : ""}${request.item_name || "Item"}`;
   const total = gold(totalOffer(request));
   const whisper = `/w ${request.buyer_display_handle} Hello! I can fulfill your ${request.request_type === "CRAFTING" ? "crafting order" : "WTB request"} for ${amount} (${total} C.O.D.).`;
   const note = `${amount}${request.set_name ? ` (${request.set_name})` : ""} - Requested on ESO Marketplace`;
@@ -83,7 +84,7 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
     <div className="request-item">
       <span className="market-art">{request.icon_url && <img src={getEsoIconUrl(request.icon_url)} alt={request.item_name} onError={event => { event.target.style.display = "none"; }} />}</span>
       <div>
-        <h2 className={`quality-${request.quality || 1}`}>{detailsFrom ? <Link to={`/requests/${request.id}`} state={place(detailsFrom)}>{amount}</Link> : amount}</h2>
+        <h2 className={`quality-${request.quality || 1}`}>{detailsFrom ? <Link to={`/requests/${request.id}`} state={place(detailsFrom)}>{title}</Link> : title}</h2>
         <ul className="request-specs">{requestSpecs(request).map(spec => <li key={spec}>{spec}</li>)}</ul>
       </div>
     </div>

@@ -86,6 +86,7 @@ describe('request-card role and value parity', () => {
     card({ request: { ...request, quantity: 2 }, currentUser: { id: 3 } });
     expect(screen.getByText('140,000')).toHaveTextContent('140,000g');
     expect(screen.getByText('70,000').parentElement).toHaveTextContent('70,000g each');
+    expect(screen.getByRole('heading', { name: '2 × Jade General’s Helm' })).toBeVisible();
     expect(screen.getByText('CP 160')).toBeVisible();
     expect(screen.getByText('Trait: Divines')).toBeVisible();
     expect(new URL(screen.getByRole('img').src).pathname).toBe('/api/icons/gear_breton_light_head_a.png');
@@ -131,12 +132,17 @@ describe('request-card role and value parity', () => {
 
 describe('request workflow parity', () => {
   it('starts with open requests and sends every filter, sort and page to the server', async () => {
-    mocks.fetchTradeRequests.mockResolvedValue({ requests: [request], total: 60 });
+    mocks.fetchTradeRequests.mockResolvedValue({ requests: [request, { ...request, id: 2, item_name: 'Kuta', quantity: 1200 }], total: 60 });
     render(<MemoryRouter><RequestBoard /></MemoryRouter>);
     const row = (await screen.findByRole('link', { name: request.item_name })).closest('tr');
     expect(mocks.fetchTradeRequests.mock.lastCall[0]).toMatchObject({ status: 'OPEN', server: 'NA', limit: 25, offset: 0 });
     expect(row).toHaveTextContent('Legendary, Set: Green Pact, Trait: Divines, Style: Any Style, CP 160');
     expect(within(row).getAllByText('70,000')).toHaveLength(2);
+    // One item shows its price once on a phone; more show the total for how many.
+    expect(row).toHaveClass('is-single');
+    const many = screen.getByRole('link', { name: 'Kuta' }).closest('tr');
+    expect(many).not.toHaveClass('is-single');
+    expect(many.querySelector('.cell-total')).toHaveAttribute('data-quantity', '1,200');
     expect(within(row).queryByRole('button')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
     for (const [label, value] of [['Type', 'CRAFTING'], ['Category', 'Apparel'], ['Status', 'IN_PROGRESS'], ['Sort', 'gold_desc']]) {

@@ -27,7 +27,7 @@ const SORTS = { ...REQUEST_SORTS, quality_desc: "Highest quality" };
 
 function RequestRow({ request, location, onOpen }) {
   const id = `request-${request.id}`;
-  return <tr role="row">
+  return <tr role="row" className={request.quantity > 1 ? undefined : "is-single"}>
     <td role="cell" className="cell-item">
       <span className="market-art" aria-hidden="true">{request.icon_url && <img src={getEsoIconUrl(request.icon_url)} alt="" loading="lazy" onError={event => { event.target.style.display = "none"; }} />}</span>
       <Link id={id} className={`row-open quality-${request.quality || 1}`} to={`/requests/${request.id}`} onClick={() => onOpen(id)}
@@ -37,7 +37,7 @@ function RequestRow({ request, location, onOpen }) {
     <td role="cell" className="cell-type">{TYPE[request.request_type]}</td>
     <td role="cell" className="cell-quantity">{(request.quantity || 1).toLocaleString()}</td>
     <td role="cell" className="cell-unit"><Gold value={request.offered_gold_price || 0} /></td>
-    <td role="cell" className="cell-total"><Gold value={totalOffer(request)} /></td>
+    <td role="cell" className="cell-total" data-quantity={request.quantity > 1 ? request.quantity.toLocaleString() : undefined}><Gold value={totalOffer(request)} /></td>
     <td role="cell" className="cell-status">{STATUS[request.status] || request.status}</td>
     <td role="cell" className="cell-seen">{request.status === "OPEN" ? timeLeft(request.expires_at) : "–"}</td>
   </tr>;
