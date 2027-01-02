@@ -83,9 +83,14 @@ async function glyphsNeeded(diffs, { dbAll, server, level }) {
         glyph.slots.push(diff.slot_id);
         glyphs.set(name, glyph);
     }
-    if (!glyphs.size) return [];
+    return addOffers([...glyphs.values()], { dbAll, server });
+}
+
+/** Adds the cheapest offer to each { name }, found by the item's exact name. */
+async function addOffers(entries, { dbAll, server }) {
+    if (!entries.length) return [];
     // The catalog can end a name with a grammar mark, such as "^n".
-    const names = JSON.stringify([...glyphs.keys()].map(name => name.toLowerCase()));
+    const names = JSON.stringify(entries.map(({ name }) => name.toLowerCase()));
     const plain = "LOWER(CASE WHEN instr(name, '^') > 0 THEN substr(name, 1, instr(name, '^') - 1) ELSE name END)";
     const items = await dbAll(`SELECT game_item_id, ${plain} AS name FROM items WHERE game_item_id IN (SELECT game_item_id FROM listing_names) AND ${plain} IN (SELECT value FROM json_each(?))`, [names]);
     if (items.length) {
@@ -96,9 +101,9 @@ async function glyphsNeeded(diffs, { dbAll, server, level }) {
             ) SELECT best.game_item_id, best.price, best.location, COALESCE(n.guild_name, l.guild_name) AS guild_name FROM best
             LEFT JOIN native_listing_observations n ON n.id = -best.id LEFT JOIN guild_trader_listings l ON l.id = best.id ORDER BY best.price`, [ids, ids]);
         const nameOf = new Map(items.map(item => [item.game_item_id, item.name]));
-        for (const glyph of glyphs.values()) glyph.offer = offers.find(offer => nameOf.get(offer.game_item_id) === glyph.name.toLowerCase()) || null;
+        for (const entry of entries) entry.offer = offers.find(offer => nameOf.get(offer.game_item_id) === entry.name.toLowerCase()) || null;
     }
-    return [...glyphs.values()];
+    return entries;
 }
 
-module.exports = { glyphsNeeded, kindOf, neededEnchantment };
+module.exports = { addOffers, glyphsNeeded, kindOf, neededEnchantment };

@@ -44,6 +44,6 @@ describe('planShopping', () => {
     const plan = planShopping([slot(0, offer(1, 1500, 'A')), slot(1, offer(2, 5, 'B'))]);
     expect(shoppingText('My build', plan, new Set([1]))).toBe('My build\n\nGuild, A\n- Item 1, Divines: 1,500g');
     const glyphs = [{ name: 'Glyph of Health', offer: { price: 900, guild_name: 'Guild', location: 'B' } }, { name: 'Glyph of Stamina', offer: null }];
-    expect(shoppingText('My build', { stops: [] }, new Set(), glyphs)).toBe('My build\n\nEnchantments\n- Glyph of Health: 900g, Guild, B');
+    expect(shoppingText('My build', { stops: [] }, new Set(), [['Enchantments', glyphs], ['Materials', undefined]])).toBe('My build\n\nEnchantments\n- Glyph of Health: 900g, Guild, B');
   });
 });
