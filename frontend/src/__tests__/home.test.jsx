@@ -1,10 +1,10 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
-import fetchCategories, { fetchBuildCosts, fetchBuildGearDiff, fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions, fetchTradeRequests } from '../api/api';
+import { fetchBuildCosts, fetchBuildGearDiff, fetchBuilds, fetchCharacters, fetchMarketListings, fetchSearchSuggestions, fetchTradeRequests } from '../api/api';
 import { saveLastShopping } from '../lib/shoppingMemory';
 
 vi.mock('../components/ui/navbar', () => ({ default: () => <nav aria-label="Main navigation" /> }));
@@ -18,7 +18,6 @@ beforeEach(() => {
   auth.loading = false;
   localStorage.clear();
   fetchSearchSuggestions.mockReset().mockResolvedValue({ success: true, sets: [], items: [] });
-  fetchCategories.mockResolvedValue({ Weapons: [] });
   fetchMarketListings.mockResolvedValue({ total: 0, listings: [] });
   fetchTradeRequests.mockResolvedValue({ requests: [], total: 0 });
   fetchBuilds.mockResolvedValue({ success: true, builds: [example(1, 'Few to buy', 2), example(2, 'Most to buy', 10)] });
@@ -33,7 +32,6 @@ function Destination() {
 }
 
 it('opens the chosen market and category, and accepts a search using Enter', async () => {
-  fetchCategories.mockResolvedValue({ Weapons: [], Materials: [] });
   const user = userEvent.setup();
   render(<MemoryRouter><Home /><Destination /></MemoryRouter>);
   const category = await screen.findByRole('link', { name: 'Weapons' });
@@ -42,15 +40,19 @@ it('opens the chosen market and category, and accepts a search using Enter', asy
   expect(screen.getByLabelText('Destination')).toHaveTextContent('/marketplace?platform=PC&server=NA&search=Gr%C3%A2ce+Ring');
 });
 
-it('keeps search available when category lookup fails', async () => {
-  fetchCategories.mockRejectedValue(new Error('offline'));
-  render(<MemoryRouter><Home /></MemoryRouter>);
-  expect(await screen.findByText(/Couldn’t load categories/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled();
+it('shows every category at once and holds the space of the builds until they are there', async () => {
+  let arrive;
+  fetchBuilds.mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+  const { container } = render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(within(screen.getByRole('region', { name: 'Categories' })).getAllByRole('link')).toHaveLength(9);
+  expect(screen.getByRole('heading', { name: 'Shop for a build' })).toBeVisible();
+  expect(container.querySelector('.home-builds.is-waiting')).not.toBeNull();
+  await act(async () => arrive({ success: true, builds: [example(1, 'First', 3), example(2, 'Second', 2)] }));
+  expect(screen.getByRole('link', { name: 'Second' })).toBeVisible();
+  expect(container.querySelector('.is-waiting')).toBeNull();
 });
 
 it('lists the newest listings and links each one to its search', async () => {
-  fetchCategories.mockResolvedValue({ Weapons: [] });
   fetchMarketListings.mockResolvedValue({ total: 1, listings: [{ listing_id: 1, item_name: 'Lockpicks', game_item_id: 30357, server: 'NA', price: 3.72, quantity: 200, total_price: 744, quality: 1 }] });
   render(<MemoryRouter><Home /></MemoryRouter>);
   expect(await screen.findByRole('link', { name: 'Lockpicks' })).toHaveAttribute('href', '/items/30357?server=NA&quality=1');

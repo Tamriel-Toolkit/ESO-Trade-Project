@@ -194,6 +194,7 @@
 @media (max-width: 1080px) {
   .class-crest { display: none; }
   .build-columns { grid-template-columns: minmax(0, 1fr); }
+  .shopping-note.is-waiting { min-height: 100vh; } /* The list is longer than the screen, so the gear below it doesn't jump. */
   .build-columns > :is(:first-child, :last-child, .build-upgrades), .build-columns:has(> .build-upgrades) > :first-child { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 640px) {
