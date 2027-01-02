@@ -80,19 +80,6 @@ export async function clearAllListings() {
     }
 }
 
-export async function purgeExpiredListings() {
-    try {
-        const response = await apiFetch('/api/market/listings/purge-expired', {
-            method: 'POST'
-        });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        return await response.json();
-    } catch (error) {
-        console.error('Error purging expired listings:', error);
-        return { success: false, error: error.message };
-    }
-}
-
 // ============================================================================
 // AUTHENTICATED MARKETPLACE SAVED SEARCHES
 // ============================================================================
@@ -387,7 +374,6 @@ export async function deleteBuild(id) {
     }
 }
 
-export const deleteCustomBuild = deleteBuild;
 
 export async function fetchBuildGearDiff(buildId, characterId) {
     try {
@@ -436,18 +422,6 @@ export async function fetchCharacterTraits(characterId) {
     }
 }
 
-export async function updateCharacterTraits(characterId, payload) {
-    try {
-        const response = await apiFetch(`/api/characters/${characterId}/traits`, {
-            method: 'POST',
-            body: JSON.stringify(payload)
-        });
-        return await safeJsonResponse(response, 'Failed to update character traits');
-    } catch (error) {
-        return { success: false, error: error.message };
-    }
-}
-
 export async function fetchTraitMarketMatches(characterId, { server = "NA", limitPerTrait = 3 } = {}) {
     try {
         const params = new URLSearchParams();
@@ -483,18 +457,6 @@ export async function fetchTradeRequests(queryParams = {}) {
         return await safeJsonResponse(response, 'Failed to fetch trade requests');
     } catch (error) {
         return { success: false, requests: [], total: 0, error: error.message };
-    }
-}
-
-export async function fetchTradeRequestStats(server = "NA") {
-    try {
-        const params = new URLSearchParams();
-        if (server) params.append("server", server);
-
-        const response = await apiFetch(`/api/requests/stats?${params.toString()}`);
-        return await safeJsonResponse(response, 'Failed to fetch request stats');
-    } catch (error) {
-        return { success: false, total_open: 0, total_in_progress: 0, total_fulfilled: 0, total_gold_offered: 0 };
     }
 }
 

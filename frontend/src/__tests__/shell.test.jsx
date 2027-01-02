@@ -93,7 +93,7 @@ describe('developer and fallback presentation', () => {
     expect(doubles.api.fetchDevUsers).not.toHaveBeenCalled();
     rerender(<DevAccountModal isOpen onClose={onClose} />);
     await screen.findByText('No accounts found.');
-    await user.click(screen.getByRole('button', { name: 'Create Test Account' }));
+    await user.click(screen.getByRole('button', { name: 'New test account' }));
     for (const name of ['Username', 'Email', 'Password', 'ESO handle']) expect(screen.getByLabelText(name)).toBeVisible();
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();

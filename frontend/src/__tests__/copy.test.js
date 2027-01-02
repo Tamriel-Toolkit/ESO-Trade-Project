@@ -27,7 +27,7 @@ function visibleText(code) {
 }
 
 const files = readdirSync(src, { recursive: true }).map(file => file.replaceAll('\\', '/'))
-  .filter(file => /\.jsx?$/.test(file) && !/__tests__|components\/ui\/(accordion|native-select|carousel)/.test(file));
+  .filter(file => /\.jsx?$/.test(file) && !/__tests__/.test(file));
 
 it('checks real files and catches a banned word', () => {
   expect(files.length).toBeGreaterThan(25);

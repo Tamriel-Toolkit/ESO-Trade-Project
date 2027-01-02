@@ -35,9 +35,17 @@ The reference is ESO's own inventory, guild store and item tooltips.
 - Prices use the `Gold` component, which shows a coin. Screen readers and copied text get "744g".
 - Categories are a row of item art, dimmed until hovered or chosen, like the tabs in the game's inventory.
 - Item details are laid out like an item tooltip: centered icon, name in its quality color, trait, set bonuses, then the price.
+- Gear is drawn with `ItemSlot`: one slot per piece, always in the game's order (armor, jewelry, weapons). `GearStrip` is the same thing in one line, for lists.
+- A page about one thing (item, set, build, character) has one panel with a gold edge beside it. It holds what the visitor acts on: the price, the shopping list, their order. Only one such panel per page.
+- Long forms are pages, not pop-ups. One line per thing, problems beside the field, and a draft kept on the device when there is a lot to fill in.
+- Pop-ups are for a quick choice or a closer look, like picking a set or opening a listing.
+- Steps are numbered with large title numerals. Nothing else is numbered.
+- Price lines use `--price-average`, `--price-lowest` and `--price-highest`. Each line also has a label, and days without data are gaps.
+- Every page's title starts at the same left edge.
 - Lists are near-black panels on a slightly warmer page. One thin line separates rows. Lines that fade at both ends (`--rule`) belong under the page header and inside item details.
 - Lists of things with prices are tables on wide screens and two-line rows on phones.
 - Uppercase is only for the item name in item details.
+- Plain is a fault too. Each main page has one thing worth remembering, made from item art, type or layout.
 - No corner brackets, glows, crests, parchment, runes or invented emblems. No icon next to a heading, and no small label above a title.
 - Never copy ZeniMax logos or their licensed fonts.
 
@@ -92,6 +100,6 @@ Tokens live in `frontend/src/styles/tokens.css`. Don't write raw hex colors in c
 
 - Text and controls keep the contrast checked in `design-tokens.test.js`.
 - Everything works with a keyboard, and focus returns to where it was when a dialog closes.
-- Check 375px and 1440px wide, plus loading, empty and error states. Nothing scrolls sideways.
+- Check 375px and 1280px wide, plus loading, empty and error states. Nothing scrolls sideways.
 - Item icons go through `/api/icons/:filename`, never straight to another site.
 - Never add made-up listings to a real database to make a page look full.
