@@ -381,9 +381,9 @@ export async function deleteBuild(id) {
 }
 
 
-export async function fetchBuildGearDiff(buildId, characterId) {
+export async function fetchBuildGearDiff(buildId, characterId, server = "NA") {
     try {
-        const response = await apiFetch(`/api/builds/${buildId}/diff/${characterId}`);
+        const response = await apiFetch(`/api/builds/${buildId}/diff/${characterId}?server=${server}`);
         return await safeJsonResponse(response, 'Failed to diff build gear');
     } catch (error) {
         return { success: false, error: error.message };

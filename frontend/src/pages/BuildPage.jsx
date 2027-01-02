@@ -15,6 +15,7 @@ import { setUrl } from "@/lib/marketplaceFilters";
 import { ReportButton } from "@/components/ReportButton";
 import { GearSheet } from "@/components/builds/GearSheet";
 import { pieceOffers } from "@/lib/shopping";
+import { GlyphList } from "@/components/builds/GlyphList";
 import { ShoppingList } from "@/components/builds/ShoppingList";
 import { PieceCount } from "@/components/builds/PieceCount";
 import { lastShopping, saveLastShopping } from "@/lib/shoppingMemory";
@@ -32,9 +33,9 @@ function useShopping(buildId, characterId, server, ready) {
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    Promise.all([characterId ? fetchBuildGearDiff(buildId, characterId) : { success: true, slot_diffs: null },
+    Promise.all([characterId ? fetchBuildGearDiff(buildId, characterId, server) : { success: true, slot_diffs: null },
       fetchBuildDeals(buildId, { server, characterId: characterId || undefined })]).then(([diff, deals]) => {
-      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs && named(diff.slot_diffs), slots: named(deals.deals_by_slot) } : { key, error: true });
+      if (active) setState(diff?.success && deals?.success ? { key, diffs: diff.slot_diffs && named(diff.slot_diffs), glyphs: diff.glyphs || [], slots: named(deals.deals_by_slot) } : { key, error: true });
     }).catch(() => { if (active) setState({ key, error: true }); });
     return () => { active = false; };
   }, [buildId, characterId, server, ready, key, attempt]);
@@ -96,7 +97,7 @@ export default function BuildPage() {
   }, [user?.id, build, character?.id]);
 
   const shopping = useShopping(buildId, character?.id, server, Boolean(build && characters));
-  const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, diff])), [shopping.diffs]);
+  const comparisons = useMemo(() => shopping.diffs && new Map(shopping.diffs.map(diff => [diff.slot_id, { ...diff, glyph: shopping.glyphs.find(({ slots }) => slots.includes(diff.slot_id)) }])), [shopping.diffs]);
   const offers = useMemo(() => shopping.slots && pieceOffers(shopping.slots), [shopping.slots]);
   const worn = shopping.diffs?.filter(diff => diff.status === "matched").length;
   useTint(classColor(build?.class));
@@ -143,6 +144,7 @@ export default function BuildPage() {
                     <PieceCount pieces={shopping.diffs} /></div>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id}
                     slots={shopping.slots} items={build.items} server={server} onServer={value => change({ server: value })} />
+                  {shopping.glyphs?.length > 0 && <GlyphList glyphs={shopping.glyphs} nameOf={id => comparisons.get(id)?.slot_name} server={server} />}
                 </>}
             </section>
             <section aria-labelledby="gear-title">

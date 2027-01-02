@@ -113,7 +113,7 @@ describe('build page', () => {
     mocks.fetchCharacters.mockResolvedValue({ characters: [{ id: 1, name: 'Summonerofthedead', class: 'Necromancer' }, { id: 2, name: 'Beam Mage', class: 'Arcanist' }] });
     open();
     expect(await screen.findByText('Beam Mage wears 0 of 1 pieces')).toBeVisible();
-    expect(mocks.fetchBuildGearDiff).toHaveBeenLastCalledWith('1', 2);
+    expect(mocks.fetchBuildGearDiff).toHaveBeenLastCalledWith('1', 2, 'NA');
     fireEvent.change(screen.getByRole('combobox', { name: 'Server' }), { target: { value: 'EU' } });
     await waitFor(() => expect(mocks.fetchBuildDeals).toHaveBeenLastCalledWith('1', { server: 'EU', characterId: 2 }));
     fireEvent.change(screen.getByRole('combobox', { name: 'For' }), { target: { value: 'none' } });
@@ -192,6 +192,21 @@ describe('build page', () => {
     expect(await screen.findByText(/^Already worn with another trait: Ring 1, Chest\. A Transmute Station/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Leave out/ }));
     expect(screen.getByText(/^Already worn with another trait: Chest\./)).toBeVisible();
+  });
+
+  it('says which worn pieces need another enchantment, and what the glyph costs', async () => {
+    mocks.fetchBuildById.mockResolvedValue({ success: true, build: { ...build, items: [item] } });
+    mocks.fetchBuildGearDiff.mockResolvedValue({ success: true, slot_diffs: [{ slot_id: 9, slot_name: 'Ring 1', status: 'matched', equipped_item: { item_name: 'Deadly Ring', enchantment_description: 'Adds 169 |cffffffMagicka|r Recovery.' } }],
+      glyphs: [{ name: 'Truly Superb Glyph of Increase Physical Harm', wanted: 'Weapon and Spell Damage', slots: [9], offer: { game_item_id: 44, price: 1500 } }, { name: 'Reduce Cost', wanted: 'Reduce Cost', slots: [9], offer: null }] });
+    deals();
+    open();
+    const list = (await screen.findByRole('heading', { name: 'Enchantments to change' })).closest('section');
+    expect([...list.querySelectorAll('li')].map(row => row.textContent)).toEqual(['Truly Superb Glyph of Increase Physical HarmRing 1from 1,500g', 'Reduce CostRing 1Not listed']);
+    expect(within(list).getByRole('link')).toHaveAttribute('href', '/items/44?server=NA');
+    const gear = within(screen.getByRole('region', { name: 'Gear' }));
+    expect(gear.getByText('Deadly Ring').closest('summary')).toHaveTextContent(/Worn.*Other enchantment/);
+    await userEvent.click(gear.getByText('Deadly Ring'));
+    expect(gear.getByText('Enchantment now').nextSibling).toHaveTextContent('Adds 169 Magicka Recovery.');
   });
 
   it('says on each missing piece what it costs, or where it comes from', async () => {

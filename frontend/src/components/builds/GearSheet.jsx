@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import Gold from "@/components/Gold";
-import { cleanEsoText, getEsoIconUrl } from "@/lib/utils";
+import { cleanEsoText, getEsoIconUrl, renderEsoFormattedText } from "@/lib/utils";
 import { tipFor } from "@/lib/itemTip";
 import { gearFacts, gearQuality, gearTrait } from "@/lib/gear";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
@@ -25,11 +25,12 @@ export function ItemSlot({ item, size }) {
 
 function SheetRow({ name, item, comparison, offer, link }) {
   if (!item) return <li className="gear-piece is-empty"><ItemSlot /><span className="gear-piece-text"><small>{name}</small><span>Empty</span></span></li>;
-  const { status, equipped_item: worn } = comparison || {};
+  const { status, equipped_item: worn, glyph } = comparison || {};
   const quality = gearQuality(item);
   const facts = [["Quality", quality.name], ...gearFacts(item),
     offer && item.is_tradeable === 0 && ["Comes from", item.source_location],
-    worn && status !== "matched" && ["Wearing now", [cleanEsoText(worn.item_name), gearTrait(worn)].filter(Boolean).join(", ")]].filter(fact => fact?.[1]);
+    worn && status !== "matched" && ["Wearing now", [cleanEsoText(worn.item_name), gearTrait(worn)].filter(Boolean).join(", ")],
+    glyph && ["Enchantment now", worn.enchantment_description ? renderEsoFormattedText(worn.enchantment_description) : "None"]].filter(fact => fact?.[1]);
   return <li className={status ? `gear-piece is-${status}` : "gear-piece"}>
     <details>
       <summary>
@@ -40,7 +41,7 @@ function SheetRow({ name, item, comparison, offer, link }) {
           <small>{[cleanEsoText(item.set_name), gearTrait(item)].filter(Boolean).join(", ")}</small>
         </span>
         {(status || offer) && <span className="gear-piece-status">
-          {status === "matched" ? <span><Check size={15} aria-hidden="true" />Worn</span> : <>
+          {status === "matched" ? <><span><Check size={15} aria-hidden="true" />Worn</span>{glyph && <span className="is-other">Other enchantment</span>}</> : <>
             {(status === "trait_mismatch" || !offer) && <span>{STATUS[status]}</span>}
             {offer?.otherTrait && <span>Other trait</span>}
             {offer && <b>{offer.price != null ? <>from <Gold value={offer.price} /></> : offer.text}</b>}</>}
