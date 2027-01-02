@@ -42,6 +42,7 @@ function SheetRow({ name, item, comparison, offer, link }) {
         {(status || offer) && <span className="gear-piece-status">
           {status === "matched" ? <span><Check size={15} aria-hidden="true" />Worn</span> : <>
             {(status === "trait_mismatch" || !offer) && <span>{STATUS[status]}</span>}
+            {offer?.otherTrait && <span>Other trait</span>}
             {offer && <b>{offer.price != null ? <>from <Gold value={offer.price} /></> : offer.text}</b>}</>}
         </span>}
       </summary>

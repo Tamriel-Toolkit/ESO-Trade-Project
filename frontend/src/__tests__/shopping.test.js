@@ -30,8 +30,8 @@ describe('planShopping', () => {
 
   it('says what each piece costs, and never offers one listing for two slots', () => {
     const ring = offer(1, 10, 'A');
-    expect([...pieceOffers([slot(9, ring), slot(11, ring), slot(3), { ...slot(0, offer(2, 5, 'A')), is_tradeable: 0 }])])
-      .toEqual([[9, { price: 10 }], [11, { text: 'None listed' }], [3, { text: 'None listed' }], [0, { text: 'Not sold' }]]);
+    expect([...pieceOffers([slot(9, ring), slot(11, ring), slot(5, offer(3, 7, 'A', { trait_matches: false })), slot(3), { ...slot(0, offer(2, 5, 'A')), is_tradeable: 0 }])])
+      .toEqual([[9, { price: 10, otherTrait: false }], [11, { text: 'None listed' }], [5, { price: 7, otherTrait: true }], [3, { text: 'None listed' }], [0, { text: 'Not sold' }]]);
   });
 
   it('groups what nobody can sell by where it comes from', () => {

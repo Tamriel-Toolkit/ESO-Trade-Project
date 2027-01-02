@@ -75,7 +75,7 @@ export function planShopping(slots, mode = 'cheapest') {
 export function pieceOffers(slots) {
   const { picks } = planShopping(slots);
   return new Map(slots.map(slot => [slot.slot_id, !slot.is_tradeable ? { text: 'Not sold' }
-    : picks.has(slot.slot_id) ? { price: picks.get(slot.slot_id).price } : { text: 'None listed' }]));
+    : picks.has(slot.slot_id) ? { price: picks.get(slot.slot_id).price, otherTrait: !picks.get(slot.slot_id).trait_matches } : { text: 'None listed' }]));
 }
 
 /** Pieces nobody can sell, by where they come from, the place with the most pieces first. */
