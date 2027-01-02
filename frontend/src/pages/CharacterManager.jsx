@@ -6,10 +6,20 @@ import { deleteCharacter, fetchCharacters } from "@/api/api";
 import { MarketSelect } from "@/components/MarketSelect";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
 import { GameAccounts } from "@/components/character/GameAccounts";
-import { ALLIANCES, CLASSES, utcDate } from "@/lib/characters";
+import { ItemSlot } from "@/components/builds/GearSheet";
+import { ALLIANCES, CLASSES, characterFacts, utcDate } from "@/lib/characters";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
+import "@/styles/build-page.css";
 import "@/styles/characters.css";
+
+/** What a character wears, in the order of the game's character window. */
+function Worn({ gear = [] }) {
+  const worn = gear.filter(({ item }) => item).length;
+  if (!worn) return <p className="character-worn">No gear yet</p>;
+  return <div className="character-worn"><span className="sr-only">Wears {worn} {worn === 1 ? "piece" : "pieces"}</span>
+    <span className="gear-strip" aria-hidden="true">{gear.map(({ slot, item }) => <ItemSlot key={slot} item={item} size="strip" />)}</span></div>;
+}
 
 export default function CharacterManager() {
   const { user, loading: checkingUser } = useAuth();
@@ -63,20 +73,15 @@ export default function CharacterManager() {
         </div>
         {error && <div role="alert" className="market-message"><h2>{characters ? "That didn’t work" : "Couldn’t load your characters"}</h2><p>{error}</p>
           <button className="market-secondary" onClick={load}>Try again</button></div>}
-        {characters && (shown.length ? <table role="table" className="market-table is-characters" aria-label="Characters">
-          <thead role="rowgroup"><tr role="row">{[["name", "Name"], ["class", "Class"], ["level", "Level"], ["alliance", "Alliance"], ["seen", "Last sync"]].map(([key, title]) =>
-            <th key={key} role="columnheader" scope="col" className={`cell-${key}`}>{title}</th>)}
-            <th role="columnheader" scope="col" className="cell-action"><span className="sr-only">Remove</span></th></tr></thead>
-          <tbody role="rowgroup">{shown.map(character => <tr role="row" key={character.id}>
-            <td role="cell" className="cell-name"><Link id={`character-${character.id}`} className="row-open" to={`/characters/${character.id}`} onClick={() => remember(`character-${character.id}`)}>{character.name}</Link>
-              {Boolean(character.master_crafter_unlocked) && <small>Master Crafter</small>}</td>
-            <td role="cell" className="cell-class">{character.class || "–"}</td>
-            <td role="cell" className="cell-level">{character.level || "–"}</td>
-            <td role="cell" className="cell-alliance">{ALLIANCES[character.alliance] || "–"}</td>
-            <td role="cell" className="cell-seen">{utcDate(character.last_sync_at)?.toLocaleDateString() || "Never"}</td>
-            <td role="cell" className="cell-action"><button type="button" className="market-link" aria-label={`Remove ${character.name}`} onClick={() => remove(character)}>Remove</button></td>
-          </tr>)}</tbody>
-        </table> : !error && <div className="market-message"><h2>{filtered ? "No matching characters" : "No characters yet"}</h2>
+        {characters && (shown.length ? <ul className="character-list" aria-label="Characters">{shown.map(character => <li key={character.id}>
+          <div className="character-name"><Link id={`character-${character.id}`} to={`/characters/${character.id}`} onClick={() => remember(`character-${character.id}`)}>{character.name}</Link>
+            <small>{characterFacts(character).join(", ")}</small></div>
+          <Worn gear={character.gear} />
+          <Link to={`/traits?character=${character.id}`} className="character-research" aria-label={`Trait research for ${character.name}`}>
+            {character.research?.known > 0 ? <><span aria-hidden="true"><i style={{ width: `${100 * character.research.known / character.research.total}%` }} /></span>{character.research.known} of {character.research.total} traits</> : "Trait research"}</Link>
+          <div className="character-sync"><small>{character.last_sync_at ? `Last sync ${utcDate(character.last_sync_at)?.toLocaleDateString()}` : "Never synced"}</small>
+            <button type="button" className="market-link" aria-label={`Remove ${character.name}`} onClick={() => remove(character)}>Remove</button></div>
+        </li>)}</ul> : !error && <div className="market-message"><h2>{filtered ? "No matching characters" : "No characters yet"}</h2>
           <p>{filtered ? "Remove a filter to see the rest." : "Play with the ESOTrade addon on and keep the scan uploader running. Your characters show up here after you log out or type /reloadui."}</p></div>)}
         </GameAccounts>
       </>}

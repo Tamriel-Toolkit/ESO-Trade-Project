@@ -21,7 +21,8 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: mocks.user, l
 vi.mock('@/components/ui/navbar', () => ({ default: () => <nav /> }));
 
 const CHARACTERS = [
-  { id: 1, name: 'First Hero', class: 'Templar', level: 50, alliance: 2, master_crafter_unlocked: 1, last_sync_at: '2030-01-02 23:30:00' },
+  { id: 1, name: 'First Hero', class: 'Templar', level: 50, alliance: 2, master_crafter_unlocked: 1, last_sync_at: '2030-01-02 23:30:00',
+    research: { known: 81, total: 324 }, gear: [{ slot: 'head', item: { item_icon: 'hat.png', quality: 5 } }, { slot: 'chest', item: null }] },
   { id: 2, name: 'Second Hero', class: 'Warden', level: 12, alliance: 1, master_crafter_unlocked: 0, last_sync_at: null },
 ];
 const HAT = { item_name: 'Order Hat', set_name: "Order's Wrath", trait_name: 'Divines', quality: 5, equip_type: 1, item_icon: 'hat.png', enchantment_description: 'Adds 800 Magicka' };
@@ -57,8 +58,11 @@ beforeEach(() => {
 describe('characters', () => {
   it('lists characters and filters them', async () => {
     open('/characters');
-    expect(await screen.findByRole('row', { name: /First Hero.*Templar.*50.*Ebonheart Pact/ })).toBeVisible();
-    expect(screen.getByRole('row', { name: /Second Hero.*Never/ })).toBeVisible();
+    const [first, second] = await screen.findAllByRole('listitem');
+    expect(first).toHaveTextContent(/First Hero.*Level 50, Templar, Ebonheart Pact.*Wears 1 piece.*81 of 324 traits/);
+    expect(first.querySelectorAll('.item-slot')).toHaveLength(2);
+    expect(within(first).getByRole('link', { name: 'Trait research for First Hero' })).toHaveAttribute('href', '/traits?character=1');
+    expect(second).toHaveTextContent(/Second Hero.*No gear yet.*Never synced/);
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'Warden' } });
     expect(screen.queryByText('First Hero')).not.toBeInTheDocument();
     expect(screen.getByText('1 character')).toBeVisible();
