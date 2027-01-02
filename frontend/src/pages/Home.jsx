@@ -89,7 +89,9 @@ function GearShopping({ shopping: { user, characters, none, builds } }) {
 }
 
 /** One listing per item, the most gold saved first. */
-function bestDeals(listings) {
+function bestDeals(all) {
+  // Few people look for gear that is outgrown before level 50. Listings without a known level say 1.
+  const listings = all.filter(item => !(item.level > 1 && item.level < 50));
   const best = new Map();
   const saved = item => item.typical_price - item.price;
   for (const item of listings) {

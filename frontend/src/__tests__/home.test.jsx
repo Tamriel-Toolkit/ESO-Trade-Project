@@ -59,7 +59,7 @@ it('lists the newest listings and links each one to its search', async () => {
 
 it('shows each good deal once, the biggest saving first, and hides them when there are few', async () => {
   const deal = (listing_id, item_name, price, typical_price) => ({ listing_id, game_item_id: listing_id, item_name, price, typical_price, quality: 4, quantity: 1, server: 'NA', location: 'Wayrest' });
-  let deals = [deal(1, 'Ash', 9, 20), deal(2, 'Helm', 900, 1500), deal(3, 'Helm', 750, 1500), deal(4, 'Bow', 4000, 6000), deal(5, 'Unknown', 1, null)];
+  let deals = [deal(1, 'Ash', 9, 20), deal(2, 'Helm', 900, 1500), deal(3, 'Helm', 750, 1500), deal(4, 'Bow', 4000, 6000), deal(5, 'Unknown', 1, null), { ...deal(6, 'Outgrown', 1, 90000), level: 20 }];
   fetchMarketListings.mockImplementation(async params => ({ listings: params.deals_only ? deals : [] }));
   const first = render(<MemoryRouter><Home /></MemoryRouter>);
   const section = within(await screen.findByRole('region', { name: 'Good deals' }));
