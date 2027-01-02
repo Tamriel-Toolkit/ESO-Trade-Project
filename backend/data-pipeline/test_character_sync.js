@@ -80,6 +80,13 @@ test('research has one row per trait before and after a sync', async t => {
     await owner.call('POST', '/api/characters/upload-traits', { character_name: 'Research Hero', traits: [{ ...upload(renamed)[0], research_status: 'RESEARCHING' }] });
     const partial = await research();
     assert.deepEqual([partial.total_traits, partial.total_researching], [324, 1]);
+
+    // Research finishes by itself in the game, also when nothing was uploaded since.
+    await query(sandbox.dbPath, "UPDATE character_trait_research SET completes_at = datetime('now', '-1 minute') WHERE character_id = ? AND research_status = 'RESEARCHING'", [character.id]);
+    const finished = await research();
+    assert.deepEqual([finished.total_researching, finished.total_researched, finished.traits.filter(row => row.research_status === 'COMPLETED').length], [0, 324, 324]);
+    const [listed] = (await owner.call('GET', '/api/characters')).body.characters.filter(row => row.id === character.id);
+    assert.equal(listed.research.known, 324);
 });
 
 test('items to research are matched by type, not by words in the name', async t => {

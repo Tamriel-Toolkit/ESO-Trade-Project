@@ -5,7 +5,7 @@ const { TRAIT_NAME_TO_IDS, appendEquipmentFilters, offersSql, nameMatch, nameLik
 const { CHARACTER_GEAR_SQL, compareGear, fitsSlot, gearSlots, matchingItems, setToFind, traitIds, traitName, usableLevel } = require('./build_gear');
 const { addItemMarketRoutes, addSuggestionRoutes, addSetMarketRoutes } = require('./item_market');
 const { addSharePages } = require('./share_pages');
-const { dropUnmentionedRows, ensureResearchRows, findResearchListings, transmuteCheck } = require('./trait_research');
+const { dropUnmentionedRows, ensureResearchRows, findResearchListings, statusNow, transmuteCheck } = require('./trait_research');
 
 const isTestSandboxChild = Boolean(
     process.env.ESO_TEST_SERVER && path.resolve(process.env.ESO_TEST_SERVER) === __filename
@@ -494,7 +494,7 @@ app.get("/api/characters", async (req, res) => {
             WHERE user_id = ? AND hidden_at IS NULL
             ORDER BY level DESC, name ASC;
         `, [userId]);
-        const research = new Map((await dbAll(`SELECT r.character_id, COUNT(*) AS total, SUM(r.research_status = 'COMPLETED') AS known
+        const research = new Map((await dbAll(`SELECT r.character_id, COUNT(*) AS total, SUM(${statusNow("r")} = 'COMPLETED') AS known
             FROM character_trait_research r JOIN characters c ON c.id = r.character_id WHERE c.user_id = ? GROUP BY r.character_id`, [userId]))
             .map(({ character_id, ...counts }) => [character_id, counts]));
         for (const character of characters) {
@@ -2686,7 +2686,7 @@ app.get("/api/characters/:id/traits", ownCharacterFromPath, async (req, res) => 
         await withTransaction(dbPath, (run, get) => ensureResearchRows(characterId, run, get));
 
         const rows = await dbAll(`
-            SELECT * FROM character_trait_research 
+            SELECT r.*, ${statusNow("r")} AS research_status FROM character_trait_research r
             WHERE character_id = ? 
             ORDER BY id ASC;
         `, [characterId]);

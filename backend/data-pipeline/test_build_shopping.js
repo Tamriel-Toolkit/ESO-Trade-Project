@@ -86,7 +86,10 @@ test('only correct pieces are skipped; empty, wrong item and wrong trait slots a
         await query(sandbox.dbPath, 'INSERT INTO character_trait_research (character_id, crafting_type, equipment_type, trait_id, trait_name, research_status) VALUES (?, ?, ?, ?, ?, ?)', [id, 'Clothier', line, trait_id, name, status]);
     }
     assert.equal((await shop(id)).slots.Legs.knows_trait, false, 'known for light legs, not for medium ones');
-    await query(sandbox.dbPath, "UPDATE character_trait_research SET research_status = 'COMPLETED' WHERE character_id = ?", [id]);
+    const study = completes => query(sandbox.dbPath, `UPDATE character_trait_research SET research_status = 'RESEARCHING', completes_at = datetime('now', ?) WHERE character_id = ? AND equipment_type = 'Guards'`, [completes, id]);
+    await study('+1 hour');
+    assert.equal((await shop(id)).slots.Legs.knows_trait, false, 'still researching');
+    await study('-1 hour');
     assert.equal((await shop(id)).slots.Legs.knows_trait, true);
     assert.deepEqual(slots['Main Hand 1'].listings.map(l => l.item_name), ['Test Dagger']);
     assert.equal(slots['Ring 1'].cheapest_price, 1000);
