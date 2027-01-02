@@ -14,7 +14,7 @@ const piece = (item_name, type, offers = []) => ({ game_item_id: 9, item_name, i
 const answer = (changes, set) => ({ success: true, set: { name: 'Test Set', category: 'Overland', source: 'Some zone', is_tradeable: 1, bonuses: ['(2 items) Adds Health'], ...set },
   pieces: [
     piece('Test Shoes', { equip_type: 10, armor_type: 1 }, [offer('Reinforced', 100, { trait_id: 13 }), offer('Divines', 900)]),
-    piece('Test Hat', { equip_type: 1, armor_type: 1 }), piece('Test Ring', { equip_type: 12 }, [offer('Arcane', 50, { trait_id: 22 })]),
+    piece('Test Hat', { equip_type: 1, armor_type: 1 }), piece('Test Ring', { equip_type: 12 }, [offer('Arcane', 50, { trait_id: 22, level: 20 })]),
     piece('Test Bow', { equip_type: 6, weapon_type: 8 }),
   ], builds: [{ id: 3, title: 'Healer', class: 'All', role: 'Healer', pieces: 5 }], ...changes });
 const open = (path = '/sets/Test%20Set') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/sets/:setName" element={<SetPage />} /></Routes></MemoryRouter>);
@@ -32,6 +32,7 @@ it('groups the pieces as worn and links each to its cheapest offer', async () =>
   expect(armor.map(row => row.textContent)).toEqual([expect.stringMatching(/^Head.*Not listed$/), expect.stringMatching(/^Feet.*Epic100gReinforcedVivec City$/)]);
   expect(within(armor[1]).getByRole('link')).toHaveAttribute('href', '/items/50?server=NA&quality=4&trait=13&level=50');
   expect(within(armor[0]).getByRole('link')).toHaveAttribute('href', '/items/9?server=NA');
+  expect(section('Jewelry').getByText('Arcane, level 20')).toBeVisible();
   expect(section('Weapons').getByRole('link')).toHaveTextContent('Bow');
   expect(screen.getByRole('status')).toHaveTextContent('2 of 4 pieces for sale');
   expect(within(screen.getByRole('list', { name: 'Set bonuses' })).getByRole('listitem')).toHaveTextContent('2 items: Adds Health');
