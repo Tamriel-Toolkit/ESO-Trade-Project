@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getEsoIconUrl } from "@/lib/utils";
 import { STATUS, TYPE, gold, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Gold from "@/components/Gold";
+import MarketNow from "@/components/requests/MarketNow";
 import { ReportButton } from "@/components/ReportButton";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
@@ -19,6 +20,17 @@ function ClaimTimer({ expires }) {
   if (!expires || Number.isNaN(seconds)) return null;
   if (seconds <= 0) return <>Claim expired</>;
   return <>{Math.floor(seconds / 3600)}h {Math.floor(seconds / 60) % 60}m {seconds % 60}s left</>;
+}
+
+const STEPS = ["OPEN", "IN_PROGRESS", "COMPLETED", "FULFILLED"];
+
+/** How far an order has come. Cancelled and expired ones have no steps left, so they only say so. */
+function Progress({ status }) {
+  const at = STEPS.indexOf(status);
+  if (at < 0) return <p className="request-ended">{STATUS[status] || status}</p>;
+  return <ol className="request-steps" aria-label="Progress">
+    {STEPS.map((step, index) => <li key={step} className={index <= at ? "is-reached" : undefined} aria-current={index === at ? "step" : undefined}>{STATUS[step]}</li>)}
+  </ol>;
 }
 
 function Actions({ request, isOwner, isClaimer, currentUser, loginFrom, busy, on }) {
@@ -65,17 +77,17 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
   const claimer = request.claimed_by_handle;
 
   return <article className="request-card" aria-label={`${request.item_name} request`}>
+    <div className="request-main">
     <div className="request-item">
       <span className="market-art">{request.icon_url && <img src={getEsoIconUrl(request.icon_url)} alt={request.item_name} onError={event => { event.target.style.display = "none"; }} />}</span>
       <div>
         <h2 className={`quality-${request.quality || 1}`}>{detailsFrom ? <Link to={`/requests/${request.id}`} state={place(detailsFrom)}>{amount}</Link> : amount}</h2>
         <ul className="request-specs">{requestSpecs(request).map(spec => <li key={spec}>{spec}</li>)}</ul>
       </div>
-      <p className="request-offer"><strong><Gold value={totalOffer(request)} /></strong>{request.quantity > 1 && <span><Gold value={request.offered_gold_price || 0} /> each</span>}</p>
     </div>
+    <Progress status={request.status} />
     {request.delivery_notes && <p className="request-note">{request.delivery_notes}</p>}
     <dl className="request-facts">
-      <div><dt>Status</dt><dd>{STATUS[request.status] || request.status}</dd></div>
       <div><dt>Type</dt><dd>{TYPE[request.request_type]}, {request.server}</dd></div>
       {request.status === "OPEN" && request.expires_at && <div><dt>Expires</dt><dd>{timeLeft(request.expires_at)}</dd></div>}
       {request.buyer_display_handle && <div><dt>Buyer</dt><dd>{request.buyer_display_handle}</dd></div>}
@@ -85,9 +97,16 @@ export function RequestCard({ request, currentUser, detailsFrom, loginFrom = det
     </dl>
     <div className="request-actions">
       <Actions {...{ request, isOwner, isClaimer, currentUser, loginFrom, on }} busy={isClaiming || isCanceling} />
-      {request.buyer_display_handle && <button className="market-link" onClick={() => copy(whisper, "whisper")}>{copied === "whisper" ? "Copied" : "Copy whisper"}</button>}
-      <button className="market-link" onClick={() => copy(note, "note")}>{copied === "note" ? "Copied" : "Copy C.O.D. note"}</button>
+      {!isOwner && request.buyer_display_handle && <button className="market-link" onClick={() => copy(whisper, "whisper")}>{copied === "whisper" ? "Copied" : "Copy whisper"}</button>}
+      {!isOwner && <button className="market-link" onClick={() => copy(note, "note")}>{copied === "note" ? "Copied" : "Copy C.O.D. note"}</button>}
     </div>
+    </div>
+    <aside className="request-offer" aria-label="Offer">
+      <span>{isOwner ? "You offer" : "Offer"}</span>
+      <strong><Gold value={totalOffer(request)} /></strong>
+      {request.quantity > 1 && <span><Gold value={request.offered_gold_price || 0} /> each</span>}
+      {request.status === "OPEN" && request.game_item_id && <MarketNow id={request.game_item_id} quality={request.quality || 1} server={request.server} />}
+    </aside>
     {loginFrom && !detailsFrom && !isOwner && <ReportButton kind="request" id={request.id} signedIn={Boolean(currentUser)} />}
     {copyFallback && <label>Copy this text <input readOnly value={copyFallback} onFocus={event => event.target.select()} /></label>}
   </article>;

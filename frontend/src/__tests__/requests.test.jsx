@@ -73,7 +73,7 @@ describe('request-card role and value parity', () => {
   it('keeps unit/total arithmetic, specs, icon cache path, and both clipboard commands', () => {
     const writeText = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    card({ request: { ...request, quantity: 2 } });
+    card({ request: { ...request, quantity: 2 }, currentUser: { id: 3 } });
     expect(screen.getByText('140,000')).toHaveTextContent('140,000g');
     expect(screen.getByText('70,000').parentElement).toHaveTextContent('70,000g each');
     expect(screen.getByText('CP 160')).toBeVisible();
@@ -83,6 +83,32 @@ describe('request-card role and value parity', () => {
     expect(writeText).toHaveBeenLastCalledWith('/w @Blake Hello! I can fulfill your crafting order for 2x Jade General’s Helm (140,000g C.O.D.).');
     fireEvent.click(screen.getByRole('button', { name: 'Copy C.O.D. note' }));
     expect(writeText).toHaveBeenLastCalledWith('2x Jade General’s Helm (Green Pact) - Requested on ESO Marketplace');
+  });
+
+  it('shows how far an order is, and leaves seller tools out for the buyer', () => {
+    const { unmount } = render(<RequestCard request={{ ...request, status: 'COMPLETED' }} currentUser={{ id: 1 }} />);
+    const steps = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem');
+    expect(steps.map(step => step.textContent)).toEqual(['Open', 'Claimed', 'Sent', 'Done']);
+    expect(steps.map(step => step.className)).toEqual(['is-reached', 'is-reached', 'is-reached', '']);
+    expect(steps[2]).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByRole('button', { name: 'Copy whisper' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy C.O.D. note' })).toBeNull();
+    unmount();
+    card({ request: { ...request, status: 'EXPIRED' } });
+    expect(screen.getByText('Expired')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Progress' })).toBeNull();
+  });
+
+  it('compares an open offer with the market, and asks for nothing once it is claimed', async () => {
+    mocks.fetchItemMarket.mockClear().mockResolvedValue({ success: true, chosen: { game_item_id: 77, quality: 5, trait_id: 18, level: 50, typical_price: 65000 }, listings: [{ price: 61000 }] });
+    const { unmount } = render(<MemoryRouter><RequestCard request={{ ...request, game_item_id: 77 }} currentUser={{ id: 1 }} /></MemoryRouter>);
+    expect(await screen.findByText('61,000')).toBeVisible();
+    expect(screen.getByText('65,000')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See prices' })).toHaveAttribute('href', expect.stringContaining('/items/77?server=NA'));
+    unmount();
+    mocks.fetchItemMarket.mockClear();
+    card({ request: { ...request, game_item_id: 77, status: 'IN_PROGRESS' } });
+    expect(mocks.fetchItemMarket).not.toHaveBeenCalled();
   });
 
   it('retains claim expiry and terminal status without adding transactional actions', () => {
