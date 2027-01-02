@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { fetchBuilds } from "@/api/api";
-import { useAuth } from "@/context/AuthContext";
-import RecoveryBoundary from "@/components/RecoveryBoundary";
 import Navbar from "@/components/ui/navbar";
 import { MarketSelect } from "@/components/MarketSelect";
 import { GearStrip } from "@/components/builds/PieceCount";
 import { Pager } from "@/components/Pager";
 import { useReturnPosition } from "@/hooks/useReturnPosition";
-import { BuildCreatorModal } from "@/components/builds/BuildCreatorModal";
 import "@/styles/marketplace.css";
 import "@/styles/requests-builds.css";
 import "@/styles/build-page.css";
@@ -38,9 +35,6 @@ function BuildRow({ build, search, onOpen }) {
 }
 
 export function BuildExplorer() {
-  const { user } = useAuth();
-  const location = useLocation();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const pick = (key, options) => (options.includes(params.get(key)) ? params.get(key) : "");
   const filters = {
@@ -53,7 +47,6 @@ export function BuildExplorer() {
   useEffect(() => { setDraft(filters.search); }, [filters.search]);
   const [state, setState] = useState({});
   const [attempt, setAttempt] = useState(0);
-  const [creating, setCreating] = useState(false);
 
   // Any change other than the page itself starts again at page 1.
   const update = (patch, options) => setParams(current => {
@@ -92,8 +85,7 @@ export function BuildExplorer() {
     <main className="exchange-container market-desk">
       <div className="list-heading">
         <h1>Builds</h1>
-        {user ? <button className="market-secondary" onClick={() => setCreating(true)}>Create build</button>
-          : <Link to="/login" state={{ from: location }} className="market-secondary">Sign in to create a build</Link>}
+        <Link to="/builds/new" className="market-secondary">New build</Link>
       </div>
       <section className="market-controls" aria-label="Search builds">
         <form role="search" className="market-search-form" onSubmit={event => {
@@ -131,10 +123,6 @@ export function BuildExplorer() {
       </> : <div className="market-message"><h2>{active.length ? "No matching builds" : "No builds yet"}</h2>
         {active.length > 0 && <p>Try another name or remove a filter.</p>}</div>)}
     </main>
-    {creating && <RecoveryBoundary onClose={() => setCreating(false)}><BuildCreatorModal onClose={() => setCreating(false)} onBuildCreated={id => {
-      reload();
-      navigate(`/builds/${id}`, { state: { fromBuilds: params.toString() } });
-    }} /></RecoveryBoundary>}
   </div>;
 }
 

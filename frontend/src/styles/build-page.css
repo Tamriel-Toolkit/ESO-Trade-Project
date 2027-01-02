@@ -4,6 +4,7 @@
 .build-heading h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; overflow-wrap: anywhere; }
 .build-heading p { margin-top: 6px; font-size: 18px; color: var(--muted-foreground); }
 .build-heading .build-notes { max-width: 75ch; color: var(--foreground); overflow-wrap: anywhere; }
+.build-heading a + a { margin-left: 14px; }
 .build-page :is(.build-heading, .shopping-note) a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .build-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 430px); align-items: start; gap: 28px 36px; }
 .build-columns h2 { font-size: 28px; }
