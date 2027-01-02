@@ -154,7 +154,7 @@ a.row-open { display: inline-flex; align-items: center; }
   .market-search-form { grid-column: 1 / -1; }
   .market-advanced { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .market-table, .market-table tbody { display: block; }
   .market-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .market-table tbody { border-top: 1px solid var(--border); }

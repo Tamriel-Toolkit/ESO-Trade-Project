@@ -43,7 +43,7 @@
 .market-table.is-research .cell-item { width: 38%; }
 .market-table.is-research .cell-trait { width: 22%; }
 .market-table.is-research .cell-unit { width: 14%; }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .market-table.is-research tbody td[class] { width: auto; }
   .market-table.is-research tbody td.cell-trait { display: block; padding: 0; grid-column: 1; font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-research tbody .cell-unit::after { content: none; }
