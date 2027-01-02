@@ -54,6 +54,9 @@ async function fixture(t) {
     const compare = async id => Object.fromEntries((await get(`/api/builds/${build.id}/diff/${id}`)).slot_diffs.map(diff => [diff.slot_name, diff.status]));
     const shop = async id => {
         const result = await get(`/api/builds/${build.id}/deals${id ? `?character_id=${id}` : ''}`);
+        // What a list says a build costs is always what its own page says.
+        const { costs } = await get(`/api/build-costs?ids=${build.id}${id ? `&character_id=${id}` : ''}`);
+        assert.deepEqual(costs, { [build.id]: { needed: result.total_items_checked, listed: result.deals_by_slot.filter(slot => slot.cheapest_price).length, gold: result.total_estimated_gold } });
         return { ...result, slots: Object.fromEntries(result.deals_by_slot.map(slot => [slot.slot_name, slot])) };
     };
     return { sandbox, base, build, wear, sell, compare, shop };
@@ -147,4 +150,45 @@ test('a character sees the builds it is closest to, for its class only', async t
     assert.ok(!ids.includes(wrongClass) && !ids.includes(empty));
     const shopping = await (await fetch(`${base}/api/builds/${build.id}/diff/${id}`, { headers: session })).json();
     assert.ok(total >= 2 && (!ids.includes(build.id) || builds.find(row => row.id === build.id).worn === shopping.matched_count));
+});
+
+test('the example builds cost the same in a list as on their own pages', async t => {
+    const { sandbox, base, sell } = await fixture(t);
+    const pieces = await query(sandbox.dbPath, `SELECT DISTINCT bi.set_name, bi.item_type, bi.slot_id FROM build_items bi JOIN builds b ON b.id = bi.build_id WHERE b.is_curated = 1 AND bi.is_tradeable = 1`);
+    const equip = { 0: 1, 1: 2, 2: 3, 3: 4, 6: 8, 7: 9, 8: 10, 9: 12, 10: 12, 11: 12, 16: 13 };
+    const listings = [];
+    for (const [index, { set_name, item_type, slot_id }] of pieces.entries()) {
+        const id = 710000 + index;
+        const armor_type = { 'Light Armor': 1, 'Medium Armor': 2, 'Heavy Armor': 3 }[item_type] || 0;
+        ITEMS.push([id, `Piece ${index}`, set_name]);
+        // Some sets are only named in the item details, and in other capitals.
+        await query(sandbox.dbPath, `INSERT INTO items (game_item_id, name, category, set_name, rarity, metadata) VALUES (?, ?, 'Apparel', ?, 4, ?)`,
+            [id, `Piece ${index}`, index % 2 ? set_name : '', JSON.stringify({ trait_id: 18, set: { name: set_name.toUpperCase() }, raw: { equip_type: equip[slot_id] || 5, armor_type, weapon_type: 11 } })]);
+        listings.push([id, 1000 + index * 7, index % 3 ? 18 : 0], [id, 400 + index * 11, 13]);
+    }
+    await sell(listings);
+    const { builds } = await (await fetch(`${base}/api/builds?limit=25`)).json();
+    const { costs } = await (await fetch(`${base}/api/build-costs?ids=${builds.map(row => row.id)}`)).json();
+    assert.ok(builds.length > 5 && Object.values(costs).some(cost => cost.listed > 5));
+    for (const { id, total_items } of builds.filter(row => row.total_items)) {
+        const page = await (await fetch(`${base}/api/builds/${id}/deals`)).json();
+        assert.deepEqual(costs[id], { needed: total_items, listed: page.deals_by_slot.filter(slot => slot.cheapest_price).length, gold: page.total_estimated_gold });
+    }
+    const europe = await (await fetch(`${base}/api/build-costs?ids=${builds[0].id}&server=EU`)).json();
+    assert.deepEqual([europe.costs[builds[0].id].listed, europe.costs[builds[0].id].gold], [0, 0]);
+});
+
+test('costs refuse bad requests and other people\'s characters', async t => {
+    const { base, build, wear } = await fixture(t);
+    const status = async (search, headers) => (await fetch(`${base}/api/build-costs?${search}`, { headers })).status;
+    for (const search of ['', 'ids=', 'ids=1,x', 'ids=1&ids=2', `ids=${Array(26).fill(1)}`, 'ids=1&server=XX', 'ids=1&character_id=x', 'ids=1&character_id=1&character_id=2']) {
+        assert.equal(await status(search), 400, search);
+    }
+    const id = await wear('Shopper', [[0, 700001, 'Divines']]);
+    const own = `ids=${build.id}&character_id=${id}`;
+    assert.equal(await status(own), 401);
+    assert.equal(await status(own, (await signIn(base, { user_id: 2 })).session), 404);
+    const response = await fetch(`${base}/api/build-costs?${own}`, { headers: (await signIn(base, { user_id: 1 })).session });
+    assert.deepEqual([response.status, response.headers.get('cache-control')], [200, 'private, no-store']);
+    assert.deepEqual((await (await fetch(`${base}/api/build-costs?ids=999999`)).json()).costs, {});
 });

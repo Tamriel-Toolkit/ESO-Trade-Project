@@ -6,7 +6,7 @@ import BuildExplorer from "../pages/BuildExplorer";
 import { Pager } from "../components/Pager";
 import { fetchBuilds } from "../api/api";
 
-vi.mock("../api/api", () => ({ fetchBuilds: vi.fn() }));
+vi.mock("../api/api", () => ({ fetchBuilds: vi.fn(), fetchBuildCosts: async () => ({ success: false }) }));
 vi.mock("@/components/ui/navbar", () => ({ default: () => null }));
 
 const build = (id, title) => ({ id, title, class: "Templar", role: "Tank", tradeable_items: 1, bop_items: 1, sets: [], pieces: [] });

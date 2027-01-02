@@ -8,7 +8,7 @@ import BuildPage from '../pages/BuildPage';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: 1, role: 'user' } },
-  fetchBuilds: vi.fn(), deleteCustomBuild: vi.fn(), createCustomBuild: vi.fn(),
+  fetchBuilds: vi.fn(), fetchBuildCosts: vi.fn(), deleteCustomBuild: vi.fn(), createCustomBuild: vi.fn(),
   fetchSets: vi.fn(), resolveSetItem: vi.fn(), fetchBuildById: vi.fn(),
   fetchBuildGearDiff: vi.fn(), fetchBuildDeals: vi.fn(), fetchCharacters: vi.fn(), deleteBuild: vi.fn(),
 }));
@@ -22,6 +22,7 @@ const item = { slot_id: 9, slot_name: 'Ring 1', item_name: 'Deadly Ring', set_na
 const build = { id: 1, user_id: 1, title: 'Arcanist Fatecarver Beam DPS', author: null, class: 'Arcanist', role: 'Stamina DPS', is_curated: 1, items: [item], sets: [{ name: 'Deadly Strike', count: 1 }] };
 
 beforeEach(() => {
+  mocks.fetchBuildCosts.mockReset().mockResolvedValue({ success: false });
   mocks.auth.user = { id: 1, role: 'user' };
   mocks.fetchBuilds.mockResolvedValue({ success: true, builds: [], total: 0 });
   mocks.fetchSets.mockResolvedValue({ success: true, sets: [{ name: "Order's Wrath", category: 'Crafted / Overland', source: 'High Isle', is_tradeable: 1, allowed_weights: ['Light', 'Medium', 'Heavy'], bonuses: [] }] });
@@ -68,7 +69,7 @@ describe('build presentation and workflow parity', () => {
     render(<MemoryRouter initialEntries={['/builds?page=2']}><BuildExplorer /></MemoryRouter>);
     const link = await screen.findByRole('link', { name: build.title });
     expect(link).toHaveAttribute('href', '/builds/1');
-    expect(link.closest('tr')).toHaveTextContent('Deadly Strike4 of 13Example');
+    expect(link.closest('tr')).toHaveTextContent('Deadly Strike4 of 13 can be boughtExample');
     expect(screen.getByRole('status')).toHaveTextContent('60 builds');
     expect(mocks.fetchBuilds.mock.lastCall[0].offset).toBe(25);
     fireEvent.change(screen.getByRole('combobox', { name: 'From' }), { target: { value: 'players' } });

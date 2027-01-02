@@ -8,6 +8,7 @@ import { lastShopping } from '../lib/shoppingMemory';
 import { itemUrl } from '../lib/marketplaceFilters';
 import Gold from '../components/Gold';
 import { ItemSlot } from '../components/builds/GearSheet';
+import { BuildCost, useBuildCosts } from '../components/builds/BuildCost';
 import { GearStrip } from '../components/builds/PieceCount';
 import { MarketTable } from '../components/MarketOffer';
 import ItemSearch from '../components/ItemSearch';
@@ -37,6 +38,7 @@ function GearShopping() {
     if (user) fetchCharacters().then(result => { if (active) { setCharacters(result?.characters || []); setNone(Boolean(result?.success && !result.characters.length)); } }).catch(() => {});
     return () => { active = false; };
   }, [user?.id]);
+  const costs = useBuildCosts(builds);
   const last = user && lastShopping(user.id);
   if (!builds.length && !characters.length) return null;
   return <section aria-labelledby="gear-shopping-title">
@@ -47,7 +49,8 @@ function GearShopping() {
     {characters.length > 0 && <p className="home-characters">Start with {characters.slice(0, 6).map(({ id, name }) => <Link key={id} to={`/characters/${id}`}>{name}</Link>)}</p>}
     <ul className="home-builds">{builds.map(build => <li key={build.id}>
       <Link to={`/builds/${build.id}`}>{build.title}</Link>
-      <small>{[build.class === 'All' ? 'Any class' : build.class, build.role, `${build.tradeable_items} of ${build.total_items} pieces can be bought`].join(', ')}</small>
+      <small>{build.class === 'All' ? 'Any class' : build.class}, {build.role}</small>
+      <small>{costs[build.id] ? <BuildCost cost={costs[build.id]} /> : `${build.tradeable_items} of ${build.total_items} pieces can be bought`}</small>
       <GearStrip pieces={build.pieces} />
     </li>)}</ul>
   </section>;

@@ -294,6 +294,9 @@ export async function deleteCharacter(id) {
 export const fetchItemMarket = (id, query) => characterRequest(`/api/items/${id}/market?${query}`);
 export const fetchSetMarket = (name, server) => characterRequest(`/api/sets/${encodeURIComponent(name)}/market?server=${server}`);
 export const fetchSearchSuggestions = (words, server) => characterRequest(`/api/search/suggestions?${new URLSearchParams({ q: words, server })}`);
+/** What builds cost now. `ids` is a comma-separated list of at most 25. */
+export const fetchBuildCosts = (ids, { server = 'NA', characterId } = {}) =>
+    characterRequest(`/api/build-costs?${new URLSearchParams({ ids, server, ...(characterId && { character_id: characterId }) })}`);
 export const fetchClosestBuilds = id => characterRequest(`/api/characters/${id}/builds`);
 
 export async function fetchCharacterProfile(id) {

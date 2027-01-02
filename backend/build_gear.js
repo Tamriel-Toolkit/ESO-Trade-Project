@@ -38,9 +38,20 @@ function requirement(target) {
     return { equip: slot?.endsWith('off') ? [5, 7] : [5, 6, 7, 14], armor: null, weapons: WEAPON_TYPES[weapon] || [] };
 }
 
+/** A perfected set has the same pieces under the plain name. */
+const setToFind = target => String(target.set_name || '').replace(/^Perfected\s+/i, '').trim();
+
+/** The same rule as matchingItems, for an item already read. `item.set_name` is lowercase. */
+function matchesPiece(target, item) {
+    if (item.game_item_id === target.game_item_id) return true;
+    const need = requirement(target);
+    return item.set_name === setToFind(target).toLowerCase() && need.equip.includes(item.equip_type)
+        && (!need.armor || item.armor_type === need.armor) && (!need.weapons.length || need.weapons.includes(item.weapon_type));
+}
+
 /** SQL that picks catalog items matching a build piece. Uses the items alias "i". */
 function matchingItems(target) {
-    const set = String(target.set_name || '').replace(/^Perfected\s+/i, '').trim();
+    const set = setToFind(target);
     const need = requirement(target);
     const raw = path => `CAST(json_extract(i.metadata, '$.raw.${path}') AS INTEGER)`;
     const checks = [`${raw('equip_type')} IN (${need.equip.join(', ')})`];
@@ -113,4 +124,4 @@ const CHARACTER_GEAR_SQL = `
     FROM character_gear cg LEFT JOIN items i ON i.game_item_id = cg.game_item_id AND json_valid(i.metadata)
     WHERE cg.character_id = ?`;
 
-module.exports = { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchingItems, traitIds, traitName };
+module.exports = { CHARACTER_GEAR_SQL, compareGear, gearSlots, matchesPiece, matchingItems, setToFind, traitIds, traitName };

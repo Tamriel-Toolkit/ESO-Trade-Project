@@ -5,7 +5,9 @@
 .market-table .cell-build { width: 44%; }
 .market-table .cell-build a { font: 400 21px/1.25 var(--title); }
 .market-table :is(.cell-class, .cell-role, .cell-author) { width: 10%; }
-.market-table .cell-buyable { width: 8%; }
+.market-table .cell-cost { width: 14%; color: var(--muted-foreground); }
+:is(.market-table .cell-cost, .home-builds small, .closest-builds small) b { color: var(--foreground); font-weight: 600; }
+.market-table .cell-cost b { display: block; }
 .market-table .cell-sets { color: var(--muted-foreground); }
 .market-table.is-requests .cell-item { width: 40%; }
 .market-table.is-requests td.cell-item { padding-block: 6px; }
@@ -50,15 +52,19 @@
 .rb-order-tabs button[aria-pressed=true] { color: var(--foreground); font-weight: 600; background: linear-gradient(var(--primary), var(--primary)) bottom / 100% 2px no-repeat; }
 @media (max-width: 1000px) {
   .market-controls.is-short { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .market-table:is(.is-builds, .is-requests) :is(.cell-buyable, .cell-type) { display: none; }
+  .market-table:is(.is-builds, .is-requests) :is(.cell-sets, .cell-type) { display: none; }
+  .market-table.is-builds :is(.cell-class, .cell-role) { width: 13%; }
 }
 @media (max-width: 760px) {
   .market-table:is(.is-builds, .is-requests) tbody td[class] { width: auto; padding: 0; }
-  .market-table.is-builds tbody tr { padding-left: 0; }
+  .market-table.is-builds tbody tr { grid-template-columns: auto minmax(0, 1fr); column-gap: 0; padding-left: 0; }
+  .market-table.is-builds tbody td.cell-class::after { content: ',\00a0'; }
   .market-table:is(.is-builds, .is-requests) tbody td:is(.cell-build, .cell-class, .cell-role, .cell-status, .cell-seen) { display: block; padding: 0; }
   .market-table.is-builds tbody td.cell-build { grid-column: 1 / -1; }
   .market-table.is-builds tbody td.cell-class { grid-column: 1; }
-  .market-table.is-builds tbody td.cell-role { grid-column: 1; }
+  .market-table.is-builds tbody td.cell-role { grid-column: 2; }
+  .market-table.is-builds tbody td.cell-cost { display: block; grid-column: 1 / -1; font-size: 16px; }
+  .market-table .cell-cost b { display: inline; }
   .market-table.is-builds tbody td:is(.cell-class, .cell-role), .market-table.is-requests tbody td:is(.cell-status, .cell-seen) { font-size: 15px; color: var(--muted-foreground); }
   .market-table.is-requests tbody td.cell-unit { grid-area: 2 / 2; }
   .market-table.is-requests tbody td.cell-total { grid-area: 1 / 2; font-size: 16px; font-weight: 600; color: var(--foreground); }
