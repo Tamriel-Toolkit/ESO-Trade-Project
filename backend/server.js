@@ -55,7 +55,7 @@ const { createPasswordQueue } = require("./password_queue");
 const { createIconCache } = require("./icon_cache");
 const { createAccounts } = require("./accounts");
 const { addBuildCostRoutes } = require("./build_costs");
-const { glyphsNeeded } = require("./enchantments");
+const { glyphsNeeded, glyphsToAdd } = require("./enchantments");
 const { materialsNeeded } = require("./upgrades");
 const { pieceProblem, setSlots } = require("./set_slots");
 const { createModeration, notSuspended } = require("./moderation");
@@ -2530,13 +2530,15 @@ app.get("/api/builds/:id/deals", async (req, res) => {
         const buildItems = await dbAll(`SELECT * FROM build_items WHERE build_id = ? ORDER BY slot_id ASC;`, [buildId]);
 
         // With a character, only pieces it does not already have are searched.
+        let level = 50;
         let piecesToBuy = buildItems.map(target_item => ({ target_item, status: "missing" }));
         if (charId) {
             res.set("Cache-Control", "private, no-store");
             const viewer = await getAuthUserId(req);
             if (!viewer) return res.status(401).json({ error: "Sign in to compare your character." });
-            const owned = await dbGet("SELECT id FROM characters WHERE id = ? AND user_id = ?", [charId, viewer]);
+            const owned = await dbGet("SELECT id, level FROM characters WHERE id = ? AND user_id = ?", [charId, viewer]);
             if (!owned) return res.status(404).json({ error: "Character not found." });
+            level = owned.level;
             piecesToBuy = compareGear(buildItems, await dbAll(CHARACTER_GEAR_SQL, [charId])).filter(piece => piece.status !== "matched");
             const canTransmute = await transmuteCheck(charId, dbAll);
             for (const piece of piecesToBuy) if (piece.status === "trait_mismatch") piece.knows_trait = canTransmute(piece);
@@ -2651,7 +2653,9 @@ app.get("/api/builds/:id/deals", async (req, res) => {
             total_items_checked: piecesToBuy.length,
             different_trait_count: differentTraitCount,
             total_estimated_gold: totalEstCost,
-            deals_by_slot: dealsBySlot
+            deals_by_slot: dealsBySlot,
+            // A piece worn with another trait keeps its enchantment when the trait is changed.
+            glyphs: await glyphsToAdd(piecesToBuy.filter(piece => piece.status === "missing"), { dbAll, server, level })
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
