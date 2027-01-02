@@ -12,7 +12,7 @@ import { MyOrders } from '../pages/MyOrders';
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: 1, eso_handle: '@Blake' } },
   fetchTradeRequests: vi.fn(), fetchTradeRequest: vi.fn(), fetchTradeRequestStats: vi.fn(), createTradeRequest: vi.fn(),
-  fetchCraftableSets: vi.fn(), fetchItemMarket: vi.fn(), apiFetch: vi.fn(),
+  fetchCraftableSets: vi.fn(), fetchSets: vi.fn(), fetchItemMarket: vi.fn(), apiFetch: vi.fn(),
   claimTradeRequest: vi.fn(), unclaimTradeRequest: vi.fn(), completeTradeRequest: vi.fn(),
   fulfillTradeRequest: vi.fn(), cancelTradeRequest: vi.fn(),
 }));
@@ -36,6 +36,7 @@ beforeEach(() => {
   mocks.fetchTradeRequests.mockResolvedValue({ requests: [], total: 0 });
   mocks.fetchTradeRequestStats.mockResolvedValue({ total_open: 0, total_in_progress: 0 });
   mocks.fetchCraftableSets.mockResolvedValue([]);
+  mocks.fetchSets.mockResolvedValue({ success: true, sets: [] });
   mocks.fetchItemMarket.mockResolvedValue({ success: true, chosen: null, listings: [] });
   mocks.createTradeRequest.mockResolvedValue({ success: true, request_id: 31 });
   mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [] }) });
@@ -278,7 +279,25 @@ describe('request workflow parity', () => {
     set('combobox', 'Level', 'CP150');
     set('textbox', 'Gold offer per item', '5000');
     fireEvent.click(screen.getByRole('button', { name: 'Post request' }));
-    await waitFor(() => expect(mocks.createTradeRequest.mock.lastCall[0]).toMatchObject({ request_type: 'CRAFTING', game_item_id: 12, trait_name: 'Sharpened', set_name: 'Deadly Strike', quantity: 1, quality: 4, level_req: 50, cp_req: 150 }));
+    await waitFor(() => expect(mocks.createTradeRequest.mock.lastCall[0]).toMatchObject({ request_type: 'WTB', game_item_id: 12, trait_name: 'Sharpened', set_name: 'Deadly Strike', quantity: 1, quality: 4, level_req: 50, cp_req: 150 }));
+  });
+
+  it('asks for a crafter only when the piece has to be made, and warns about sets that can’t be traded', async () => {
+    const piece = (game_item_id, name, set_name) => ({ game_item_id, name, set_name, category: 'Weapons', subcategory: 'Dagger', rarity: 4, metadata: {} });
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [piece(1, 'Blood Dagger', 'Blood Moon'), piece(2, 'Iron Dagger', '')] }) });
+    mocks.fetchSets.mockResolvedValue({ success: true, sets: [{ name: 'Blood Moon' }, { name: 'Blood Moon Scion' }] });
+    openEditor();
+    const order = screen.getByRole('complementary', { name: 'Your request' });
+    await find('dagger', /Blood Dagger/);
+    expect(within(order).getByText('Buying')).toBeVisible();
+    expect(await screen.findByText(/^Most pieces of Blood Moon can’t be traded/)).toBeVisible();
+    set('combobox', 'Style', 'Glass');
+    expect(within(order).getByText('Crafting')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Change item' }));
+    expect(screen.queryByText(/can’t be traded/)).toBeNull();
+    await find('dagger', /Iron Dagger/);
+    expect(within(order).getByText('Crafting')).toBeVisible();
+    expect(screen.queryByText(/can’t be traded/)).toBeNull();
   });
 
   it('opens with the item, trait, quality and server a link asked for', async () => {

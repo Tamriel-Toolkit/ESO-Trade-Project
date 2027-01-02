@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { apiFetch, createTradeRequest, fetchCraftableSets } from "@/api/api";
+import { apiFetch, createTradeRequest, fetchCraftableSets, fetchSets } from "@/api/api";
 import { useAuth } from "@/context/AuthContext";
 import SignInFirst from "@/components/SignInFirst";
 import { useTheme } from "@/components/theme-provider";
@@ -74,6 +74,7 @@ export default function RequestEditor() {
   const [handle, setHandle] = useState("");
   const [note, setNote] = useState("");
   const [sets, setSets] = useState([]);
+  const [bound, setBound] = useState("");
   const [wanted, setWanted] = useState(() => (params.get("item") || "").trim().slice(0, 100));
   const [errors, setErrors] = useState({});
   const [posting, setPosting] = useState(false);
@@ -81,6 +82,14 @@ export default function RequestEditor() {
 
   useEffect(() => { if (user) setHandle(user.eso_handle || user.username || ""); }, [user?.id]);
   useEffect(() => { fetchCraftableSets().then(result => { if (Array.isArray(result)) setSets(result); }); }, []);
+
+  // Sets that bind to whoever finds them. Only a warning, because a few of their pieces can still be traded.
+  useEffect(() => {
+    let active = true;
+    setBound("");
+    if (item?.set) fetchSets({ search: item.set, is_tradeable: 0 }).then(result => { if (active && result?.sets?.some(({ name }) => name.toLowerCase() === item.set.toLowerCase())) setBound(item.set); });
+    return () => { active = false; };
+  }, [item?.set]);
 
   const choose = patch => { setChoices(current => ({ ...current, ...patch })); setErrors({}); };
   function pick(next) {
@@ -136,6 +145,7 @@ export default function RequestEditor() {
               <div><b className={`quality-${choices.quality}`}>{item.name}</b><small>{[item.subcategory || item.category, item.set].filter(Boolean).join(", ")}</small></div>
               <button type="button" className="market-link" onClick={change}>Change item</button></div>
               : <ItemSearch inputRef={fields.item} error={errors.item} wanted={wanted} onPick={pick} onWanted={pickWanted} />}
+            {bound && <p role="status" className="market-detail-note">Most pieces of {bound} can’t be traded, so sellers may not be able to send you this one.</p>}
             {item && <div className="request-choices">
               {gear && <MarketSelect label="Trait" value={choices.trait} options={["None", ...TRAITS[item.kind]]} onChange={trait => choose({ trait })} />}
               <MarketSelect label="Quality" value={String(choices.quality)} options={QUALITY} onChange={quality => choose({ quality: Number(quality) })} />
