@@ -38,6 +38,15 @@ export const isBlocked = (slot, pieces) => slot.pairedWith !== undefined && TWO_
 
 export const weaponsFor = slot => (slot.pairedWith === undefined ? WEAPONS.filter(name => name !== "Shield") : WEAPONS.slice(0, 5));
 
+/** Other slots a set can go in at the same time: empty ones, and those with the set that is being replaced. */
+export const moreSlots = (slot, pieces) => SLOTS.filter(other => other.slot_id !== slot.slot_id && !isBlocked(other, pieces)
+  && (!pieces[other.slot_id] || pieces[other.slot_id].set_name === pieces[slot.slot_id]?.set_name));
+
+const MONSTER_SLOTS = [0, 3];
+/** Monster sets are only a head and shoulders, and only one mythic can be worn. */
+export const setFits = (set, slot) => set.category !== "Monster" || MONSTER_SLOTS.includes(slot.slot_id);
+export const slotsForSet = (set, slot, more) => [slot, ...(set.category === "Mythic" ? [] : more.filter(other => setFits(set, other)))];
+
 /** A new piece of a set, with the trait and enchantment of the last similar piece. */
 export function newPiece(slot, set, pieces) {
   const similar = [...SLOTS].reverse().find(other => other.kind === slot.kind && other.slot_id !== slot.slot_id && pieces[other.slot_id]);

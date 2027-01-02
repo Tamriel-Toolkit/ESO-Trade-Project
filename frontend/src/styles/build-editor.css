@@ -31,6 +31,13 @@
 .market-dialog.set-picker { display: flex; flex-direction: column; width: min(100%, 620px); height: 88dvh; }
 .set-picker h2 { font-size: 25px; color: var(--foreground); }
 .set-picker-search { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; margin-bottom: 10px; }
+.set-picker-more { margin-bottom: 10px; }
+.set-picker-more .market-link svg { transition: transform .15s; }
+.set-picker-more [aria-expanded=true] svg { transform: rotate(180deg); }
+.set-picker-more > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.set-picker-more > div button { min-height: 34px; padding-inline: 10px; font-size: 15px; color: var(--muted-foreground); border: 1px solid var(--border); }
+.set-picker-more > div button:hover { color: var(--foreground); }
+.set-picker-more > div button[aria-pressed=true] { color: var(--foreground); background: var(--surface-elevated); border-color: var(--primary); }
 .set-picker ul { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border-accent); }
 .set-picker li button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; width: 100%; padding: 9px 6px; text-align: left; border-bottom: 1px solid var(--border); }
 .set-picker li button:is(:hover, :focus-visible) { background: var(--surface-elevated); }

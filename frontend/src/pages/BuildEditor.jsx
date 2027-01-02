@@ -11,7 +11,7 @@ import { MarketSelect } from "@/components/MarketSelect";
 import { ItemSlot } from "@/components/builds/GearSheet";
 import { SetPicker } from "@/components/builds/SetPicker";
 import { buildSets } from "@/lib/gear";
-import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, isBlocked, isEmpty, loadDraft, newPiece, piecesFromCharacter, saveDraft, weaponsFor } from "@/lib/buildDraft";
+import { CLASSES, EMPTY_DRAFT, ENCHANTMENTS, ROLES, SLOTS, TRAITS, WEIGHTS, buildPayload, isBlocked, isEmpty, loadDraft, moreSlots, newPiece, piecesFromCharacter, saveDraft, weaponsFor } from "@/lib/buildDraft";
 import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 import "@/styles/build-editor.css";
@@ -80,11 +80,12 @@ export default function BuildEditor() {
         ...(slot.kind === "armor" && result.effective_weight ? { armor_weight: result.effective_weight } : {}) } } };
     });
   }
-  function pick(slot, set) {
-    const piece = newPiece(slot, set, draft.pieces);
-    change({ pieces: { ...draft.pieces, [slot.slot_id]: piece } });
+  function pick(slots, set) {
+    const pieces = { ...draft.pieces };
+    for (const slot of slots) pieces[slot.slot_id] = newPiece(slot, set, pieces);
+    change({ pieces });
     setPicking(null);
-    resolve(slot, piece);
+    for (const slot of slots) resolve(slot, pieces[slot.slot_id]);
   }
   function edit(slot, patch) {
     changePiece(slot.slot_id, patch);
@@ -183,6 +184,6 @@ export default function BuildEditor() {
         </div>
       </form>
     </main>
-    {picking && <SetPicker slot={picking} sets={sets} failed={setsFailed} onRetry={loadSets} used={used} onPick={set => pick(picking, set)} onClose={() => setPicking(null)} />}
+    {picking && <SetPicker slot={picking} sets={sets} failed={setsFailed} onRetry={loadSets} used={used} more={moreSlots(picking, draft.pieces)} onPick={(set, slots) => pick(slots, set)} onClose={() => setPicking(null)} />}
   </div>;
 }
