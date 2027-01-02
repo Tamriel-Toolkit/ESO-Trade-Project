@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { fetchSystemStatus } from '@/api/api';
+import { useSlidingMark } from '@/hooks/useSlidingMark';
 import SettingsMenu from './SettingsMenu';
 import UserMenu from './UserMenu';
 import { Coin } from '@/components/Gold';
@@ -13,10 +14,14 @@ const SECTIONS = [
   ['/characters', 'Characters', ['/characters', '/traits']],
   ['/contribute', 'Share listings', ['/contribute']],
 ];
+// Each page has its own header, so where the mark was is kept here.
+const place = {};
+
 export default function Navbar() {
   const [devOpen, setDevOpen] = useState(false);
   const [sync, setSync] = useState({ status: 'checking' });
   const { pathname } = useLocation();
+  const nav = useSlidingMark('[aria-current]', pathname, place);
 
   // Only Settings shows this, so only opening it asks the server.
   async function checkServer() {
@@ -34,7 +39,7 @@ export default function Navbar() {
       <div className="exchange-container market-nav-inner">
         <Link to="/" aria-label="ESO Marketplace home" aria-current={pathname === '/' ? 'page' : undefined}
           className="market-wordmark"><Coin size={24} />ESO Marketplace</Link>
-        <nav aria-label="Main navigation" className="market-links">
+        <nav ref={nav} aria-label="Main navigation" className="market-links">
           {SECTIONS.map(([to, label, paths]) => <Link key={to} to={to}
             aria-current={paths.some(path => pathname === path || pathname.startsWith(`${path}/`)) ? 'page' : undefined}>{label}</Link>)}
         </nav>

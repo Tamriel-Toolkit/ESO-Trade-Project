@@ -24,6 +24,11 @@
 .category-tabs :is(a, button):hover :is(img, .class-emblem) { transform: translateY(-3px) scale(1.06); }
 .category-tabs button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--primary); transform: scaleX(0); transition: transform .25s ease-out; }
 .category-tabs button[aria-pressed=true]::after { transform: none; }
+/* The line slides to the new choice (hooks/useSlidingMark.js), so it doesn't also fold up at the old one. */
+:is(.category-tabs button:not([aria-pressed=true]), .market-links a:not([aria-current]))::after { transition: none; }
+
+/* A new page fades in, like the game's menus. */
+.exchange-page > main { animation: appear .2s ease-out; }
 
 /* The coin in the logo turns over. */
 .market-wordmark .coin { transition: transform .7s cubic-bezier(.3, .7, .3, 1); }

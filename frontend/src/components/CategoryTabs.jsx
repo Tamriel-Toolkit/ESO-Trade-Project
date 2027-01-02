@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { getEsoIconUrl } from "@/lib/utils";
+import { useSlidingMark } from "@/hooks/useSlidingMark";
 
 const ART = {
   Weapons: "gear_breton_1hsword_d.png",
@@ -19,7 +20,7 @@ function Label({ name, Emblem }) {
 
 /** Links when given linkFor, otherwise buttons that filter the list below. Emblem draws names that have no item art. */
 export default function CategoryTabs({ categories, value, onChange, linkFor, label = "Category", all = "All items", Emblem }) {
-  const ref = useRef(null);
+  const ref = useSlidingMark("[aria-pressed=true]", value);
   // On phones the row scrolls sideways, so bring the chosen category into view.
   useEffect(() => {
     const chosen = ref.current?.querySelector("[aria-pressed=true]");
