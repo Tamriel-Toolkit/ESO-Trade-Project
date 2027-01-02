@@ -45,6 +45,9 @@ export function buildSets(items) {
   });
 }
 
+/** For a set's link beside a gear sheet: pointing at it or reaching it by keyboard marks the set. */
+export const markSet = (name, setMarked) => ({ onMouseEnter: () => setMarked(name), onMouseLeave: () => setMarked(null), onFocus: () => setMarked(name), onBlur: () => setMarked(null) });
+
 /** What an item does, as [label, value] pairs. */
 export function gearFacts(item) {
   const trait = gearTrait(item);
