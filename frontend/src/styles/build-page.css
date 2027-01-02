@@ -70,7 +70,12 @@
 .ledger h3, .shopping-rest h3 { font: 400 21px/1.25 var(--title); }
 .ledger > li > p { font-size: 15px; color: var(--muted-foreground); }
 .ledger > li > ul { margin-top: 6px; border-top: 1px solid var(--border-accent); }
-.ledger label { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.ledger label { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; cursor: pointer; }
+.ledger > li > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--border); }
+.ledger-skip { display: grid; place-items: center; width: 32px; min-height: 40px; color: var(--muted-foreground); }
+.ledger-skip:hover { color: var(--foreground); }
+.shopping-rest .is-left-out { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.is-left-out button { grid-area: 1 / 2 / span 2; align-self: center; }
 .ledger input { width: 20px; height: 20px; accent-color: var(--primary); }
 .ledger-item { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
 .ledger-name { font-size: 17px; font-weight: 550; }

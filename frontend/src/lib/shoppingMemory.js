@@ -13,20 +13,20 @@ function save(all) {
 const owner = userId => String(userId ?? 'guest');
 const listName = (buildId, characterId) => `${buildId}:${characterId || ''}`;
 
-/** Slots ticked off as bought. */
-export function boughtSlots(userId, buildId, characterId) {
-  const lists = readAll()[owner(userId)]?.bought;
+/** Slots marked on a list. `mark` is "bought" or "skipped". */
+export function markedSlots(mark, userId, buildId, characterId) {
+  const lists = readAll()[owner(userId)]?.[mark];
   const list = Array.isArray(lists) && lists.find(([name]) => name === listName(buildId, characterId));
   return new Set(Array.isArray(list?.[1]) ? list[1] : []);
 }
 
-export function saveBoughtSlots(userId, buildId, characterId, slots) {
+export function saveMarkedSlots(mark, userId, buildId, characterId, slots) {
   const all = readAll();
   const mine = all[owner(userId)] || {};
   const name = listName(buildId, characterId);
-  const others = (Array.isArray(mine.bought) ? mine.bought : []).filter(([key]) => key !== name);
-  const bought = slots.size ? [[name, [...slots]], ...others].slice(0, LISTS_KEPT) : others;
-  save({ ...all, [owner(userId)]: { ...mine, bought } });
+  const others = (Array.isArray(mine[mark]) ? mine[mark] : []).filter(([key]) => key !== name);
+  const lists = slots.size ? [[name, [...slots]], ...others].slice(0, LISTS_KEPT) : others;
+  save({ ...all, [owner(userId)]: { ...mine, [mark]: lists } });
 }
 
 /** The build and character shopped for last, or undefined. */
