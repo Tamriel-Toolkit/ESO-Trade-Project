@@ -134,3 +134,30 @@ it('can try again when the sets do not load', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Zaan')).toBeVisible();
 });
+
+it('puts one set in several slots, and swaps it everywhere it is used', async () => {
+  const user = userEvent.setup();
+  const more = async (slot, slots) => {
+    await user.click(screen.getByRole('button', { name: new RegExp(`set for ${slot}(, now|$)`) }));
+    await user.click(screen.getByRole('button', { name: 'More slots' }));
+    for (const name of slots) await user.click(screen.getByRole('button', { name, exact: true }));
+    return within(screen.getByRole('dialog'));
+  };
+  const inSlots = () => Object.fromEntries(Object.entries(loadDraft().pieces).map(([id, piece]) => [id, piece.set_name]));
+  open();
+  let dialog = await more('Chest', ['Hands', 'Ring 1']);
+  expect(dialog.getByRole('heading', { name: 'Set for chest and 2 more' })).toBeVisible();
+  await user.click(dialog.getByRole('button', { name: /Order's Wrath/ }));
+  await waitFor(() => expect(inSlots()).toEqual({ 2: "Order's Wrath", 16: "Order's Wrath", 9: "Order's Wrath" }));
+  expect(mocks.resolveSetItem).toHaveBeenCalledTimes(3);
+  // A monster set only goes on the head and shoulders, whatever else was chosen.
+  dialog = await more('Head', ['Shoulders', 'Legs']);
+  await user.click(dialog.getByRole('button', { name: /Zaan/ }));
+  await waitFor(() => expect(inSlots()).toMatchObject({ 0: 'Zaan', 3: 'Zaan' }));
+  expect(inSlots()[7]).toBeUndefined();
+  // Changing a set offers the other slots that have it, not those with another set.
+  dialog = await more('Chest', ['Hands']);
+  expect(dialog.queryByRole('button', { name: 'Shoulders' })).toBeNull();
+  await user.click(dialog.getByRole('button', { name: /Deadly Strike/ }));
+  await waitFor(() => expect(inSlots()).toEqual({ 0: 'Zaan', 3: 'Zaan', 2: 'Deadly Strike', 16: 'Deadly Strike', 9: "Order's Wrath" }));
+});
