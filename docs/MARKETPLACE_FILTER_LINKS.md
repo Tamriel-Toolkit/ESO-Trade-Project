@@ -6,7 +6,7 @@ A Marketplace URL identifies the market, submitted search, refinements, sort and
 
 | Parameter | Meaning |
 | --- | --- |
-| `server`, `platform` | Omitted fields default to `NA` and `PC`. The released browsing contract accepts PC/Mac North America. Explicit EU, Xbox and PlayStation values survive bookmarks and presets. The page offers a deliberate switch to PC/Mac North America and skips the listings request until then. The API returns 422 with code `unsupported_market` for unsupported scopes. |
+| `server`, `platform` | Omitted fields default to `NA` and `PC`. `/marketplace` without any query opens the market chosen in Settings. The released browsing contract accepts PC/Mac North America. Explicit EU, Xbox and PlayStation values survive bookmarks and presets. The page offers a deliberate switch to PC/Mac North America and skips the listings request until then. The API returns 422 with code `unsupported_market` for unsupported scopes. |
 | `search` | Up to 160 characters of observed or catalog item name. Search or Enter submits the text and trims outer whitespace. Typing and paste leave the URL untouched until submission. |
 | `set` | Exact, case-insensitive catalog set name, up to 160 characters. |
 | `category`, `subcategory` | Catalog taxonomy. Legacy `Armor` and `Weapon` map to `Apparel` and `Weapons`. Subcategory requires a category. |

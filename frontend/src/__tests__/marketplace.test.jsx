@@ -221,6 +221,16 @@ describe('marketplace preference behavior', () => {
     expect(screen.getByRole('button', { name: 'Details for Coup De Grâce Ring' })).toBeVisible();
   });
 
+  it('opens the market chosen in Settings from the menu, and a link with filters as it was shared', async () => {
+    localStorage.setItem('eso-server-location', 'EU');
+    const { unmount } = openMarket('/marketplace');
+    expect(await screen.findByRole('button', { name: 'Show North America' })).toBeVisible();
+    expect(api.fetchMarketListings).not.toHaveBeenCalled();
+    unmount();
+    openMarket('/marketplace?search=Ring');
+    await waitFor(() => expect(api.fetchMarketListings).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', search: 'Ring' })));
+  });
+
   it('changes the layout immediately without an unnecessary API request', async () => {
     const user = userEvent.setup();
     openMarket('/marketplace', <PreferenceControls />);

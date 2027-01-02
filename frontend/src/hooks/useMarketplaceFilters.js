@@ -7,7 +7,8 @@ export function useMarketplaceFilters({ serverLocation, platform, defaultMinDeal
   const navigate = useNavigate();
   const defaults = useRef({ server: 'NA', platform: 'PC', min_value_index: defaultMinDealScore });
   const previousPreferences = useRef({ serverLocation, platform, defaultMinDealScore });
-  const filters = normalizeMarketFilters(new URLSearchParams(location.search), defaults.current);
+  // The menu opens this page without a query, so the market chosen in Settings applies. A link with filters keeps its own.
+  const filters = normalizeMarketFilters(new URLSearchParams(location.search), location.search ? defaults.current : { ...defaults.current, server: serverLocation, platform });
   const canonical = marketSearchParams(filters, location.search).toString();
 
   const updateFilters = useCallback((patch, { replace = false, reset = false } = {}) => {
