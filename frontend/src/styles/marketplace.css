@@ -48,8 +48,8 @@
 .market-table tbody tr { position: relative; }
 .market-table small { display: block; font-size: 14px; color: var(--muted-foreground); }
 .market-table .cell-quantity small { display: inline; }
-.market-table .cell-item { width: 27%; }
-.market-table .cell-trait { width: 9%; }
+.market-table .cell-item { width: 24%; }
+.market-table .cell-trait { width: 12%; padding-right: 0; }
 .market-table .cell-quality { width: 8%; }
 .market-table :is(.cell-unit, .cell-quantity, .cell-total) { width: 9%; text-align: right; font-variant-numeric: tabular-nums; }
 .market-table .cell-quantity { width: 10%; }

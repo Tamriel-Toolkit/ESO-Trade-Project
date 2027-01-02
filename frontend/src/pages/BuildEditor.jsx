@@ -18,6 +18,7 @@ import "@/styles/marketplace.css";
 import "@/styles/build-page.css";
 import "@/styles/build-editor.css";
 
+const NOT_LOADED = "Couldn’t load that build.";
 const GROUPS = [["Armor", "armor"], ["Jewelry", "jewelry"], ["Weapons", "weapon"]];
 
 function PieceRow({ slot, piece, set, weights, blocked, onPick, onChange, onClear }) {
@@ -87,8 +88,10 @@ export default function BuildEditor() {
         if (build) setDraft(draftFromBuild(build));
         return;
       }
+      const gone = result?.error === "Build not found.";
+      if (!build && !gone) { setNote(NOT_LOADED); return; }
       setParams({}, { replace: true });
-      if (!build) setNote("Couldn’t load that build.");
+      if (gone) setNote("That build was deleted.");
       else if (isEmpty(loadDraft()) || window.confirm(`Replace your unfinished build with ${build.title}?`)) {
         setDraft({ ...draftFromBuild(build), description: "" });
         setNote(`Started from ${build.title}. Change what you like and save it as your own.`);
@@ -211,7 +214,7 @@ export default function BuildEditor() {
         <div className="editor-gear-heading"><h2>Gear</h2>
           {characters.length > 0 && <MarketSelect label="Copy gear from" empty="Choose a character" value="" disabled={!sets} options={characters.map(({ id, name }) => [String(id), name])}
             onChange={value => replaceWith(characters.find(({ id }) => String(id) === value))} />}</div>
-        <p role="status" className="market-detail-note">{note}</p>
+        <p role="status" className="market-detail-note">{note}{note === NOT_LOADED && <> <button type="button" className="market-link" onClick={() => { setNote(""); setAttempt(value => value + 1); }}>Try again</button></>}</p>
         {errors.gear && <p role="alert" className="editor-error">{errors.gear}</p>}
         {GROUPS.map(([title, kind]) => <section key={kind} className="editor-group">
           <h3>{title}</h3>
