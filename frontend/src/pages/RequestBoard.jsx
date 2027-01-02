@@ -124,14 +124,16 @@ export function RequestDetails() {
   const back = ["/my-orders", "/requests/my-orders", "/requests"].includes(from?.pathname) ? from : "/requests";
   const { requests, ready, loading, error, notice, refresh, busyId, actions } = useRequestFeed({}, user?.id, { detailId: id });
   useTitle(requests?.[0]?.item_name ? `Request for ${requests[0].item_name}` : "Request");
+  const gone = error === "Request not found.";
   const quality = requests?.[0]?.quality;
   useTint(quality > 1 && QUALITY[quality] && `quality-${QUALITY[quality].toLowerCase()}`);
   return <div className="exchange-page"><Navbar /><main className="exchange-container market-desk">
     <Link to={back} className="market-link">{String(back.pathname || back).includes("orders") ? "Back to my orders" : "Back to requests"}</Link>
-    {(error || !ready) && <div className={error ? "list-heading" : "sr-only"}><h1>Request details</h1></div>}
+    {!error && !ready && <h1 className="sr-only">Request details</h1>}
     {notice && <p role="alert">{notice}</p>}
     {error ?
-      <p role="alert">{error} <button onClick={refresh} className="market-secondary">Try again</button></p> :
+      <div role="alert" className="market-message"><h1>{gone ? "No such request" : "Couldn’t open this request"}</h1><p>{gone ? "It may have been removed." : error}</p>
+        {gone ? <Link to="/requests" className="market-secondary character-sign-in">See all requests</Link> : <button type="button" onClick={refresh} className="market-secondary">Try again</button>}</div> :
       !ready ? <PagePlaceholder shape="request">Loading request…</PagePlaceholder> : <Results loading={loading}>
         <RequestCard page request={requests[0]} currentUser={user} {...actions} loginFrom={location}
           isClaiming={busyId !== null} isCanceling={busyId !== null} /></Results>}

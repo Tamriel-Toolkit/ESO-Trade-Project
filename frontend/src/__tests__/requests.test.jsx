@@ -266,6 +266,19 @@ describe('request workflow parity', () => {
     expect(mocks.claimTradeRequest).not.toHaveBeenCalled();
   });
 
+  it('offers the other requests when one no longer exists, and another try when it only failed', async () => {
+    const page = () => render(<MemoryRouter initialEntries={['/requests/9']}><Routes><Route path="/requests/:id" element={<RequestDetails />} /></Routes></MemoryRouter>);
+    mocks.fetchTradeRequest.mockResolvedValueOnce({ error: 'Request not found.' }).mockResolvedValueOnce({ error: 'Check your connection and try again.' });
+    const first = page();
+    expect(await screen.findByRole('heading', { level: 1, name: 'No such request' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See all requests' })).toHaveAttribute('href', '/requests');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    first.unmount();
+    page();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Couldn’t open this request' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
   const openEditor = (path = '/requests/new?server=EU') => render(<MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/requests/new" element={<RequestEditor />} /><Route path="/requests/31" element={<p>Posted</p>} /></Routes></MemoryRouter>);
   const find = async (words, name) => {
