@@ -36,6 +36,12 @@
 .home-deals b { margin-top: 4px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .home-deals small { font-size: 15px; color: var(--muted-foreground); }
 .home-deals:not(.home-requests) b + small { color: var(--status-success); }
+.home-orders { border-top: 1px solid var(--border-accent); }
+.home-orders li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 7px; border-bottom: 1px solid var(--border); }
+.home-orders li:hover { background: var(--surface-elevated); }
+.home-orders a { font-size: 17px; font-weight: 550; overflow-wrap: anywhere; }
+.home-orders a::after { content: ''; position: absolute; inset: 0; }
+.home-orders small { display: block; font-size: 15px; color: var(--muted-foreground); }
 @media (max-width: 900px) {
   .home-deals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-builds { grid-template-columns: minmax(0, 1fr); }

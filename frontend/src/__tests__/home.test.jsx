@@ -150,3 +150,16 @@ it('shows what players want to buy, and nothing when nobody has asked', async ()
   expect(item.closest('li')).toHaveTextContent('40,000g');
   expect(fetchTradeRequests).toHaveBeenLastCalledWith(expect.objectContaining({ server: 'NA', status: 'OPEN' }));
 });
+
+it('shows a signed-in person the orders that are moving, and only those', async () => {
+  auth.user = { id: 1 };
+  const order = (id, changes) => ({ id, user_id: 1, item_name: `Item ${id}`, quality: 4, quantity: 1, offered_gold_price: 5, status: 'OPEN', ...changes });
+  fetchTradeRequests.mockImplementation(async ({ mine }) => ({ requests: mine ? [
+    order(1), order(2, { status: 'IN_PROGRESS', claimed_by_handle: '@Crafter' }), order(3, { status: 'COMPLETED' }),
+    order(4, { user_id: 2, status: 'IN_PROGRESS', buyer_display_handle: '@Blake', claim_expires_at: new Date(Date.now() + 5.5 * 3600000).toISOString() }),
+    order(5, { user_id: 2, status: 'COMPLETED' })] : [] }));
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  const list = (await screen.findByRole('heading', { name: 'Your orders' })).closest('section');
+  expect([...list.querySelectorAll('li')].map(row => row.textContent)).toEqual([
+    'Item 2Claimed by @Crafter, who will mail it to you.', 'Item 3Sent to you. Confirm it when it arrives.', 'Item 4Mail it to @Blake, 5 hr left.']);
+});

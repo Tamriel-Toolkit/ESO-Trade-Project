@@ -10,7 +10,7 @@ import Gold from '../components/Gold';
 import { ItemSlot } from '../components/builds/GearSheet';
 import { BuildCost, useBuildCosts } from '../components/builds/BuildCost';
 import { GearStrip } from '../components/builds/PieceCount';
-import { requestSpecs, totalOffer } from '../lib/requests';
+import { requestSpecs, timeLeft, totalOffer } from '../lib/requests';
 import { MarketTable } from '../components/MarketOffer';
 import ItemSearch from '../components/ItemSearch';
 import CategoryTabs from '../components/CategoryTabs';
@@ -96,6 +96,36 @@ function GoodDeals() {
   </section>;
 }
 
+/** What a signed-in person should know about one of their orders, or nothing while they only wait. */
+function orderNews(order, userId) {
+  const mine = order.user_id === userId;
+  if (mine && order.status === 'COMPLETED') return 'Sent to you. Confirm it when it arrives.';
+  if (mine && order.status === 'IN_PROGRESS') return `Claimed by ${order.claimed_by_handle || 'a player'}, who will mail it to you.`;
+  if (!mine && order.status === 'IN_PROGRESS') return `Mail it to ${order.buyer_display_handle || 'the buyer'}${order.claim_expires_at ? `, ${timeLeft(order.claim_expires_at)}` : ''}.`;
+  return '';
+}
+
+function MovingOrders() {
+  const { user } = useAuth();
+  const [orders, setOrders] = useState([]);
+  useEffect(() => {
+    let active = true;
+    setOrders([]);
+    if (user) fetchTradeRequests({ mine: true, limit: 50 }).then(result => { if (active) setOrders(result?.requests || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
+  const moving = orders.map(order => ({ ...order, news: orderNews(order, user?.id) })).filter(order => order.news);
+  if (!moving.length) return null;
+  return <section aria-labelledby="orders-title">
+    <div className="home-heading"><h2 id="orders-title">Your orders</h2><Link to="/my-orders">My orders</Link></div>
+    <ul className="home-orders">{moving.slice(0, 3).map(order => <li key={order.id}>
+      <ItemSlot item={{ item_icon: order.icon_url, quality: order.quality }} size="small" />
+      <div><Link className={`quality-${order.quality || 1}`} to={`/requests/${order.id}`}>{order.quantity > 1 && `${order.quantity.toLocaleString()} × `}{order.item_name}</Link>
+        <small>{order.news}</small></div>
+    </li>)}</ul>
+  </section>;
+}
+
 /** What other players are asking for. Hidden while nobody is. */
 function OpenRequests({ server }) {
   const [requests, setRequests] = useState([]);
@@ -163,6 +193,7 @@ export default function Home() {
       <section aria-label="Categories" className="home-categories">
         {categories?.length ? <CategoryTabs categories={categories} linkFor={category => `/marketplace?${new URLSearchParams({ ...market, category })}`} /> : <p role="status">{categories === null ? 'Loading…' : 'Couldn’t load categories. You can still search.'}</p>}
       </section>
+      <MovingOrders />
       <GearShopping />
       {hasListings && <GoodDeals />}
       <OpenRequests server={serverLocation} />

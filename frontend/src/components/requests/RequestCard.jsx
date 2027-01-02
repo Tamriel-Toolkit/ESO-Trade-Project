@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getEsoIconUrl } from "@/lib/utils";
+import { requestUrl } from "@/lib/requestForm";
 import { STATUS, TYPE, gold, requestSpecs, timeLeft, totalOffer } from "@/lib/requests";
 import Gold from "@/components/Gold";
 import MarketNow from "@/components/requests/MarketNow";
@@ -51,6 +52,7 @@ function Actions({ request, isOwner, isClaimer, currentUser, loginFrom, busy, on
     if (isOwner) return <>{confirm}{button("Remove", on.onUnclaim)}<p>Remove takes the claim away and reopens the request.</p></>;
     if (isClaimer) return <>{button("Release", on.onUnclaim)}<p>Waiting for the buyer to confirm.</p></>;
   }
+  if (isOwner && ["EXPIRED", "CANCELLED"].includes(request.status)) return <Link to={requestUrl(request, request.server)} className="market-secondary">Post again</Link>;
   return null;
 }
 
