@@ -99,6 +99,20 @@ function fewestStops(slots) {
   return picks;
 }
 
+/** Keeps traders in the same zone together, and those in the same town next to each other. Takes the order of the first one in each. */
+function byPlace(stops) {
+  const zone = ({ location }) => location?.split(', ').at(-1);
+  const grouped = (list, place) => {
+    const groups = new Map();
+    for (const stop of list) {
+      const name = place(stop) || stop.key;
+      groups.set(name, [...(groups.get(name) || []), stop]);
+    }
+    return [...groups.values()];
+  };
+  return grouped(stops, zone).flatMap(near => grouped(near, ({ location }) => location)).flat();
+}
+
 /**
  * `slots` are the pieces still needed, each with its cheapest offers first.
  * "cheapest" takes the best offer for each piece. "fewest" visits as few traders
@@ -130,7 +144,7 @@ export function planShopping(slots, mode = 'cheapest') {
     stop.pieces.push({ slot, listing });
     stop.total += listing.price;
   }
-  const list = [...stops.values()].sort((a, b) => b.pieces.length - a.pieces.length || b.total - a.total);
+  const list = byPlace([...stops.values()].sort((a, b) => b.pieces.length - a.pieces.length || b.total - a.total));
   return {
     stops: list,
     picks: new Map([...chosen].map(([slot, listing]) => [slot.slot_id, listing])),
