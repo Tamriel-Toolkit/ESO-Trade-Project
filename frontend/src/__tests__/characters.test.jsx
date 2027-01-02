@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { countSets, gearQuality, gearTrait } from '../lib/gear';
+import { shortGold, shortTime } from '../lib/research';
 import { researchMarketplaceUrl as getMarketplaceUrlForTrait } from '../lib/marketplaceFilters';
 import CharacterManager from '../pages/CharacterManager';
 import CharacterPage from '../pages/CharacterPage';
@@ -175,13 +176,22 @@ describe('gear facts', () => {
 describe('trait research', () => {
   it('states each trait in words, puts it under the right column, and links missing ones', async () => {
     open('/traits');
-    const axe = await screen.findByRole('row', { name: /^Axe/ });
-    expect(within(axe).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Known', 'Not known1,200g', 'Not known']);
-    const sword = screen.getByRole('row', { name: /^Sword/ });
-    expect(within(sword).getAllByRole('cell')[0]).toHaveTextContent(/^Researching\d+ days left$/);
-    const link = within(axe).getByRole('link', { name: 'Axe, Charged: not known, from 1,200g' });
+    const row = async name => within(await screen.findByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map(cell => cell.querySelector('.sr-only')?.textContent || cell.textContent);
+    expect(screen.queryByText('Not known')).toBeNull();
+    const [axe, sword] = await row('Powered');
+    expect(axe).toBe('Known');
+    expect(sword).toMatch(/^Researching, \d+ days left$/);
+    await waitFor(async () => expect(await row('Charged')).toEqual(['1.2k', 'Not known, none for sale']));
+    expect(await row('Precise')).toEqual(['Not known, none for sale', 'Not known, none for sale']);
+    expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Axe1/3', 'Sword0/3']);
+    const link = screen.getByRole('link', { name: 'Axe, Charged: not known, from 1,200g' });
     expect(Object.fromEntries(new URL(link.href).searchParams)).toMatchObject({ server: 'NA', weapon: 'axe', trait: 'Charged' });
-    expect(screen.getByText('1 of 6 traits known (16.7%), 1 in progress')).toBeVisible();
+    expect(screen.getByText(/of 6 traits known, 1 in progress/)).toHaveTextContent('1 of 6 traits known, 1 in progress');
+  });
+
+  it('shortens prices and times without changing what they mean', () => {
+    expect([0.4, 153, 999, 1000, 1621, 9949, 9960, 23400, 999499, 999600, 2450000].map(shortGold)).toEqual(['0', '153', '999', '1k', '1.6k', '9.9k', '10k', '23k', '999k', '1m', '2.5m']);
+    expect([-1, 0.5, 30, 47.5, 72].map(hours => shortTime(hours * 3600000, 0))).toEqual(['done', '1h', '30h', '2d', '3d']);
   });
 
   it('keeps the character, server and tab in the address and lists items to research', async () => {
@@ -200,7 +210,7 @@ describe('trait research', () => {
   it('still shows research when prices fail to load', async () => {
     mocks.fetchTraitMarketMatches.mockResolvedValue({ success: false });
     open('/traits');
-    expect(await screen.findByRole('row', { name: /^Axe/ })).toBeVisible();
+    expect(await screen.findByRole('row', { name: /^Powered/ })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Items to research' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load prices');
   });

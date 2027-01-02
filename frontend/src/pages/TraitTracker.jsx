@@ -3,13 +3,11 @@ import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/ui/navbar";
 import { useAuth } from "@/context/AuthContext";
 import { fetchCharacters, fetchCharacterTraits, fetchTraitMarketMatches } from "@/api/api";
+import ResearchGrid from "@/components/character/ResearchGrid";
 import { MarketSelect } from "@/components/MarketSelect";
 import { SearchField } from "@/components/SearchField";
 import { useOrderFilters } from "@/hooks/useOrderFilters";
-import { utcDate } from "@/lib/characters";
 import { researchMarketplaceUrl } from "@/lib/marketplaceFilters";
-import { gold, timeLeft } from "@/lib/requests";
-import { traitEffect } from "@/lib/traits";
 import { getEsoIconUrl } from "@/lib/utils";
 import Gold from "@/components/Gold";
 import "@/styles/marketplace.css";
@@ -18,55 +16,6 @@ import "@/styles/characters.css";
 
 const SERVERS = { NA: "North America", EU: "Europe" };
 const TABS = { Blacksmithing: "Blacksmithing", Clothier: "Clothing", Woodworking: "Woodworking", Jewelry: "Jewelry" };
-const WEAPONS = ["axe", "mace", "sword", "battle axe", "battleaxe", "maul", "greatsword", "dagger"];
-const LIGHT = ["robe", "jerkin", "robe & jerkin", "shoes", "gloves", "hat", "breeches", "epaulets", "sash"];
-const count = (lines, status) => lines.reduce((sum, line) => sum + line.traits.filter(trait => trait.research_status === status).length, 0);
-
-function groupLines(craft, lines) {
-  const split = (names, first, second) => {
-    const inFirst = line => names.includes(line.equipment_type.toLowerCase());
-    return [[first, lines.filter(inFirst)], [second, lines.filter(line => !inFirst(line))]];
-  };
-  const groups = craft === "Blacksmithing" ? split(WEAPONS, "Weapons", "Heavy armor") : craft === "Clothier" ? split(LIGHT, "Light armor", "Medium armor")
-    : craft === "Woodworking" ? split(["shield"], "Shields", "Bows and staves").reverse() : [["Jewelry", lines]];
-  return groups.filter(([, items]) => items.length);
-}
-
-function ResearchCell({ craft, line, trait, match, server }) {
-  if (trait.research_status === "COMPLETED") return <td className="is-known">Known</td>;
-  if (trait.research_status === "RESEARCHING") {
-    const ends = utcDate(trait.completes_at);
-    return <td className="is-active">Researching{ends && <small>{ends < Date.now() ? "Finished" : timeLeft(ends)}</small>}</td>;
-  }
-  const price = match?.cheapest_listing?.price;
-  return <td><Link to={researchMarketplaceUrl(craft, line, trait.trait_name, server)}
-    aria-label={`${line}, ${trait.trait_name}: not known, ${price ? `from ${gold(price)}` : "search listings"}`}>Not known{price && <small><Gold value={price} /></small>}</Link></td>;
-}
-
-function ResearchGrid({ craft, lines, matches, server }) {
-  // Weapons, armor and jewelry have different traits, so each group has its own headings.
-  const groups = groupLines(craft, lines);
-  const traits = [...new Map(groups.flatMap(([, items]) => items[0].traits).map(trait => [trait.trait_name, trait])).values()];
-  return <>
-    <div className="research-scroll" role="region" aria-label={`${TABS[craft]} research`} tabIndex={0}>
-      {groups.map(([title, items]) => <table key={title} className="research-grid">
-        <caption><span>{title}, {count(items, "COMPLETED")} of {items.length * items[0].traits.length} known</span></caption>
-        <thead><tr><th scope="col">Item</th>{items[0].traits.map(trait => <th key={trait.trait_id} scope="col">{trait.trait_name}</th>)}</tr></thead>
-        <tbody>{items.map(line => <tr key={line.equipment_type}>
-          <th scope="row">{line.equipment_type}<small>{count([line], "COMPLETED")} of {line.traits.length}</small></th>
-          {items[0].traits.map(({ trait_id }) => {
-            // Lines can list the same traits in a different order, so cells are found by trait.
-            const trait = line.traits.find(other => other.trait_id === trait_id);
-            return trait ? <ResearchCell key={trait_id} craft={craft} line={line.equipment_type} trait={trait} server={server}
-              match={matches[`${line.equipment_type}/${trait_id}`]} /> : <td key={trait_id}>–</td>;
-          })}
-        </tr>)}</tbody>
-      </table>)}
-    </div>
-    <details className="market-extra"><summary>What each trait does</summary>
-      <dl className="trait-effects">{traits.map(trait => <div key={trait.trait_name}><dt>{trait.trait_name}</dt><dd>{traitEffect(trait.trait_name)}</dd></div>)}</dl></details>
-  </>;
-}
 
 function ResearchItems({ matches, search, onSearch, server }) {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -153,12 +102,13 @@ export function TraitTracker() {
                 <MarketSelect label="Character" value={String(selected.id)} options={Object.fromEntries(characters.map(character => [character.id, character.name]))} onChange={character => update({ character })} />
                 <MarketSelect label="Server" value={server} options={SERVERS} onChange={value => update({ server: value })} />
               </section>
-              <p className="research-total">{research.total_researched} of {research.total_traits} traits known ({research.completion_percentage}%){research.total_researching > 0 && `, ${research.total_researching} in progress`}</p>
+              <div className="research-total"><p><b>{research.total_researched}</b> of {research.total_traits} traits known{research.total_researching > 0 && `, ${research.total_researching} in progress`}</p>
+                <span aria-hidden="true"><i style={{ width: `${research.completion_percentage}%` }} /></span></div>
               <div className="rb-order-tabs" role="group" aria-label="Craft">
                 {Object.entries(TABS).map(([key, title]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => update({ tab: key })}>{title}</button>)}
                 <button type="button" aria-pressed={tab === "items"} onClick={() => update({ tab: "items" })}>Items to research{market && !market.failed && ` (${market.available_matches_count})`}</button>
               </div>
-              {tab !== "items" ? <ResearchGrid craft={tab} lines={lines} matches={matches} server={server} />
+              {tab !== "items" ? <ResearchGrid craft={tab} title={TABS[tab]} lines={lines} matches={matches} server={server} />
                 : !market ? <p role="status" className="market-status">Loading prices…</p>
                   : market.failed ? <div role="alert" className="market-message"><h2>Couldn’t load prices</h2><button className="market-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
                     : <ResearchItems matches={market.matches} search={search} onSearch={value => update({ search: value })} server={server} />}
