@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/components/theme-provider";
 import Navbar from "@/components/ui/navbar";
 import PagePlaceholder from "@/components/PagePlaceholder";
+import { glyphsFor } from "@/lib/shopping";
 import { useTitle } from "@/hooks/useTitle";
 import { useTint } from "@/components/Backdrop";
 import { slotLabel } from "@/lib/buildDraft";
@@ -58,6 +59,7 @@ export default function BuildPage() {
   const [characters, setCharacters] = useState(null);
   const [deleting, setDeleting] = useState("");
   const [bought, setBought] = useState(new Set());
+  const [skipped, setSkipped] = useState(new Set());
 
   const [marked, setMarked] = useState(null);
   const [picked, setPicked] = useState(null);
@@ -117,6 +119,15 @@ export default function BuildPage() {
     else setDeleting(result?.error || "Couldn’t delete the build.");
   }
 
+  // What goes on the pieces, next to the gear it is for.
+  const slotNames = new Map([...(shopping.slots || []), ...(shopping.diffs || [])].map(slot => [slot.slot_id, slot.slot_name]));
+  const slotName = id => slotNames.get(id);
+  const upgrades = !shopping.slots ? [] : [
+    { title: "Glyphs to add", rows: glyphsFor(shopping.glyphsToAdd, skipped), note: "A listing doesn’t say how a piece is enchanted, so check it before you buy a glyph." },
+    { title: "Materials to raise quality", rows: shopping.materials, each: true },
+    { title: "Enchantments to change", rows: shopping.glyphs },
+  ].filter(({ rows }) => rows.length);
+
   return <div className="exchange-page">
     <Navbar />
     <main className="exchange-container build-page">
@@ -147,11 +158,13 @@ export default function BuildPage() {
                   {shopping.diffs && <div className="worn-count"><p>{character.name} wears {worn} of {shopping.diffs.length} pieces</p>
                     <PieceCount pieces={shopping.diffs} /></div>}
                   <ShoppingList key={`${user?.id}:${character?.id}:${server}`} title={build.title} buildId={build.id} characterId={character?.id} userId={user?.id} extras={[["Enchantments", shopping.glyphs], ["Materials", shopping.materials]]}
-                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} onBought={setBought} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
-                  {shopping.glyphs?.length > 0 && <UpgradeList title="Enchantments to change" rows={shopping.glyphs} nameOf={id => comparisons.get(id)?.slot_name} server={server} />}
-                  {shopping.materials?.length > 0 && <UpgradeList title="Materials to raise quality" rows={shopping.materials} nameOf={id => comparisons.get(id)?.slot_name} server={server} each />}
+                    slots={shopping.slots} glyphs={shopping.glyphsToAdd} items={build.items} onBought={setBought} onSkipped={setSkipped} onPoint={setPicked} server={server} onServer={value => change({ server: value })} />
                 </>}
             </section>
+            {upgrades.length > 0 && <section className="build-upgrades" aria-labelledby="upgrades-title">
+              <h2 id="upgrades-title">Glyphs and materials</h2>
+              <div>{upgrades.map(upgrade => <UpgradeList key={upgrade.title} {...upgrade} nameOf={slotName} server={server} />)}</div>
+            </section>}
             <section aria-labelledby="gear-title">
               <h2 id="gear-title">Gear</h2>
               <p className="build-sets">{buildSets(build.items).map((set, index) => <span key={set.name}>{index > 0 && ", "}{set.count} <Link to={setUrl(set.name)} {...marks(set.name, setMarked)}>{set.name}</Link>{set.note && ` (${set.note})`}</span>)}</p>

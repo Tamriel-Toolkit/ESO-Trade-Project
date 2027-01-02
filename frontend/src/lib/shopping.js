@@ -98,3 +98,6 @@ export function shoppingText(title, plan, bought = new Set(), extras = []) {
   const rest = extras.map(([heading, rows = []]) => [heading, rows.filter(({ offer }) => offer).map(({ name, offer }) => `- ${name}: ${Math.round(offer.price).toLocaleString()}g, ${[offer.guild_name, offer.location].filter(Boolean).join(', ') || 'Unknown trader'}`)]);
   return [title, ...lines, ...rest.map(([heading, listed]) => listed.length && [heading, ...listed].join('\n'))].filter(Boolean).join('\n\n');
 }
+
+/** The glyphs for the pieces still wanted, without the slots that were left out. */
+export const glyphsFor = (glyphs, skipped) => glyphs.map(glyph => ({ ...glyph, slots: glyph.slots.filter(id => !skipped.has(id)) })).filter(glyph => glyph.slots.length);

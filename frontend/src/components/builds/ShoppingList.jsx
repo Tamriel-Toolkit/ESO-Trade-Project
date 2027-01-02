@@ -3,14 +3,13 @@ import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import Gold from "@/components/Gold";
 import { marks } from "@/lib/gear";
-import { bySource, planShopping, shoppingText } from "@/lib/shopping";
+import { bySource, glyphsFor, planShopping, shoppingText } from "@/lib/shopping";
 import { buildMarketplaceUrl } from "@/lib/marketplaceFilters";
 import { requestUrl } from "@/lib/requestForm";
 import { sendArt } from "@/lib/artFlight";
 import { useCounting } from "@/hooks/useCounting";
 import { markedSlots, saveMarkedSlots } from "@/lib/shoppingMemory";
 import { ItemSlot } from "./GearSheet";
-import { UpgradeList } from "./UpgradeList";
 
 const MODES = { cheapest: "Cheapest", fewest: "Fewest stops" };
 
@@ -26,7 +25,7 @@ function seenTogether({ pieces }) {
 }
 
 /** What to buy and where, one heading per trader. Ticks stay in this browser. */
-export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought, onPoint }) {
+export function ShoppingList({ title, buildId, characterId, userId, slots, glyphs, items, extras, server, onServer, onBought, onSkipped, onPoint }) {
   const [mode, setMode] = useState("cheapest");
   const [bought, setBought] = useState(() => markedSlots("bought", userId, buildId, characterId));
   const [skipped, setSkipped] = useState(() => markedSlots("skipped", userId, buildId, characterId));
@@ -36,8 +35,6 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
   const retrait = wanted.filter(slot => slot.status === "trait_mismatch");
   const wrongTrait = known => retrait.filter(slot => (slot.knows_trait ?? null) === known).map(slot => slot.slot_name).join(", ");
   const plan = useMemo(() => planShopping(wanted, mode), [wanted, mode]);
-  const needed = new Map(wanted.map(slot => [slot.slot_id, slot.slot_name]));
-  const toAdd = glyphs.map(glyph => ({ ...glyph, slots: glyph.slots.filter(id => needed.has(id)) })).filter(glyph => glyph.slots.length);
   const itemAt = new Map(items.map(item => [item.slot_id, item]));
   const choices = Object.entries(MODES).map(([key, label]) => ({ key, label, ...planShopping(wanted, key) }));
   const pieces = plan.stops.flatMap(stop => stop.pieces);
@@ -56,9 +53,10 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
     toggle("bought", slotId);
   }
   useEffect(() => { onBought(bought); }, [bought, onBought]);
+  useEffect(() => { onSkipped(skipped); }, [skipped, onSkipped]);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(shoppingText(title, plan, bought, [["Glyphs to add", toAdd], ...extras]));
+      await navigator.clipboard.writeText(shoppingText(title, plan, bought, [["Glyphs to add", glyphsFor(glyphs, skipped)], ...extras]));
       setCopied("Copied");
     } catch { setCopied("Couldn’t copy the list."); }
   }
@@ -108,6 +106,5 @@ export function ShoppingList({ title, buildId, characterId, userId, slots, glyph
         <Link className="market-link" aria-label={`Request ${slot.item_name}, ${slot.slot_name}`} to={requestUrl({ item_name: slot.item_name, trait_name: slot.wanted_trait, quality: itemAt.get(slot.slot_id)?.quality }, server)}>Request it</Link></li>)}</ul></section>}
     {plan.notSold.length > 0 && <section className="shopping-rest"><h3>Can’t be bought</h3>
       <ul>{bySource(plan.notSold).map(([place, pieces]) => <li key={place}><span>{place}</span><small>{pieces.map(slot => slot.item_name).join(", ")}</small></li>)}</ul></section>}
-    {toAdd.length > 0 && <UpgradeList title="Glyphs to add" note="A listing doesn’t say how a piece is enchanted, so check it before you buy a glyph." rows={toAdd} nameOf={id => needed.get(id)} server={server} />}
   </>;
 }
